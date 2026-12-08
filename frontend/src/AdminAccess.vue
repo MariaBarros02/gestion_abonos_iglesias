@@ -1,13 +1,14 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
 
 import MinorAuthorization from './MinorAuthorization.vue'
 import MembersPanel from './MembersPanel.vue'
 import PastoralPanel from './PastoralPanel.vue'
 import TechnicalPanel from './TechnicalPanel.vue'
+import { ADMIN_PAGES, pageFor } from './adminRoutes.js'
 import { language, t } from './i18n.js'
 
-const emit = defineEmits(['institution-changed'])
+const emit = defineEmits(['institution-changed', 'session-changed'])
 
 defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
 
@@ -22,17 +23,32 @@ const changingPassword = ref(false)
 const changeComplete = ref(false)
 const currentPassword = ref('')
 const newPassword = ref('')
-/**
- * Navigation groups from the supplied mockup. The server remains responsible
- * for permission checks; these links only expose modules allowed for the role.
- * @type {{ id: string, label: string, roles: string[] }[]}
- */
-const sections = [
-  { id: 'panel-integrantes', label: 'members', roles: ['pastoral', 'operador'] },
-  { id: 'panel-menores', label: 'minorAuthorization', roles: ['pastoral', 'operador'] },
-  { id: 'panel-pastoral', label: 'pastoral', roles: ['pastoral'] },
-  { id: 'panel-tecnico', label: 'technicalPanel', roles: ['tecnico'] },
-]
+const route = ref(location.pathname)
+const routeParams = new URLSearchParams(location.search)
+routeParams.delete('view')
+const routeQuery = routeParams.size ? `?${routeParams}` : ''
+const pages = computed(() => ADMIN_PAGES[session.value?.rol] || [])
+const activePage = computed(() => pageFor(route.value, session.value?.rol) || pages.value[0])
+
+/** Keep history, side navigation, and the mounted module in sync. */
+function syncRoute() {
+  if (!session.value) return
+  const target = pageFor(location.pathname, session.value.rol)?.path || pages.value[0]?.path
+  if (`${location.pathname}${location.search}` !== `${target}${routeQuery}`) history.replaceState(null, '', `${target}${routeQuery}`)
+  route.value = target
+}
+
+function navigate(path) {
+  if (!pageFor(path, session.value?.rol)) return
+  if (location.pathname !== path) history.pushState(null, '', `${path}${routeQuery}`)
+  route.value = path
+  document.getElementById('contenido')?.scrollIntoView({ block: 'start' })
+}
+
+function endSession() {
+  session.value = null
+  emit('session-changed', null)
+}
 
 const headers = { 'X-Abonos-Request': '1' }
 
@@ -41,6 +57,8 @@ async function loadSession() {
   if (response.ok) session.value = await response.json()
   else if (response.status === 401) session.value = null
   else throw new Error('session')
+  emit('session-changed', session.value)
+  syncRoute()
 }
 
 async function signIn() {
@@ -93,9 +111,9 @@ async function changePassword() {
       body: JSON.stringify({ actual: currentPassword.value, nueva: newPassword.value }),
     })
     if (response.status === 400 || response.status === 422) error.value = 'invalidPassword'
-    else if (response.status === 401) session.value = null
+    else if (response.status === 401) endSession()
     else if (response.ok) {
-      session.value = null
+      endSession()
       changeComplete.value = true
       changingPassword.value = false
     } else throw new Error('password')
@@ -114,7 +132,7 @@ async function signOut() {
   try {
     const response = await fetch('/api/v1/auth/logout', { method: 'POST', headers })
     if (!response.ok) throw new Error('logout')
-    session.value = null
+    endSession()
   } catch {
     error.value = 'sessionFailed'
   } finally {
@@ -123,6 +141,7 @@ async function signOut() {
 }
 
 onMounted(async () => {
+  window.addEventListener('popstate', syncRoute)
   try {
     await loadSession()
   } catch {
@@ -131,45 +150,39 @@ onMounted(async () => {
     busy.value = false
   }
 })
+onBeforeUnmount(() => window.removeEventListener('popstate', syncRoute))
+defineExpose({ signOut })
 </script>
 
 <template>
   <div class="workspace-shell" :class="{ 'workspace-shell--guest': !session }">
     <aside v-if="session" class="workspace-sidebar" :aria-label="t('navigation')">
-      <div class="workspace-sidebar-title">{{ t('admin') }}</div>
+      <div class="workspace-sidebar-title">{{ t(session.rol === 'tecnico' ? 'technicalPanel' : 'admin') }}</div>
       <nav :aria-label="t('navigation')">
-        <a href="#contenido">{{ t('signedIn') }}</a>
-        <a v-for="section in sections.filter((item) => item.roles.includes(session.rol))" :key="section.id"
-          :href="`#${section.id}`">{{ t(section.label) }}</a>
+        <a v-for="page in pages" :key="page.path" :href="`${page.path}${routeQuery}`"
+          :aria-current="activePage.path === page.path ? 'page' : undefined"
+          @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
       </nav>
-      <p class="workspace-sidebar-identity">{{ session.nombre }}<br><small>{{ t(session.rol) }}</small></p>
-    </aside>
-  <main id="contenido" class="access-panel" :class="{ 'access-panel-wide': session }" tabindex="-1">
-    <div class="workspace-breadcrumb">{{ t('publicPortal') }} / {{ t('admin') }}</div>
-    <h1>{{ t('admin') }}</h1>
-    <div class="info-panel access-card">
-      <p v-if="changeComplete" role="status" class="mb-3">{{ t('passwordSaved') }}</p>
-      <p v-if="error" role="alert" class="mb-3">{{ t(error) }}</p>
-      <div v-if="session" class="space-y-3">
-        <p>{{ t('signedIn') }} · {{ t(session.rol) }}</p>
-        <p class="font-semibold">{{ session.nombre }}</p>
-        <div class="flex flex-wrap gap-4">
-          <button type="button" class="button button-primary" :disabled="busy" @click="signOut">
-            {{ t('logout') }}
-          </button>
-          <button type="button" class="text-button" :disabled="busy" @click="changingPassword = !changingPassword">
-            {{ t('changePassword') }}
-          </button>
-        </div>
-        <form v-if="changingPassword" class="space-y-3" @submit.prevent="changePassword">
+      <div class="workspace-sidebar-identity">
+        <p>{{ session.nombre }}<br><small>{{ t(session.rol) }}</small></p>
+        <button type="button" class="workspace-sidebar-action" :aria-expanded="changingPassword"
+          @click="changingPassword = !changingPassword">{{ t('changePassword') }}</button>
+        <form v-if="changingPassword" class="workspace-password-form" @submit.prevent="changePassword">
           <label for="account-current-password">{{ t('currentPassword') }}</label>
           <input id="account-current-password" v-model="currentPassword" type="password" autocomplete="current-password" maxlength="128" required>
           <label for="account-new-password">{{ t('newPassword') }}</label>
           <input id="account-new-password" v-model="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-          <button class="button button-primary" type="submit" :disabled="busy">{{ t('save') }}</button>
+          <button class="workspace-sidebar-action" type="submit" :disabled="busy">{{ t('save') }}</button>
         </form>
       </div>
-      <form v-else-if="recovery" class="space-y-3" @submit.prevent="requestReset">
+    </aside>
+  <main id="contenido" class="access-panel" :class="{ 'access-panel-wide': session }" tabindex="-1">
+    <div class="workspace-breadcrumb">{{ t('publicPortal') }} / {{ t('admin') }}<template v-if="session"> / {{ t(activePage.label) }}</template></div>
+    <h1>{{ session ? t(activePage.label) : t('admin') }}</h1>
+    <p v-if="changeComplete" role="status" class="workspace-notice">{{ t('passwordSaved') }}</p>
+    <p v-if="error" role="alert" class="workspace-notice">{{ t(error) }}</p>
+    <div v-if="!session" class="info-panel access-card">
+      <form v-if="recovery" class="space-y-3" @submit.prevent="requestReset">
         <label for="recovery-email">{{ t('email') }}</label>
         <input id="recovery-email" v-model="email" type="email" autocomplete="email" required maxlength="254">
         <button type="submit" class="button button-primary" :disabled="busy">{{ t('sendReset') }}</button>
@@ -189,17 +202,19 @@ onMounted(async () => {
         </button>
       </form>
     </div>
-    <section v-if="session && session.rol !== 'tecnico'" id="panel-integrantes" class="workspace-section">
-      <MembersPanel :pastoral="session.rol === 'pastoral'" @session-ended="session = null" />
+    <section v-if="session && activePage.module === 'members'" class="workspace-section">
+      <MembersPanel :pastoral="session.rol === 'pastoral'" @session-ended="endSession" />
     </section>
-    <section v-if="session && session.rol !== 'tecnico'" id="panel-menores" class="workspace-section">
-      <MinorAuthorization :date-time="dateTime" :can-review-retention="session.rol === 'pastoral'" @session-ended="session = null" />
+    <section v-else-if="session && activePage.module === 'minors'" class="workspace-section">
+      <MinorAuthorization :date-time="dateTime" :can-review-retention="session.rol === 'pastoral'" @session-ended="endSession" />
     </section>
-    <section v-if="session?.rol === 'tecnico'" id="panel-tecnico" class="workspace-section">
-      <TechnicalPanel :date-time="dateTime" @session-ended="session = null" @institution-changed="emit('institution-changed')" />
+    <section v-else-if="session && activePage.module === 'technical'" class="workspace-section">
+      <TechnicalPanel :date-time="dateTime" :active-tab="activePage.tab" @navigate="(tab) => navigate(pages.find((page) => page.tab === tab)?.path)"
+        @session-ended="endSession" @institution-changed="emit('institution-changed')" />
     </section>
-    <section v-if="session?.rol === 'pastoral'" id="panel-pastoral" class="workspace-section">
-      <PastoralPanel :account-id="session.id" :date-time="dateTime" @session-ended="session = null"
+    <section v-else-if="session && activePage.module === 'pastoral'" class="workspace-section">
+      <PastoralPanel :account-id="session.id" :date-time="dateTime" :active-tab="activePage.tab"
+        @navigate="(tab) => navigate(pages.find((page) => page.tab === tab)?.path)" @session-ended="endSession"
         @institution-changed="emit('institution-changed')" />
     </section>
   </main>

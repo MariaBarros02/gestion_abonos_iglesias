@@ -1,13 +1,13 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { ref, watch } from 'vue'
 
 import AccountManagement from './AccountManagement.vue'
 import CodesPanel from './CodesPanel.vue'
 import InstitutionSettings from './InstitutionSettings.vue'
 import { t } from './i18n.js'
 
-defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, accountId: { type: Number, required: true } })
-const emit = defineEmits(['session-ended', 'institution-changed'])
+const props = defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, accountId: { type: Number, required: true }, activeTab: { type: String, required: true } })
+const emit = defineEmits(['session-ended', 'institution-changed', 'navigate'])
 
 const section = ref('eventos')
 const items = ref([])
@@ -99,7 +99,7 @@ async function publishPolicy() {
   }
 }
 
-onMounted(load)
+watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: true })
 </script>
 
 <template>
@@ -108,7 +108,7 @@ onMounted(load)
     <div class="flex flex-wrap gap-4">
       <button v-for="[value, name] in [['eventos', 'eventsNav'], ['recaudos', 'campaignsAdmin'], ['politicas-privacidad', 'privacy'], ['usuarios', 'users'], ['institucion', 'institution'], ['codigos', 'codes'], ['auditoria', 'audit']]"
         :key="value" type="button" class="text-button" :aria-pressed="section === value"
-        :disabled="loading || publishing || items.some((item) => item.saving)" @click="selectSection(value)">
+        :disabled="loading || publishing || items.some((item) => item.saving)" @click="emit('navigate', value)">
         {{ t(name) }}
       </button>
     </div>

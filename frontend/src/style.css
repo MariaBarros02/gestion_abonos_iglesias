@@ -143,6 +143,8 @@ body { background: #f3f6f7; }
 .site-header { position: sticky; top: 0; z-index: 20; border-top: 0; box-shadow: 0 2px 8px #1737440d; }
 .brand img { width: 40px; height: 40px; background: #e4f4ec; border-radius: 11px; }
 .brand { font-size: 1.1rem; color: #143b47; }
+.header-access { border: 1px solid #b8cbd0; border-radius: 8px; padding: .55rem .8rem; font-size: .9rem; font-weight: 650; }
+.header-access:hover { background: #e9f5f3; }
 .hero { background: #173f49; border-radius: 18px; margin: 1.5rem auto 0; width: min(100% - 2rem, 88rem); }
 .hero-content { padding: clamp(2rem, 6vw, 4rem); }
 .hero h1 { font-size: clamp(2rem, 5vw, 3.5rem); line-height: 1.2; letter-spacing: -0.025em; }
@@ -161,8 +163,15 @@ body { background: #f3f6f7; }
 .workspace-sidebar nav { display: grid; gap: .25rem; }
 .workspace-sidebar nav a { display: block; padding: .7rem .85rem; border-radius: 8px; font-weight: 600; }
 .workspace-sidebar nav a:hover, .workspace-sidebar nav a:focus-visible { background: #28656b; color: white; }
+.workspace-sidebar nav a[aria-current="page"] { background: #28656b; color: white; }
 .workspace-sidebar-identity { border-top: 1px solid #28656b; margin: 2rem .75rem 0; padding-top: 1rem; overflow-wrap: anywhere; }
 .workspace-sidebar-identity small { color: #a9d2d2; }
+.workspace-sidebar-action { display: block; margin-top: .8rem; padding: .45rem 0; color: #d9eceb; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; text-align: left; }
+.workspace-sidebar-action:disabled { opacity: .6; }
+.workspace-password-form { display: grid; gap: .5rem; margin-top: .75rem; }
+.workspace-password-form label { font-size: .82rem; }
+.workspace-password-form input { width: 100%; min-height: 40px; padding: .5rem; color: #203b46; background: white; border-radius: 7px; }
+.workspace-notice { background: white; border: 1px solid var(--line); border-radius: 8px; padding: .75rem; margin-bottom: 1rem; }
 .workspace-breadcrumb { color: #66818a; font-size: .8rem; margin-bottom: .75rem; }
 .workspace-shell .access-panel { width: min(100% - 2rem, 96rem); max-width: 30rem; padding-block: 2rem 4rem; margin-inline: auto; }
 .workspace-shell .access-panel-wide { max-width: 90rem; }
@@ -174,9 +183,10 @@ body { background: #f3f6f7; }
 @media (max-width: 800px) {
   .workspace-shell { display: block; }
   .workspace-sidebar { position: static; height: auto; padding: .5rem 1rem; }
-  .workspace-sidebar-title, .workspace-sidebar-identity { display: none; }
+  .workspace-sidebar-title { display: none; }
   .workspace-sidebar nav { display: flex; gap: .4rem; overflow-x: auto; white-space: nowrap; }
   .workspace-sidebar nav a { flex: none; }
+  .workspace-sidebar-identity { margin: .5rem .75rem; padding-top: .5rem; }
 }
 
 .access-panel { max-width: 30rem; padding-block: 3rem; }

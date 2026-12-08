@@ -1,12 +1,12 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { reactive, ref, watch } from 'vue'
 
 import CatalogManager from './CatalogManager.vue'
 import PastoralInvitation from './PastoralInvitation.vue'
 import { language, t } from './i18n.js'
 
-defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
-const emit = defineEmits(['session-ended', 'institution-changed'])
+const props = defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, activeTab: { type: String, required: true } })
+const emit = defineEmits(['session-ended', 'institution-changed', 'navigate'])
 const tabs = [
   ['instance', 'instanceSettings'], ['access', 'pastoralAccess'], ['infrastructure', 'infrastructure'],
   ['backups', 'backups'],
@@ -115,7 +115,7 @@ function saveDrill() {
   })
 }
 
-onMounted(() => select('instance'))
+watch(() => props.activeTab, (tab) => { if (tabs.some(([value]) => value === tab)) void select(tab) }, { immediate: true })
 </script>
 
 <template>
@@ -123,7 +123,7 @@ onMounted(() => select('instance'))
     <h2>{{ t('technicalPanel') }}</h2>
     <nav class="admin-navigation" :aria-label="t('technicalPanel')">
       <button v-for="[value, label] in tabs" :key="value" type="button"
-        :aria-pressed="section === value" :disabled="busy" @click="select(value)">{{ t(label) }}</button>
+        :aria-pressed="section === value" :disabled="busy" @click="emit('navigate', value)">{{ t(label) }}</button>
     </nav>
     <p v-if="notice" role="status">{{ t(notice) }}</p>
     <p v-else-if="busy" role="status">{{ t('loading') }}</p>

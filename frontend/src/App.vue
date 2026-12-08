@@ -8,17 +8,20 @@ import SelfRegistration from './SelfRegistration.vue'
 import { language, regionalFormats, t } from './i18n.js'
 
 const view = new URLSearchParams(location.search).get('view')
-const isAdmin = view === 'admin'
+const isAdmin = view === 'admin' || location.pathname === '/admin' || location.pathname.startsWith('/admin/')
 const isPrivacy = view === 'privacy'
 const isRegistration = view === 'registro'
 const tokenPurpose = location.pathname === '/activar-cuenta' ? 'activar'
   : location.pathname === '/restablecer-contrasena' ? 'recuperar' : null
 const portalUrl = computed(() => `/?lang=${language.value}`)
-const adminUrl = computed(() => `/?view=admin&lang=${language.value}`)
+const adminUrl = computed(() => `/admin?lang=${language.value}`)
 const privacyUrl = computed(() => `/?view=privacy&lang=${language.value}`)
 const iglesia = ref(null)
 const logoVersion = ref(0)
 const cargaIglesia = ref('cargando')
+const adminSession = ref(null)
+const adminAccess = ref(null)
+function updateAdminSession(value) { adminSession.value = value }
 const secciones = reactive([
   { ruta: 'eventos', titulo: 'upcoming', vacio: 'noEvents' },
   { ruta: 'recaudos', titulo: 'campaigns', vacio: 'noCampaigns' },
@@ -86,10 +89,11 @@ onMounted(() => {
             <a href="#recaudos">{{ t('campaigns') }}</a>
             <a href="#contacto">{{ t('contact') }}</a>
             <a :href="`/?view=registro&lang=${language}`">{{ t('selfRegistration') }}</a>
-            <a :href="adminUrl">{{ t('admin') }}</a>
           </template>
           <a v-else :href="portalUrl">{{ t('publicPortal') }}</a>
         </nav>
+        <button v-if="isAdmin && adminSession" type="button" class="header-access" @click="adminAccess?.signOut()">{{ t('logout') }}</button>
+        <a v-else class="header-access" :href="adminUrl">{{ t('login') }}</a>
         <select v-model="language" class="language-select" :aria-label="t('language')">
           <option value="es" lang="es">Español</option>
           <option value="en" lang="en">English</option>
@@ -99,7 +103,8 @@ onMounted(() => {
   </header>
 
   <AccountLink v-if="tokenPurpose" :purpose="tokenPurpose" :admin-url="adminUrl" />
-  <AdminAccess v-else-if="isAdmin" :date-time="dateTime" @institution-changed="cargarIglesia" />
+  <AdminAccess v-else-if="isAdmin" ref="adminAccess" :date-time="dateTime" @institution-changed="cargarIglesia"
+    @session-changed="updateAdminSession" />
   <PrivacyPolicy v-else-if="isPrivacy" :date-time="dateTime" />
   <SelfRegistration v-else-if="isRegistration" :privacy-url="privacyUrl" />
   <main v-else id="contenido" tabindex="-1">

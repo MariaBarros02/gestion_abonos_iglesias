@@ -99,7 +99,7 @@ En Windows, ejecuta el equivalente en PowerShell.
 py -3 .\scripts\crear-cuenta-inicial.py
 ```
 
-Abre **Acceso administrativo** en `http://localhost:3000/?view=admin` e inicia sesión con el Técnico.
+Abre **Acceso administrativo** en `http://localhost:3000/admin` e inicia sesión con el Técnico. El enlace histórico `/?view=admin` permanece disponible. Cada sección administrativa tiene una URL propia, por ejemplo `/admin/tecnico/respaldos`; los enlaces directos solicitan inicio de sesión cuando es necesario.
 
 - **Técnico** abre **Administración técnica → Acceso pastoral → Crear administrador pastoral**. El formulario puede registrar a una persona nueva o vincular una existente por documento. Usa **Enviar invitación** y revisa las invitaciones pendientes para reenviar el enlace si hace falta. La cuenta se activa cuando su titular establece la contraseña desde el enlace recibido. De forma predeterminada, el enlace vence en 48 horas. El Técnico también configura la instancia, recupera o desactiva al último Pastoral y revisa los respaldos.
 - **Pastoral** usa **Usuarios → Invitar operador** para crear cuentas de Operador vinculadas a personas registradas. Administra la institución, catálogos, privacidad, publicaciones, auditoría y códigos. Para registrar integrantes adultos, publica primero la política de privacidad y verifica los tipos documentales con el Técnico.
