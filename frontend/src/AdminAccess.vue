@@ -157,25 +157,11 @@ defineExpose({ signOut })
 <template>
   <div class="workspace-shell" :class="{ 'workspace-shell--guest': !session }">
     <aside v-if="session" class="workspace-sidebar" :aria-label="t('navigation')">
-      <div class="workspace-sidebar-title">{{ t(session.rol === 'tecnico' ? 'technicalPanel' : 'admin') }}</div>
       <nav :aria-label="t('navigation')">
-        <template v-if="session.rol === 'tecnico'">
-          <a :href="`/?lang=${language}`">{{ t('publicPortal') }}</a>
-          <span class="workspace-sidebar-group">{{ t('accountArea') }}</span>
-          <a :href="`${pages[1].path}${routeQuery}`" :aria-current="activePage.path === pages[1].path ? 'page' : undefined"
-            @click.prevent="navigate(pages[1].path)">{{ t(pages[1].label) }}</a>
-          <span class="workspace-sidebar-group">{{ t('technicalOperations') }}</span>
-          <a v-for="page in pages.filter((item) => item.tab !== 'access')" :key="page.path"
-            :href="`${page.path}${routeQuery}`" :aria-current="activePage.path === page.path ? 'page' : undefined"
-            @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
-          <span class="workspace-sidebar-group">{{ t('crossCutting') }}</span>
-          <a href="/api/docs">{{ t('apiDocs') }}</a>
-        </template>
-        <template v-else>
-          <a v-for="page in pages" :key="page.path" :href="`${page.path}${routeQuery}`"
-            :aria-current="activePage.path === page.path ? 'page' : undefined"
-            @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
-        </template>
+        <a v-for="page in pages" :key="page.path" :href="`${page.path}${routeQuery}`"
+          :aria-current="activePage.path === page.path ? 'page' : undefined"
+          @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+        <a v-if="session.rol === 'tecnico'" href="/api/docs">{{ t('apiDocs') }}</a>
       </nav>
       <div class="workspace-sidebar-identity">
         <p>{{ session.nombre }}<br><small>{{ t(session.rol) }}</small></p>
@@ -191,8 +177,8 @@ defineExpose({ signOut })
       </div>
     </aside>
   <main id="contenido" class="access-panel" :class="{ 'access-panel-wide': session }" tabindex="-1">
-    <div class="workspace-breadcrumb">{{ t('publicPortal') }} / {{ t('admin') }}<template v-if="session"> / {{ t(activePage.label) }}</template></div>
-    <h1>{{ session ? t(activePage.label) : t('admin') }}</h1>
+    <h1 v-if="!session">{{ t('admin') }}</h1>
+    <h1 v-else class="sr-only">{{ t(activePage.label) }}</h1>
     <p v-if="changeComplete" role="status" class="workspace-notice">{{ t('passwordSaved') }}</p>
     <p v-if="error" role="alert" class="workspace-notice">{{ t(error) }}</p>
     <div v-if="!session" class="info-panel access-card">
@@ -223,12 +209,12 @@ defineExpose({ signOut })
       <MinorAuthorization :date-time="dateTime" :can-review-retention="session.rol === 'pastoral'" @session-ended="endSession" />
     </section>
     <section v-else-if="session && activePage.module === 'technical'" class="workspace-section">
-      <TechnicalPanel :date-time="dateTime" :active-tab="activePage.tab" @navigate="(tab) => navigate(pages.find((page) => page.tab === tab)?.path)"
+      <TechnicalPanel :date-time="dateTime" :active-tab="activePage.tab"
         @session-ended="endSession" @institution-changed="emit('institution-changed')" />
     </section>
     <section v-else-if="session && activePage.module === 'pastoral'" class="workspace-section">
       <PastoralPanel :account-id="session.id" :date-time="dateTime" :active-tab="activePage.tab"
-        @navigate="(tab) => navigate(pages.find((page) => page.tab === tab)?.path)" @session-ended="endSession"
+        @session-ended="endSession"
         @institution-changed="emit('institution-changed')" />
     </section>
   </main>

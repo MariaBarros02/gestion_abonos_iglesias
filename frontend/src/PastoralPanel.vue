@@ -7,7 +7,7 @@ import InstitutionSettings from './InstitutionSettings.vue'
 import { t } from './i18n.js'
 
 const props = defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, accountId: { type: Number, required: true }, activeTab: { type: String, required: true } })
-const emit = defineEmits(['session-ended', 'institution-changed', 'navigate'])
+const emit = defineEmits(['session-ended', 'institution-changed'])
 
 const section = ref('eventos')
 const items = ref([])
@@ -109,14 +109,6 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
 <template>
   <section class="listing space-y-4" :aria-busy="loading">
     <h2>{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
-    <div class="flex flex-wrap gap-4">
-      <button v-for="[value, name] in [['eventos', 'eventsNav'], ['recaudos', 'campaignsAdmin'], ['politicas-privacidad', 'privacy'], ['usuarios', 'users'], ['institucion', 'institution'], ['codigos', 'codes'], ['auditoria', 'audit']]"
-        :key="value" type="button" class="text-button" :aria-pressed="section === value"
-        :disabled="loading || publishing || items.some((item) => item.saving)" @click="emit('navigate', value)">
-        {{ t(name) }}
-      </button>
-    </div>
-
     <p v-if="loading" role="status">{{ t('loading') }}</p>
     <p v-else-if="error" role="alert">{{ t(error) }}</p>
     <p v-else-if="!['usuarios', 'institucion', 'codigos'].includes(section) && !items.length">{{ t('noAdminItems') }}</p>
