@@ -66,7 +66,10 @@ class TestIntegrations(unittest.TestCase):
             self.assertFalse(send_account_message(settings, "ajeno@example.test", "activar", "es", "token-ficticio", None))
             opener.assert_not_called()
             opener.return_value.open.return_value = Response()
-            self.assertTrue(send_account_message(settings, "qa@example.test", "recuperar", "en", "token-ficticio", "Iglesia"))
+            self.assertTrue(send_account_message(
+                settings, "qa@example.test", "recuperar", "en", "token-ficticio", "Iglesia <script>",
+                ("#112233", "#ffeecc"),
+            ))
             request = opener.return_value.open.call_args.args[0]
             body = json.loads(request.data)
             self.assertEqual(request.full_url, "https://api.brevo.com/v3/smtp/email")
@@ -75,6 +78,10 @@ class TestIntegrations(unittest.TestCase):
             self.assertEqual(body["replyTo"], {"email": "soporte@example.test"})
             self.assertIn("30 minutes", body["textContent"])
             self.assertIn("/restablecer-contrasena?", body["htmlContent"])
+            self.assertIn("Iglesia &lt;script&gt;", body["htmlContent"])
+            self.assertNotIn("<script>", body["htmlContent"])
+            self.assertIn('background:#112233', body["htmlContent"])
+            self.assertIn('bgcolor="#ffeecc"', body["htmlContent"])
         self.assertIsNone(KeepProviderOrigin().redirect_request(None, None, 302, "", {}, "https://otro.example"))
 
     @patch("app.email_delivery.time.sleep")

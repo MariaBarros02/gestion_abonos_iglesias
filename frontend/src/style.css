@@ -170,9 +170,15 @@ body { background: #f3f6f7; }
 .workspace-sidebar-identity small { color: inherit; }
 .workspace-sidebar-action { display: block; margin-top: .8rem; padding: .45rem 0; color: inherit; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; text-align: left; }
 .workspace-sidebar-action:disabled { opacity: .6; }
-.workspace-password-form { display: grid; gap: .5rem; margin-top: .75rem; }
-.workspace-password-form label { font-size: .82rem; }
-.workspace-password-form input { width: 100%; min-width: 0; min-height: 40px; padding: .5rem; color: #203b46; background: white; border-radius: 7px; }
+.password-dialog { width: min(30rem, calc(100% - 2rem)); max-height: calc(100dvh - 2rem); margin: auto; padding: 0; border: 1px solid var(--line); border-radius: 12px; background: var(--surface); color: #203b46; box-shadow: 0 20px 70px #102c3580; }
+.password-dialog::backdrop { background: #102c35a6; }
+.password-dialog-content { display: grid; gap: .65rem; padding: clamp(1.25rem, 4vw, 2rem); }
+.password-dialog h2 { font-size: 1.45rem; font-weight: 750; color: var(--brand-primary); }
+.password-dialog label { font-weight: 650; }
+.password-dialog input { width: 100%; min-width: 0; min-height: 44px; padding: .65rem; border: 1px solid #99aaa1; border-radius: 8px; background: white; }
+.password-hint { color: var(--ink-muted); font-size: .875rem; }
+.password-dialog-actions { display: flex; justify-content: flex-end; gap: .75rem; flex-wrap: wrap; margin-top: .5rem; }
+.password-dialog-actions .button:not(.button-primary) { border: 1px solid var(--line); }
 .workspace-notice { background: white; border: 1px solid var(--line); border-radius: 8px; padding: .75rem; margin-bottom: 1rem; }
 .workspace-shell .access-panel { width: min(100% - 2rem, 96rem); max-width: 30rem; padding-block: 1rem 3rem; margin-inline: auto; }
 .workspace-shell .access-panel-wide { max-width: 90rem; }

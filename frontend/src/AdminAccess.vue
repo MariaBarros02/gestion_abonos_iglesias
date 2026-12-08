@@ -19,7 +19,8 @@ const busy = ref(true)
 const error = ref('')
 const recovery = ref(false)
 const recoverySent = ref(false)
-const changingPassword = ref(false)
+const passwordDialog = ref(null)
+const passwordError = ref('')
 const changeComplete = ref(false)
 const currentPassword = ref('')
 const newPassword = ref('')
@@ -46,8 +47,21 @@ function navigate(path) {
 }
 
 function endSession() {
+  closePasswordDialog()
   session.value = null
   emit('session-changed', null)
+}
+
+function openPasswordDialog() {
+  passwordError.value = ''
+  passwordDialog.value?.showModal()
+}
+
+function closePasswordDialog() {
+  if (passwordDialog.value?.open) passwordDialog.value.close()
+  currentPassword.value = ''
+  newPassword.value = ''
+  passwordError.value = ''
 }
 
 const headers = { 'X-Abonos-Request': '1' }
@@ -103,22 +117,21 @@ async function requestReset() {
 
 async function changePassword() {
   busy.value = true
-  error.value = ''
+  passwordError.value = ''
   try {
     const response = await fetch('/api/v1/auth/cambiar-clave', {
       method: 'POST',
       headers: { ...headers, 'Content-Type': 'application/json' },
       body: JSON.stringify({ actual: currentPassword.value, nueva: newPassword.value }),
     })
-    if (response.status === 400 || response.status === 422) error.value = 'invalidPassword'
+    if (response.status === 400 || response.status === 422) passwordError.value = 'invalidPassword'
     else if (response.status === 401) endSession()
     else if (response.ok) {
       endSession()
       changeComplete.value = true
-      changingPassword.value = false
     } else throw new Error('password')
   } catch {
-    error.value = 'sessionFailed'
+    passwordError.value = 'sessionFailed'
   } finally {
     currentPassword.value = ''
     newPassword.value = ''
@@ -150,7 +163,10 @@ onMounted(async () => {
     busy.value = false
   }
 })
-onBeforeUnmount(() => window.removeEventListener('popstate', syncRoute))
+onBeforeUnmount(() => {
+  window.removeEventListener('popstate', syncRoute)
+  closePasswordDialog()
+})
 defineExpose({ signOut })
 </script>
 
@@ -165,18 +181,27 @@ defineExpose({ signOut })
       </nav>
       <div class="workspace-sidebar-identity">
         <p>{{ session.nombre }}<br><small>{{ t(session.rol) }}</small></p>
-        <button type="button" class="workspace-sidebar-action" :aria-expanded="changingPassword"
-          @click="changingPassword = !changingPassword">{{ t('changePassword') }}</button>
-        <form v-if="changingPassword" class="workspace-password-form" @submit.prevent="changePassword">
-          <label for="account-current-password">{{ t('currentPassword') }}</label>
-          <input id="account-current-password" v-model="currentPassword" type="password" autocomplete="current-password" maxlength="128" required>
-          <label for="account-new-password">{{ t('newPassword') }}</label>
-          <input id="account-new-password" v-model="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required>
-          <button class="workspace-sidebar-action" type="submit" :disabled="busy">{{ t('save') }}</button>
-        </form>
+        <button type="button" class="workspace-sidebar-action" @click="openPasswordDialog">{{ t('changePassword') }}</button>
       </div>
     </aside>
   <main id="contenido" class="access-panel" :class="{ 'access-panel-wide': session }" tabindex="-1">
+    <dialog v-if="session" ref="passwordDialog" class="password-dialog" aria-labelledby="change-password-title"
+      @close="closePasswordDialog" @cancel="busy && $event.preventDefault()">
+      <form class="password-dialog-content" @submit.prevent="changePassword">
+        <h2 id="change-password-title">{{ t('changePassword') }}</h2>
+        <p v-if="passwordError" role="alert">{{ t(passwordError) }}</p>
+        <label for="account-current-password">{{ t('currentPassword') }}</label>
+        <input id="account-current-password" v-model="currentPassword" type="password" autocomplete="current-password" maxlength="128" required autofocus>
+        <label for="account-new-password">{{ t('newPassword') }}</label>
+        <input id="account-new-password" v-model="newPassword" type="password" autocomplete="new-password" minlength="12" maxlength="128" required
+          aria-describedby="change-password-length">
+        <p id="change-password-length" class="password-hint">{{ t('passwordLength') }}</p>
+        <div class="password-dialog-actions">
+          <button type="button" class="button" :disabled="busy" @click="closePasswordDialog">{{ t('cancel') }}</button>
+          <button type="submit" class="button button-primary" :disabled="busy">{{ t('save') }}</button>
+        </div>
+      </form>
+    </dialog>
     <h1 v-if="!session">{{ t('admin') }}</h1>
     <h1 v-else class="sr-only">{{ t(activePage.label) }}</h1>
     <p v-if="changeComplete" role="status" class="workspace-notice">{{ t('passwordSaved') }}</p>

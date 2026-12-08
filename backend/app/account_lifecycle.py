@@ -104,12 +104,16 @@ def issue(connection, settings, purpose: Purpose, *, session=None, account_id=No
         "SELECT correo, institucion FROM acceso.emitir_token_cuenta(%s, %s, %s, %s, %s, %s)",
         (session, account_id, email, purpose, fingerprint, ttl),
     ).fetchone()
-    return (token, row["correo"], row["institucion"]) if row else None
+    if not row:
+        return None
+    brand = connection.execute("SELECT color_principal, color_secundario FROM portal.marca").fetchone()
+    colors = (brand["color_principal"], brand["color_secundario"]) if brand else None
+    return token, row["correo"], row["institucion"], colors
 
 
 def send_invitation(settings, language, delivery):
-    token, recipient, institution = delivery
-    send_account_message(settings, recipient, "activar", language, token, institution)
+    token, recipient, institution, colors = delivery
+    send_account_message(settings, recipient, "activar", language, token, institution, colors)
 
 
 def send_recovery(settings, database, email: str, language: Language):
@@ -121,8 +125,8 @@ def send_recovery(settings, database, email: str, language: Language):
         with psycopg.connect(**database, row_factory=dict_row) as connection:
             delivery = issue(connection, settings, "recuperar", email=email)
         if delivery:
-            token, recipient, institution = delivery
-            send_account_message(settings, recipient, "recuperar", language, token, institution)
+            token, recipient, institution, colors = delivery
+            send_account_message(settings, recipient, "recuperar", language, token, institution, colors)
     except (psycopg.Error, ValueError) as error:
         logger.warning("Falló el procesamiento de recuperación (%s).", type(error).__name__)
 

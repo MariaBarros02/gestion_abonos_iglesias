@@ -108,8 +108,10 @@ def recover_pastoral(data: AccionPastoral, request: Request, tasks: BackgroundTa
         ).fetchone()["resultado"]
         if result != "ok":
             raise HTTPException(403 if result == "denegado" else 409, detail=result)
+        brand = connection.execute("SELECT color_principal, color_secundario FROM portal.marca").fetchone() if token else None
     if token:
-        tasks.add_task(send_invitation, settings, data.idioma, (token, target["correo"], None))
+        colors = (brand["color_principal"], brand["color_secundario"]) if brand else None
+        tasks.add_task(send_invitation, settings, data.idioma, (token, target["correo"], None, colors))
     return {"estado": "pendiente" if token else "desactivado"}
 
 
