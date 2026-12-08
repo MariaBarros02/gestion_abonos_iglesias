@@ -6,7 +6,7 @@
   .\scripts\start-windows.ps1
 .EXAMPLE
   .\scripts\start-windows.ps1 -Correo Brevo
-#]>
+#>
 param(
     [ValidateSet('Mailpit', 'Brevo', 'Deshabilitado')]
     [string]$Correo = 'Mailpit',
