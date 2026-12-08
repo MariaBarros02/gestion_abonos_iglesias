@@ -6,15 +6,33 @@ Aplicación web para la gestión de una iglesia, con un portal público y una ba
 
 ### Windows con Docker Desktop
 
-Inicia Docker Desktop en modo **contenedores Linux**. Desde la raíz del repositorio, en PowerShell de Windows o en la terminal de Visual Studio Code:
+Inicia Docker Desktop en modo **contenedores Linux**. En PowerShell de Windows o en la terminal de Visual Studio Code:
 
 ```powershell
-.\scripts\init-dev-env.ps1
-docker compose up -d --build --wait
-docker compose ps
+git clone https://github.com/MariaBarros02/gestion_abonos_iglesias.git
+cd gestion_abonos_iglesias
+code .
+.\scripts\start-windows.ps1
+docker ps
 ```
 
-El script genera `.env` si aún no existe. Si PowerShell bloquea la ejecución de scripts locales, puedes probar con `powershell.exe -NoProfile -ExecutionPolicy RemoteSigned -File .\scripts\init-dev-env.ps1`, que aplica esa política únicamente al proceso nuevo.
+Si ya clonaste el proyecto, omite `git clone` y `cd`. Se necesitan Git, Docker Desktop con Compose v2 y PowerShell 5.1 o superior; Python 3.12+ en Windows para aprovisionar la primera cuenta. El script genera `.env` si aún no existe, valida sus secretos, los entrega a Compose solo durante el arranque y levanta Mailpit en `http://localhost:8025`. No borra el volumen ni sustituye una configuración existente. Comprueba `http://localhost:3000/api/ready` y muestra las direcciones de la aplicación y Swagger UI. Si PowerShell bloquea el script, ejecuta `powershell.exe -NoProfile -ExecutionPolicy Bypass -File .\scripts\start-windows.ps1`; la política se limita a ese proceso.
+
+Para comprobar `.env` sin iniciar Docker: `.\scripts\start-windows.ps1 -ValidateOnly`. Para detener el entorno: `.\scripts\start-windows.ps1 -Detener` (agrega `-Correo Brevo` si arrancaste de ese modo). El volumen PostgreSQL se conserva. Reinicia con el mismo script después de editar código. Si usas un puerto distinto, establece `ABONOS_PORT` en `.env`.
+
+### Envío real desde Windows mediante Brevo
+
+Brevo se integra por HTTPS (`POST /v3/smtp/email`) y se usa únicamente para invitaciones y recuperación. Elige y verifica el dominio y el remitente en Brevo, y añade estas variables a tu `.env` local; nunca publiques ese archivo ni la clave:
+
+```dotenv
+APP_ENV=development
+APP_BASE_URL=http://localhost:3000
+BREVO_API_KEY=REEMPLAZAR_EN_EL_ARCHIVO_LOCAL
+EMAIL_FROM=remitente@tu-dominio-verificado.example
+EMAIL_TEST_RECIPIENT=buzon-autorizado@tu-dominio.example
+```
+
+Sustituye los ejemplos por direcciones reales verificadas y ejecuta `.\scripts\start-windows.ps1 -Correo Brevo`. El script exige un destinatario de prueba en desarrollo y QA; el backend impide enviar a otros buzones. Para la prueba local sin servicios externos, usa el modo predeterminado Mailpit. Las claves de Turnstile (`CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY`, `CAPTCHA_ENABLED=true`) son independientes y se configuran en `.env` cuando exista una cuenta de prueba autorizada. La consulta financiera pública continúa deshabilitada hasta su evaluación de privacidad.
 
 ### Linux o WSL
 
@@ -22,11 +40,13 @@ Desde la raíz del repositorio, con Bash, Docker Engine, Docker Compose v2 y Ope
 
 ```bash
 ./scripts/init-dev-env.sh
+export POSTGRES_ADMIN_PASSWORD="$(sed -n 's/^POSTGRES_ADMIN_PASSWORD=//p' .env)"
+export POSTGRES_APP_PASSWORD="$(sed -n 's/^POSTGRES_APP_PASSWORD=//p' .env)"
 docker compose up -d --build --wait
 docker compose ps
 ```
 
-Abre `http://localhost:3000/` desde el equipo que ejecuta Docker. El portal muestra estados vacíos en una instalación nueva. El esquema inicia sin datos institucionales. Para probar publicaciones, ejecuta la suite de integración, que carga datos ficticios en un proyecto desechable.
+Esas dos variables deben estar exportadas en cada terminal desde la que se invoque Compose porque sus secretos usan `environment:`; no imprimas su valor ni compartas `.env`. En Windows, utiliza `start-windows.ps1`, que los carga y restaura automáticamente. Abre `http://localhost:3000/` desde el equipo que ejecuta Docker. El portal muestra estados vacíos en una instalación nueva. El esquema inicia sin datos institucionales. Para probar publicaciones, ejecuta la suite de integración, que carga datos ficticios en un proyecto desechable.
 
 ```bash
 curl --fail --silent http://127.0.0.1:3000/api/health

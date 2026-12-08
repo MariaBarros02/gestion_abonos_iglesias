@@ -2,7 +2,9 @@
 
 ## Correo y CAPTCHA
 
-Inicializa `.env` con el script habitual y habilita el perfil de captura local desde la raíz del repositorio.
+En Windows, inicia Docker Desktop en modo Linux y ejecuta `.\scripts\start-windows.ps1` desde PowerShell; el script genera `.env` con credenciales aleatorias y las entrega como secretos de Compose solo durante el comando. Abre `http://localhost:8025` para ver los correos de prueba. Para envío real en QA usa `.\scripts\start-windows.ps1 -Correo Brevo` tras configurar `.env` con una clave, un remitente verificado y un único `EMAIL_TEST_RECIPIENT`; ningún secreto debe entrar en Git. Detén el entorno con `.\scripts\start-windows.ps1 -Detener`.
+
+En Linux o WSL, inicializa `.env` con el script habitual, exporta en el proceso las dos contraseñas generadas (los secretos `environment:` de Compose requieren variables del proceso) y habilita el perfil de captura local desde la raíz del repositorio.
 
 ```bash
 docker compose -f compose.yaml -f compose.mailpit.yaml up -d --build --wait

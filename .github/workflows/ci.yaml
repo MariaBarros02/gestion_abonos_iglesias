@@ -6,6 +6,17 @@ permissions:
   contents: read
 
 jobs:
+  configuracion_windows:
+    runs-on: windows-2025
+    steps:
+      - uses: actions/checkout@v4
+      - name: Comprobar preparación local en PowerShell
+        shell: pwsh
+        run: |
+          .\scripts\start-windows.ps1 -ValidateOnly
+          .\scripts\start-windows.ps1 -ValidateOnly
+          if (-not (Test-Path .env)) { throw 'No se creó .env.' }
+          if ((Get-Content .env).Count -ne 2) { throw 'La configuración local no debe añadir secretos de terceros.' }
   integracion:
     runs-on: ubuntu-24.04
     steps:
