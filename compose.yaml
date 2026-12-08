@@ -1,0 +1,122 @@
+name: gestion-abonos
+
+services:
+  db:
+    image: ${COMPOSE_PROJECT_NAME:-gestion-abonos}-postgres
+    build: ./database
+    environment:
+      POSTGRES_USER: postgres
+      POSTGRES_DB: abonos
+      POSTGRES_PASSWORD_FILE: /run/secrets/postgres_admin_password
+      POSTGRES_INITDB_ARGS: --auth-local=peer --auth-host=scram-sha-256 --data-checksums
+    secrets:
+      - postgres_admin_password
+      - postgres_app_password
+    volumes:
+      - postgres_v1_data:/var/lib/postgresql/data
+      - postgres_socket:/var/run/postgresql
+    networks:
+      - data
+    healthcheck:
+      test: ["CMD", "pg_isready", "-h", "127.0.0.1", "-U", "postgres", "-d", "abonos"]
+      interval: 3s
+      timeout: 3s
+      retries: 15
+
+  migrate:
+    image: ${COMPOSE_PROJECT_NAME:-gestion-abonos}-postgres
+    pull_policy: never
+    user: postgres
+    entrypoint: ["/usr/local/bin/abonos-migrate"]
+    command: []
+    volumes:
+      - postgres_socket:/var/run/postgresql:ro
+    depends_on:
+      db:
+        condition: service_healthy
+    network_mode: none
+
+  backend:
+    build:
+      context: ./backend
+    environment:
+      DB_HOST: db
+      DB_PORT: "5432"
+      DB_NAME: abonos
+      DB_USER: abonos_app
+      DB_PASSWORD_FILE: /run/secrets/postgres_app_password
+      APP_ENV: "${APP_ENV:-development}"
+      APP_BASE_URL: "${APP_BASE_URL:-http://localhost:3000}"
+      APP_TIMEZONE: "${APP_TIMEZONE:-America/Bogota}"
+      EMAIL_PROVIDER: "${EMAIL_PROVIDER:-disabled}"
+      BREVO_API_URL: "${BREVO_API_URL:-https://api.brevo.com/v3}"
+      BREVO_API_KEY: "${BREVO_API_KEY:-}"
+      EMAIL_FROM: "${EMAIL_FROM:-no-responder@iglesia.example}"
+      EMAIL_FROM_NAME: "${EMAIL_FROM_NAME:-}"
+      EMAIL_REPLY_TO: "${EMAIL_REPLY_TO:-}"
+      EMAIL_TEST_RECIPIENT: "${EMAIL_TEST_RECIPIENT:-}"
+      INVITATION_TOKEN_TTL_HOURS: "${INVITATION_TOKEN_TTL_HOURS:-48}"
+      PASSWORD_RESET_TOKEN_TTL_MINUTES: "${PASSWORD_RESET_TOKEN_TTL_MINUTES:-30}"
+      CAPTCHA_PROVIDER: "${CAPTCHA_PROVIDER:-cloudflare_turnstile}"
+      CAPTCHA_ENABLED: "${CAPTCHA_ENABLED:-false}"
+      CAPTCHA_SITE_KEY: "${CAPTCHA_SITE_KEY:-}"
+      CAPTCHA_SECRET_KEY: "${CAPTCHA_SECRET_KEY:-}"
+      CAPTCHA_VERIFY_URL: "${CAPTCHA_VERIFY_URL:-https://challenges.cloudflare.com/turnstile/v0/siteverify}"
+      CAPTCHA_ALLOWED_HOSTS: "${CAPTCHA_ALLOWED_HOSTS:-}"
+      PUBLIC_QUERY_ENABLED: "${PUBLIC_QUERY_ENABLED:-false}"
+      PUBLIC_QUERY_PRIVACY_APPROVED: "${PUBLIC_QUERY_PRIVACY_APPROVED:-false}"
+      PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED: "${PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED:-false}"
+      MINOR_AUTHORIZATION_APPROVED: "${MINOR_AUTHORIZATION_APPROVED:-false}"
+      MINOR_AGE_LIMIT: "${MINOR_AGE_LIMIT:-18}"
+      MINOR_PENDING_RETENTION_DAYS: "${MINOR_PENDING_RETENTION_DAYS:-30}"
+      MINOR_REJECTED_RETENTION_DAYS: "${MINOR_REJECTED_RETENTION_DAYS:-30}"
+      DATA_RETENTION_POLICY_APPROVED: "${DATA_RETENTION_POLICY_APPROVED:-false}"
+      DATA_RETENTION_PURGE_ENABLED: "${DATA_RETENTION_PURGE_ENABLED:-false}"
+    secrets:
+      - postgres_app_password
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+    networks:
+      - web
+      - data
+    healthcheck:
+      test: ["CMD", "python", "-c", "from urllib.request import urlopen; urlopen('http://127.0.0.1:8000/api/ready', timeout=4).close()"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+  frontend:
+    build:
+      context: ./frontend
+    depends_on:
+      backend:
+        condition: service_healthy
+    networks:
+      - web
+    ports:
+      - "${ABONOS_BIND_ADDRESS:-127.0.0.1}:${ABONOS_PORT:-3000}:8080"
+    healthcheck:
+      test: ["CMD", "wget", "-Y", "off", "-q", "-O", "/dev/null", "http://127.0.0.1:8080/"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
+    security_opt:
+      - no-new-privileges:true
+
+networks:
+  web:
+  data:
+    internal: true
+
+volumes:
+  postgres_v1_data:
+  postgres_socket:
+
+secrets:
+  postgres_admin_password:
+    environment: POSTGRES_ADMIN_PASSWORD
+  postgres_app_password:
+    environment: POSTGRES_APP_PASSWORD
