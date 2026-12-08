@@ -35,7 +35,7 @@ curl --fail --silent http://127.0.0.1:3000/api/v1/public/eventos
 ```
 
 - `/api/health` comprueba que FastAPI responde. `/api/ready` ejecuta una consulta autenticada en PostgreSQL.
-- `/api/openapi.json` describe los contratos del API. El portal usa `GET /api/v1/public/iglesia`, `GET /api/v1/public/eventos` y `GET /api/v1/public/recaudos`.
+- `/api/docs` muestra Swagger UI y `/api/openapi.json` describe los contratos del API. Swagger UI carga recursos de jsDelivr y requiere acceso a ese dominio. El portal usa `GET /api/v1/public/iglesia`, `GET /api/v1/public/eventos` y `GET /api/v1/public/recaudos`.
 - `docker compose logs db backend frontend` muestra los errores de arranque. Tras editar código, vuelve a ejecutar `docker compose up -d --build --wait`.
 - `docker compose down` detiene el entorno y conserva el volumen de PostgreSQL. Los SQL de inicialización se ejecutan al crear el volumen. `migrate` aplica las migraciones antes de iniciar FastAPI, mediante un socket Unix compartido exclusivamente con `db` y autenticación local `peer`.
 - Si falla el arranque, `docker compose logs --tail 40 migrate` muestra el detalle de la migración. Si el error aparece en `backend`, revisa `docker compose logs --tail 40 backend` y conserva el `.env` asociado al volumen existente.
