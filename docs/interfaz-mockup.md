@@ -6,6 +6,8 @@ La nueva base visual usa el fondo gris azulado, la barra blanca, el menú latera
 
 Cada opción del menú tiene una ruta propia y admite recarga, enlace directo y navegación Atrás/Adelante. Las rutas técnicas son `/admin/tecnico/configuracion`, `/admin/tecnico/acceso-pastoral`, `/admin/tecnico/infraestructura` y `/admin/tecnico/respaldos`. Pastoral dispone de `/admin/pastoral/{eventos,recaudos,politicas-privacidad,usuarios,institucion,codigos,auditoria}`; integrantes y autorizaciones se encuentran en `/admin/integrantes` y `/admin/menores`. La ruta `/admin` y el enlace histórico `/?view=admin` conservan el acceso al formulario de inicio y redirigen después a la primera página permitida para el rol. Un usuario sin sesión ve el formulario en cualquier enlace profundo. El backend sigue validando los permisos en cada petición API.
 
+El menú técnico agrupa los enlaces en Portal público, Usuarios y autenticación (acceso pastoral), Operación técnica transversal (configuración, infraestructura y respaldos) y Transversal (documentación del API). Los enlaces del grupo Transversal llevan a la documentación real, sin simular funciones aún pendientes.
+
 | Pantalla del mockup | Vista funcional | Estado |
 | --- | --- | --- |
 | Portal público | `frontend/src/App.vue` | Datos publicados por la API |

@@ -159,9 +159,23 @@ defineExpose({ signOut })
     <aside v-if="session" class="workspace-sidebar" :aria-label="t('navigation')">
       <div class="workspace-sidebar-title">{{ t(session.rol === 'tecnico' ? 'technicalPanel' : 'admin') }}</div>
       <nav :aria-label="t('navigation')">
-        <a v-for="page in pages" :key="page.path" :href="`${page.path}${routeQuery}`"
-          :aria-current="activePage.path === page.path ? 'page' : undefined"
-          @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+        <template v-if="session.rol === 'tecnico'">
+          <a :href="`/?lang=${language}`">{{ t('publicPortal') }}</a>
+          <span class="workspace-sidebar-group">{{ t('accountArea') }}</span>
+          <a :href="`${pages[1].path}${routeQuery}`" :aria-current="activePage.path === pages[1].path ? 'page' : undefined"
+            @click.prevent="navigate(pages[1].path)">{{ t(pages[1].label) }}</a>
+          <span class="workspace-sidebar-group">{{ t('technicalOperations') }}</span>
+          <a v-for="page in pages.filter((item) => item.tab !== 'access')" :key="page.path"
+            :href="`${page.path}${routeQuery}`" :aria-current="activePage.path === page.path ? 'page' : undefined"
+            @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+          <span class="workspace-sidebar-group">{{ t('crossCutting') }}</span>
+          <a href="/api/docs">{{ t('apiDocs') }}</a>
+        </template>
+        <template v-else>
+          <a v-for="page in pages" :key="page.path" :href="`${page.path}${routeQuery}`"
+            :aria-current="activePage.path === page.path ? 'page' : undefined"
+            @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+        </template>
       </nav>
       <div class="workspace-sidebar-identity">
         <p>{{ session.nombre }}<br><small>{{ t(session.rol) }}</small></p>

@@ -164,6 +164,7 @@ body { background: #f3f6f7; }
 .workspace-sidebar nav a { display: block; padding: .7rem .85rem; border-radius: 8px; font-weight: 600; }
 .workspace-sidebar nav a:hover, .workspace-sidebar nav a:focus-visible { background: #28656b; color: white; }
 .workspace-sidebar nav a[aria-current="page"] { background: #28656b; color: white; }
+.workspace-sidebar-group { margin: .85rem .75rem .15rem; color: #a9d2d2; font-size: .72rem; font-weight: 750; text-transform: uppercase; letter-spacing: .06em; }
 .workspace-sidebar-identity { border-top: 1px solid #28656b; margin: 2rem .75rem 0; padding-top: 1rem; overflow-wrap: anywhere; }
 .workspace-sidebar-identity small { color: #a9d2d2; }
 .workspace-sidebar-action { display: block; margin-top: .8rem; padding: .45rem 0; color: #d9eceb; font-weight: 700; text-decoration: underline; text-underline-offset: .2em; text-align: left; }
