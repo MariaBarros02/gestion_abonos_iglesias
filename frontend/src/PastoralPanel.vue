@@ -18,6 +18,7 @@ const draftVersion = ref('')
 const draftText = ref('')
 const policyNotice = ref('')
 const publishing = ref(false)
+let selectionVersion = 0
 const states = {
   borrador: 'draft', activo: 'active', finalizado: 'finished',
   cerrado: 'closed', cancelado: 'cancelled', archivado: 'archived',
@@ -27,7 +28,7 @@ const actionNames = {
 }
 const entityNames = { usuario: 'users', eventos: 'eventsNav', recaudos: 'campaignsAdmin', politica_privacidad: 'privacy' }
 
-async function load() {
+async function load(version = selectionVersion) {
   loading.value = true
   error.value = ''
   try {
@@ -37,21 +38,24 @@ async function load() {
     if (response.status === 401 || response.status === 403) emit('session-ended')
     if (!response.ok) throw new Error('admin')
     const page = await response.json()
+    if (version !== selectionVersion) return
     const existing = new Set(items.value.map((item) => item.id))
     items.value.push(...page.items.filter((item) => !existing.has(item.id)))
     next.value = page.siguiente_offset
   } catch {
-    error.value = 'failedContent'
+    if (version === selectionVersion) error.value = 'failedContent'
   } finally {
-    loading.value = false
+    if (version === selectionVersion) loading.value = false
   }
 }
 
 async function selectSection(selected) {
+  const version = ++selectionVersion
   section.value = selected
   items.value = []
   next.value = 0
-  if (!['usuarios', 'institucion', 'codigos'].includes(selected)) await load()
+  if (['usuarios', 'institucion', 'codigos'].includes(selected)) loading.value = false
+  else await load(version)
 }
 
 async function save(item) {
