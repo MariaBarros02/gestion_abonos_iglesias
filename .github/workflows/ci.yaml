@@ -17,6 +17,10 @@ jobs:
           .\scripts\start-windows.ps1 -ValidateOnly
           if (-not (Test-Path .env)) { throw 'No se creó .env.' }
           if ((Get-Content .env).Count -ne 2) { throw 'La configuración local no debe añadir secretos de terceros.' }
+          Add-Content .env 'BREVO_API_KEY=clave-de-prueba-sin-acceso'
+          Add-Content .env 'EMAIL_FROM=remitente@iglesia.test'
+          Add-Content .env 'EMAIL_TEST_RECIPIENT=qa@iglesia.test'
+          .\scripts\start-windows.ps1 -Correo Brevo -ValidateOnly
   integracion:
     runs-on: ubuntu-24.04
     steps:
