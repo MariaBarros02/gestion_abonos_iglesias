@@ -29,9 +29,22 @@ const secciones = reactive([
 
 const nombre = computed(() => iglesia.value?.nombre || t('portal'))
 const { dateTime, currency } = regionalFormats(iglesia)
+function textOn(hex) {
+  const rgb = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255)
+    .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
+  const luminance = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
+  return luminance > 0.179 ? '#172e28' : '#ffffff'
+}
 watchEffect(() => {
   const title = isAdmin ? t('admin') : isPrivacy ? t('privacy') : isRegistration ? t('selfRegistration') : tokenPurpose ? t(tokenPurpose === 'activar' ? 'activateAccount' : 'resetPassword') : ''
   document.title = title ? `${title} · ${nombre.value}` : nombre.value
+  const color = (value, fallback) => /^#[\da-f]{6}$/i.test(value || '') ? value : fallback
+  const primary = color(iglesia.value?.color_principal, '#143b47')
+  const secondary = color(iglesia.value?.color_secundario, '#08776d')
+  document.documentElement.style.setProperty('--brand-primary', primary)
+  document.documentElement.style.setProperty('--brand-secondary', secondary)
+  document.documentElement.style.setProperty('--on-primary', textOn(primary))
+  document.documentElement.style.setProperty('--on-secondary', textOn(secondary))
 })
 
 async function consultar(ruta) {
@@ -76,7 +89,7 @@ onMounted(() => {
 
 <template>
   <a class="skip-link" href="#contenido">{{ t('skip') }}</a>
-  <header class="site-header" :style="{ borderBlockStartColor: iglesia?.color_principal, borderBlockEndColor: iglesia?.color_secundario }">
+  <header class="site-header">
     <div class="page-width flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-4">
       <a class="brand" :href="portalUrl">
         <img :src="iglesia?.logo_url ? `${iglesia.logo_url}?v=${logoVersion}` : '/icon-192.png'" alt="" width="36" height="36">
