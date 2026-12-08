@@ -206,6 +206,7 @@ body { background: #f3f6f7; }
 .access-card .grid > *, .access-card label { min-width: 0; }
 @media (min-width: 800px) {
   .access-card .grid.sm\:grid-cols-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .access-card .document-full { grid-column: 1 / -1; }
 }
 .account-list h3 { font-size: 1.3rem; font-weight: 750; margin-bottom: .8rem; }
 .account-table-scroll { width: 100%; overflow-x: auto; }
@@ -215,6 +216,7 @@ body { background: #f3f6f7; }
 .account-table td small { display: block; color: var(--ink-muted); font-size: .875rem; overflow-wrap: anywhere; }
 .account-actions { white-space: nowrap; }
 .account-actions .text-button + .text-button { margin-left: .75rem; }
+.account-resend { display: block; font-size: .875rem; }
 .account-status { display: inline-block; border-radius: 999px; padding: .2rem .7rem; background: #edf2f3; color: #405a60; font-weight: 650; font-size: .875rem; }
 .account-status--activo { background: #e4f4ec; color: #17674c; }
 .account-status--pendiente { background: #fff0d3; color: #8b5a14; }

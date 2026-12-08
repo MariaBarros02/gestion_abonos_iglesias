@@ -93,6 +93,11 @@ assert forbidden_cli.returncode == 2
 tecnico = login("tecnico@example.test")
 assert request("/tecnico/pastoral", 200, cookie=tecnico)[0] is None
 assert request("/tecnico/pastoral/invitaciones", 200, cookie=tecnico)[0]["items"] == []
+accounts_path = "/tecnico/pastoral/cuentas"
+request(accounts_path, 401)
+initial_accounts, _, _ = request(accounts_path + "?limite=1", 200, cookie=tecnico)
+assert initial_accounts["items"][0]["nombre"] == "Técnico Ficticio"
+assert initial_accounts["siguiente_offset"] is None
 document_types, _, _ = request("/admin/catalogos/tipos-documento", 200, cookie=tecnico)
 doc_type = document_types[0]["id"]
 profile = {"tipo_documento_id": doc_type, "nombres": "Pastoral", "apellidos": "Ficticio", "nacimiento": "1985-01-01", "genero": "NR"}
@@ -103,6 +108,10 @@ request(create_pastoral, 422, {**first_pastoral, "rol": "tecnico"}, tecnico)
 request(create_pastoral, 422, {**first_pastoral, "persona": {**profile, "nacimiento": "2099-01-01"}}, tecnico)
 admin, _, _ = request(create_pastoral, 201, first_pastoral, tecnico)
 assert admin["estado"] == "pendiente"
+account_page, _, _ = request(accounts_path + "?limite=1", 200, cookie=tecnico)
+assert account_page["items"] == [{"id": admin["id"], "nombre": "Pastoral Ficticio", "rol": "pastoral", "estado": "pendiente"}]
+assert account_page["siguiente_offset"] == 1
+assert request(accounts_path + "?limite=1&offset=1", 200, cookie=tecnico)[0] == initial_accounts
 assert sql("SELECT rol || ':' || estado FROM iglesia.usuario WHERE correo='pastoral@example.test'") == "pastoral:pendiente"
 request("/auth/login", 401, {"correo": first_pastoral["correo"], "clave": PASSWORD})
 assert request("/tecnico/pastoral/invitaciones", 200, cookie=tecnico)[0]["items"] == [
@@ -115,6 +124,7 @@ assert language == "en"
 request("/auth/token/activar", 400, {"token": initial_pastoral_token, "clave": PASSWORD})
 request("/auth/token/activar", 204, {"token": pastoral_token, "clave": PASSWORD})
 pastoral = login(first_pastoral["correo"])
+request(accounts_path, 403, cookie=pastoral)
 assert request("/auth/sesion", 200, cookie=pastoral)[0]["rol"] == "pastoral"
 assert request("/tecnico/pastoral/invitaciones", 200, cookie=tecnico)[0]["items"] == []
 request(create_pastoral, 409, {**first_pastoral, "documento": "revertir-persona"}, tecnico)

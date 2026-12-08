@@ -89,6 +89,13 @@ class Account(BaseModel):
     cargo: str | None
 
 
+class TechnicalAccount(BaseModel):
+    id: int
+    nombre: str
+    rol: str
+    estado: str
+
+
 def issue(connection, settings, purpose: Purpose, *, session=None, account_id=None, email=None):
     token = secrets.token_urlsafe(32)
     fingerprint = hashlib.sha256(token.encode()).hexdigest()
@@ -261,6 +268,16 @@ def create_pastoral(data: NewPastoral, request: Request, tasks: BackgroundTasks)
         data, request, tasks, session, "SELECT acceso.crear_pastoral(%s, %s, %s, %s, %s, %s) AS id",
         (data.documento, data.correo.lower(), data.cargo, person, request.app.state.settings.timezone),
     )
+
+
+@router.get("/tecnico/pastoral/cuentas", response_model=Pagina[TechnicalAccount])
+def technical_accounts(request: Request, limite: Limite = 10, offset: Offset = 0):
+    session = require_roles(request, "tecnico")
+    with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
+        rows = connection.execute(
+            "SELECT * FROM acceso.listar_cuentas_tecnico(%s, %s, %s)", (session.huella, limite + 1, offset),
+        ).fetchall()
+    return paginate(rows, limite, offset)
 
 
 @router.get("/tecnico/pastoral/invitaciones", response_model=Pagina[PendingInvitation])

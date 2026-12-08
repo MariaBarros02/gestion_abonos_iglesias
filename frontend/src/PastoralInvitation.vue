@@ -10,8 +10,10 @@ const emptyPerson = () => ({ tipo_documento_id: '', nombres: '', apellidos: '', 
 const person = reactive(emptyPerson())
 const useExisting = ref(false)
 const types = ref([])
-const pending = ref([])
+const accounts = ref([])
+const offset = ref(0)
 const next = ref(null)
+const pageSize = 10
 const busy = ref(false)
 const ready = ref(false)
 const notice = ref('')
@@ -25,6 +27,7 @@ const errors = {
   correo_no_configurado: 'mailUnavailable',
   destinatario_no_permitido: 'mailUnavailable',
 }
+const states = { pendiente: 'pending', activo: 'active', suspendido: 'suspended', desactivado: 'disabled' }
 
 async function request(url, payload) {
   const options = payload && {
@@ -51,15 +54,16 @@ async function run(operation) {
   }
 }
 
-async function loadPending(offset = 0) {
-  const result = await request(`${endpoint}/invitaciones?offset=${offset}`)
-  pending.value = offset ? [...pending.value, ...result.items] : result.items
+async function loadAccounts(target = 0) {
+  const result = await request(`${endpoint}/cuentas?limite=${pageSize}&offset=${target}`)
+  accounts.value = result.items
   next.value = result.siguiente_offset
+  offset.value = target
 }
 
 function load() {
   return run(async () => {
-    const [catalog] = await Promise.all([request('/api/v1/admin/catalogos/tipos-documento'), loadPending()])
+    const [catalog] = await Promise.all([request('/api/v1/admin/catalogos/tipos-documento'), loadAccounts()])
     types.value = catalog.filter((type) => type.activo)
     ready.value = true
   })
@@ -71,7 +75,7 @@ function invite() {
     Object.assign(form, { documento: '', correo: '', cargo: '' })
     Object.assign(person, emptyPerson())
     emit('created')
-    await loadPending()
+    await loadAccounts()
     notice.value = 'inviteAccepted'
   })
 }
@@ -96,47 +100,58 @@ onMounted(load)
       <label>
         <input v-model="useExisting" class="w-auto! min-h-0!" type="checkbox"> {{ t('useExistingPerson') }}
       </label>
-      <div v-if="!useExisting" class="grid gap-3 sm:grid-cols-2">
-        <label>{{ t('firstNames') }} <input v-model.trim="person.nombres" maxlength="80" required></label>
-        <label>{{ t('lastNames') }} <input v-model.trim="person.apellidos" maxlength="80" required></label>
-        <label>{{ t('birthDate') }} <input v-model="person.nacimiento" type="date" required></label>
-        <div>
-          <label for="pastoral-gender">{{ t('gender') }}</label>
-          <select id="pastoral-gender" v-model="person.genero" class="language-select">
-            <option value="F">{{ t('female') }}</option>
-            <option value="M">{{ t('male') }}</option>
-            <option value="NR">{{ t('noAnswer') }}</option>
-          </select>
-        </div>
-        <div>
-          <label for="pastoral-document-type">{{ t('identityType') }}</label>
-          <select id="pastoral-document-type" v-model="person.tipo_documento_id" class="language-select" required>
-            <option value="" disabled>{{ t('choose') }}</option>
-            <option v-for="type in types" :key="type.id" :value="type.id">{{ type.nombre }}</option>
-          </select>
-        </div>
-      </div>
-      <p v-if="!useExisting && !types.length">{{ t('activeDocumentRequired') }}</p>
       <div class="grid gap-3 sm:grid-cols-2">
-        <label>{{ t('identityNumber') }} <input v-model.trim="form.documento" maxlength="80" required></label>
+        <template v-if="!useExisting">
+          <label>{{ t('firstNames') }} <input v-model.trim="person.nombres" maxlength="80" required></label>
+          <label>{{ t('lastNames') }} <input v-model.trim="person.apellidos" maxlength="80" required></label>
+          <label>{{ t('birthDate') }} <input v-model="person.nacimiento" type="date" required></label>
+          <div>
+            <label for="pastoral-gender">{{ t('gender') }}</label>
+            <select id="pastoral-gender" v-model="person.genero" class="language-select">
+              <option value="F">{{ t('female') }}</option>
+              <option value="M">{{ t('male') }}</option>
+              <option value="NR">{{ t('noAnswer') }}</option>
+            </select>
+          </div>
+          <div>
+            <label for="pastoral-document-type">{{ t('identityType') }}</label>
+            <select id="pastoral-document-type" v-model="person.tipo_documento_id" class="language-select" required>
+              <option value="" disabled>{{ t('choose') }}</option>
+              <option v-for="type in types" :key="type.id" :value="type.id">{{ type.nombre }}</option>
+            </select>
+          </div>
+        </template>
+        <label :class="{ 'document-full': useExisting }">{{ t('identityNumber') }} <input v-model.trim="form.documento" maxlength="80" required></label>
         <label>{{ t('email') }} <input v-model.trim="form.correo" type="email" maxlength="254" required></label>
         <label>{{ t('position') }} <input v-model.trim="form.cargo" maxlength="120"></label>
       </div>
+      <p v-if="!useExisting && !types.length">{{ t('activeDocumentRequired') }}</p>
       <button type="submit" class="button button-primary" :disabled="busy || (!useExisting && !types.length)">
         {{ t('sendInvitation') }}
       </button>
     </form>
-    <div v-if="pending.length">
-      <h4 class="font-semibold">{{ t('pendingPastoralInvitations') }}</h4>
-      <ul class="divide-y divide-[#dbe4de]">
-        <li v-for="account in pending" :key="account.id" class="flex flex-wrap items-center justify-between gap-2 py-1">
-          <span>{{ account.correo }}</span>
-          <button type="button" class="text-button" :disabled="busy" @click="resend(account.id)">{{ t('resendInvite') }}</button>
-        </li>
-      </ul>
-      <button v-if="next !== null" type="button" class="text-button" :disabled="busy" @click="run(() => loadPending(next))">
-        {{ t('more') }}
-      </button>
+  </section>
+  <section v-if="ready" class="info-panel access-card account-list" :aria-label="t('accountsTitle')" :aria-busy="busy">
+    <h3>{{ t('accountsTitle') }}</h3>
+    <div class="account-table-scroll">
+      <table class="account-table">
+        <thead><tr><th scope="col">{{ t('user') }}</th><th scope="col">{{ t('role') }}</th><th scope="col">{{ t('recordState') }}</th></tr></thead>
+        <tbody>
+          <tr v-for="account in accounts" :key="account.id">
+            <td>{{ account.nombre }}</td>
+            <td>{{ t(account.rol) }}</td>
+            <td><span class="account-status" :class="`account-status--${account.estado}`">{{ t(states[account.estado]) }}</span>
+              <button v-if="account.rol === 'pastoral' && account.estado === 'pendiente'" type="button" class="text-button account-resend" :disabled="busy" @click="resend(account.id)">{{ t('resendInvite') }}</button>
+            </td>
+          </tr>
+          <tr v-if="!accounts.length"><td colspan="3">{{ t('noAdminItems') }}</td></tr>
+        </tbody>
+      </table>
     </div>
+    <nav class="account-pagination" :aria-label="t('pagination')">
+      <button type="button" class="button" :disabled="busy || offset === 0" @click="run(() => loadAccounts(Math.max(0, offset - pageSize)))">{{ t('previousPage') }}</button>
+      <span aria-live="polite">{{ t('page') }} {{ Math.floor(offset / pageSize) + 1 }}</span>
+      <button type="button" class="button" :disabled="busy || next === null" @click="run(() => loadAccounts(next))">{{ t('nextPage') }}</button>
+    </nav>
   </section>
 </template>
