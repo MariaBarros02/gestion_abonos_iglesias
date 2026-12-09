@@ -2,6 +2,7 @@
 import { nextTick, onMounted, reactive, ref } from 'vue'
 
 import { t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
 const emit = defineEmits(['session-ended'])
@@ -81,7 +82,7 @@ onMounted(() => run(async () => {
 
 <template>
   <div class="space-y-4" :aria-busy="busy">
-    <p v-if="notice" role="status">{{ t(notice) }}</p>
+    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
     <form class="info-panel access-card space-y-3" @submit.prevent="create">
       <div class="grid gap-3 sm:grid-cols-2">
         <label>{{ t('codePurpose') }} <select v-model="draft.evento_id" class="language-select">

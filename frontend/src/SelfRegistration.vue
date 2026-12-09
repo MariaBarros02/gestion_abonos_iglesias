@@ -2,6 +2,7 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 
 import { language, t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 defineProps({ privacyUrl: { type: String, required: true } })
 const endpoint = '/api/v1/public/registro'
@@ -101,8 +102,8 @@ onUnmounted(() => {
 <template>
   <main id="contenido" class="page-width access-panel access-panel-wide" tabindex="-1">
     <h1>{{ t('selfRegistration') }}</h1>
-    <p v-if="notice" role="alert" class="mb-3">{{ t(notice) }}</p>
-    <p v-if="state" class="info-panel" role="status">{{ t(state === 'pendiente' ? 'minorRegistrationSubmitted' : 'registrationSubmitted') }}</p>
+    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
+    <ActionNotice v-if="state" :code="state === 'pendiente' ? 'minorRegistrationSubmitted' : 'registrationSubmitted'">{{ t(state === 'pendiente' ? 'minorRegistrationSubmitted' : 'registrationSubmitted') }}</ActionNotice>
     <p v-else-if="config && !config.habilitado" class="info-panel">{{ t('registrationClosed') }}</p>
     <form v-else-if="config?.habilitado" class="info-panel access-card space-y-3" @submit.prevent="submit">
       <div class="grid gap-3 sm:grid-cols-2">

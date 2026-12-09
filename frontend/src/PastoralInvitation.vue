@@ -2,6 +2,7 @@
 import { nextTick, onMounted, reactive, ref } from 'vue'
 
 import { language, t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/tecnico/pastoral'
@@ -116,7 +117,7 @@ onMounted(load)
 <template>
   <section class="info-panel access-card space-y-4" :aria-busy="busy">
     <h3>{{ t('createPastoral') }}</h3>
-    <p v-if="notice" role="status">{{ t(notice) }}</p>
+    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
     <p v-else-if="busy" role="status">{{ t('loading') }}</p>
     <button v-if="!ready && !busy" type="button" class="text-button" @click="load">{{ t('retry') }}</button>
     <form v-if="ready" class="space-y-3" @submit.prevent="invite">
@@ -158,17 +159,17 @@ onMounted(load)
     <h3>{{ t('accountsTitle') }}</h3>
     <div class="account-table-scroll">
       <table class="account-table">
-        <thead><tr><th scope="col">{{ t('user') }}</th><th scope="col">{{ t('role') }}</th><th scope="col">{{ t('recordState') }}</th></tr></thead>
+        <thead><tr><th scope="col">{{ t('user') }}</th><th scope="col">{{ t('role') }}</th><th scope="col">{{ t('recordState') }}</th><th scope="col">{{ t('action') }}</th></tr></thead>
         <tbody>
           <tr v-for="account in accounts" :key="account.id" :class="{ 'account-selected': selected?.id === account.id }">
             <td><strong>{{ account.nombre }}</strong><small>{{ account.correo }}</small></td>
             <td>{{ t(account.rol) }}</td>
-            <td><span class="account-status" :class="`account-status--${account.estado}`">{{ t(states[account.estado]) }}</span>
-              <button v-if="account.rol === 'pastoral'" type="button" class="text-button account-resend" :disabled="busy"
+            <td><span class="account-status" :class="`account-status--${account.estado}`">{{ t(states[account.estado]) }}</span></td>
+            <td class="account-actions"><button v-if="account.rol === 'pastoral'" type="button" class="text-button" :disabled="busy"
                 :aria-pressed="selected?.id === account.id" @click="selectAccount(account)">{{ t('managePastoral') }}</button>
             </td>
           </tr>
-          <tr v-if="!accounts.length"><td colspan="3">{{ t('noAdminItems') }}</td></tr>
+          <tr v-if="!accounts.length"><td colspan="4">{{ t('noAdminItems') }}</td></tr>
         </tbody>
       </table>
     </div>
@@ -180,7 +181,7 @@ onMounted(load)
   </section>
   <section v-if="ready" class="info-panel access-card space-y-3" aria-labelledby="manage-pastoral-title">
     <h3 id="manage-pastoral-title" class="text-xl font-semibold">{{ t('pastoralAccess') }}</h3>
-    <p v-if="managementNotice" role="status">{{ t(managementNotice) }}</p>
+    <ActionNotice v-if="managementNotice" :code="managementNotice">{{ t(managementNotice) }}</ActionNotice>
     <p v-if="!selected">{{ t('selectPastoral') }}</p>
     <form v-else class="space-y-3" @submit.prevent="changePastoral">
       <p><strong>{{ selected.nombre }}</strong> · {{ selected.correo }} · <span class="account-status" :class="`account-status--${selected.estado}`">{{ t(states[selected.estado]) }}</span></p>

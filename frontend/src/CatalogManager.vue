@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 
 import { t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 const props = defineProps({ type: { type: String, required: true }, title: { type: String, required: true } })
 const emit = defineEmits(['session-ended'])
@@ -64,7 +65,7 @@ onMounted(load)
 <template>
   <section class="info-panel access-card space-y-3" :aria-busy="busy">
     <h3 class="text-xl font-semibold">{{ t(title) }}</h3>
-    <p v-if="notice" role="status">{{ t(notice) }}</p>
+    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
     <ul v-if="items.length" class="divide-y divide-[#dbe4de]">
       <li v-for="item in items" :key="item.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
         <span>{{ item.nombre }} · {{ t(item.activo ? 'active' : 'inactive') }}</span>

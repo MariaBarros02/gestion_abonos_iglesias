@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 
 import { language, t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 defineProps({ accountId: { type: Number, required: true } })
 
@@ -137,7 +138,7 @@ onMounted(() => load(0))
     <button class="button button-primary" type="submit" :disabled="pending">{{ t('search') }}</button>
     <a class="button text-button" :href="`/api/v1/admin/usuarios/exportacion?q=${encodeURIComponent(appliedSearch)}&idioma=${language}`">{{ t('exportAccounts') }}</a>
   </form>
-  <p v-if="notice" role="status">{{ t(notice) }}</p>
+  <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
   <p v-if="!pending && !accounts.length">{{ t('noAdminItems') }}</p>
   <section v-if="accounts.length" class="info-panel access-card account-list" :aria-label="t('accountsTitle')" :aria-busy="pending">
     <h3>{{ t('accountsTitle') }}</h3>

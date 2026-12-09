@@ -6,6 +6,8 @@ import psycopg
 from fastapi import APIRouter, Depends, HTTPException, Path, Request, Response
 from openpyxl import Workbook
 from openpyxl.cell import WriteOnlyCell
+from openpyxl.styles import Alignment, Font, PatternFill
+from openpyxl.utils import get_column_letter
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
@@ -130,7 +132,23 @@ def export_members(request: Request, filters: Annotated[Filters, Depends()], col
     book = Workbook(write_only=True)
     sheet = book.create_sheet("Members" if idioma == "en" else "Integrantes")
     labels = 1 if idioma == "en" else 0
-    sheet.append([COLUMNS[column][labels] for column in columns])
+    sheet.freeze_panes = "A2"
+    sheet.row_dimensions[1].height = 34
+    header_fill = PatternFill(fill_type="solid", fgColor="143B47")
+    header_font = Font(bold=True, color="FFFFFF")
+    header = []
+    widths = {
+        "documento": 22, "tipo_documento": 24, "nombres": 24, "apellidos": 24, "nacimiento": 22,
+        "edad": 12, "genero": 16, "telefono": 20, "correo": 34, "ingreso": 20, "estado": 18, "ministerios": 36,
+    }
+    for index, column in enumerate(columns, 1):
+        sheet.column_dimensions[get_column_letter(index)].width = widths[column]
+        cell = WriteOnlyCell(sheet, value=COLUMNS[column][labels])
+        cell.fill = header_fill
+        cell.font = header_font
+        cell.alignment = Alignment(vertical="center", wrap_text=True)
+        header.append(cell)
+    sheet.append(header)
     for row in rows:
         output = []
         for key in columns:
@@ -140,6 +158,7 @@ def export_members(request: Request, filters: Annotated[Filters, Depends()], col
                 cell.data_type = "s"
             output.append(cell)
         sheet.append(output)
+    sheet.auto_filter.ref = f"A1:{get_column_letter(len(columns))}{len(rows) + 1}"
     target = BytesIO()
     book.save(target)
     return Response(target.getvalue(), media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",

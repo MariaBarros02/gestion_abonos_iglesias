@@ -4,6 +4,7 @@ import { reactive, ref, watch } from 'vue'
 import CatalogManager from './CatalogManager.vue'
 import PastoralInvitation from './PastoralInvitation.vue'
 import { t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 const props = defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, activeTab: { type: String, required: true } })
 const emit = defineEmits(['session-ended', 'institution-changed'])
@@ -90,7 +91,7 @@ watch(() => props.activeTab, (tab) => { if (tabs.includes(tab)) void select(tab)
 
 <template>
   <section class="listing space-y-4" :aria-busy="busy">
-    <p v-if="notice" role="status">{{ t(notice) }}</p>
+    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
     <p v-else-if="busy" role="status">{{ t('loading') }}</p>
 
     <template v-if="section === 'instance'">

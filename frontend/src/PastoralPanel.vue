@@ -5,6 +5,7 @@ import AccountManagement from './AccountManagement.vue'
 import CodesPanel from './CodesPanel.vue'
 import InstitutionSettings from './InstitutionSettings.vue'
 import { t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 const props = defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, accountId: { type: Number, required: true }, activeTab: { type: String, required: true } })
 const emit = defineEmits(['session-ended', 'institution-changed'])
@@ -110,7 +111,7 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
   <section class="listing space-y-4" :aria-busy="loading">
     <h2>{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
     <p v-if="loading" role="status">{{ t('loading') }}</p>
-    <p v-else-if="error" role="alert">{{ t(error) }}</p>
+    <ActionNotice v-else-if="error" :code="error">{{ t(error) }}</ActionNotice>
     <p v-else-if="!['usuarios', 'institucion', 'codigos'].includes(section) && !items.length">{{ t('noAdminItems') }}</p>
 
     <AccountManagement v-if="section === 'usuarios'" :account-id="accountId" @session-ended="emit('session-ended')" />
@@ -141,7 +142,7 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
         <label for="policy-text">{{ t('policyText') }}</label>
         <textarea id="policy-text" v-model="draftText" required maxlength="50000" rows="6"></textarea>
         <button class="button button-primary" type="submit" :disabled="publishing">{{ t('publishPolicy') }}</button>
-        <p v-if="policyNotice" role="status">{{ t(policyNotice) }}</p>
+        <ActionNotice v-if="policyNotice" :code="policyNotice">{{ t(policyNotice) }}</ActionNotice>
       </form>
       <ul class="space-y-3">
         <li v-for="item in items" :key="item.id" class="listing-card">
@@ -169,7 +170,7 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
             </label>
             <button type="submit" class="button button-primary">{{ t('save') }}</button>
           </fieldset>
-          <p v-if="item.notice" role="status">{{ t(item.notice) }}</p>
+          <ActionNotice v-if="item.notice" :code="item.notice">{{ t(item.notice) }}</ActionNotice>
         </form>
       </li>
     </ul>

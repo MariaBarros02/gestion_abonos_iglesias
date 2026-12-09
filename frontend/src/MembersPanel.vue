@@ -2,6 +2,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 
 import { language, t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 const props = defineProps({ pastoral: Boolean })
 const emit = defineEmits(['session-ended'])
@@ -29,7 +30,13 @@ const fields = {
 const selectedColumns = ref(Object.keys(fields))
 const ministries = computed(() => catalogs.value.filter((item) => item.tipo === 'ministerio'))
 const documentTypes = computed(() => catalogs.value.filter((item) => item.tipo === 'documento'))
-const exportUrl = computed(() => `${endpoint}/exportacion?${applied.value}&columnas=${selectedColumns.value.join(',')}&idioma=${language.value}`)
+const exportUrl = computed(() => {
+  const params = new URLSearchParams(applied.value)
+  params.set('columnas', selectedColumns.value.join(','))
+  params.set('idioma', language.value)
+  return `${endpoint}/exportacion?${params}`
+})
+const hasFilters = computed(() => Object.values(filters).some((value) => value !== ''))
 const errors = {
   documento_duplicado: 'duplicateIdentity', catalogo_no_disponible: 'invalidMemberCatalog', fecha_invalida: 'invalidMemberDate',
   validacion_menor_requerida: 'useMinorAuthorization', politica_actual_requerida: 'currentPolicyRequired',
@@ -69,6 +76,11 @@ async function load(reset = false) {
   const page = await request(`${endpoint}?offset=${offset}&${applied.value}`)
   rows.value = reset ? page.items : [...rows.value, ...page.items]
   next.value = page.siguiente_offset
+}
+
+function clearFilters() {
+  for (const key of Object.keys(filters)) filters[key] = ''
+  return run(() => load(true))
 }
 
 function start(member = null) {
@@ -118,8 +130,8 @@ onMounted(() => run(async () => {
   <section class="listing space-y-4" :aria-busy="busy">
     <h2>{{ t('members') }}</h2>
     <button class="button button-primary" type="button" :disabled="busy || !policies.length" @click="start()">{{ t('addMember') }}</button>
-    <p v-if="!busy && !policies.length">{{ t('currentPolicyRequired') }}</p>
-    <p v-if="notice" role="status">{{ t(notice) }}</p>
+    <ActionNotice v-if="!busy && !policies.length" code="currentPolicyRequired">{{ t('currentPolicyRequired') }}</ActionNotice>
+    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
     <form v-if="form" class="info-panel access-card space-y-3" @submit.prevent="save">
       <div class="grid gap-3 sm:grid-cols-2">
         <label>{{ t('identityType') }} <select v-model="form.tipo_documento_id" required class="language-select">
@@ -150,8 +162,8 @@ onMounted(() => run(async () => {
       <button class="text-button ms-3" type="button" :disabled="busy" @click="form = null">{{ t('cancel') }}</button>
     </form>
 
-    <form class="info-panel access-card space-y-3" @submit.prevent="run(() => load(true))">
-      <div class="grid gap-3 sm:grid-cols-2">
+    <form class="info-panel access-card member-filter-card" @submit.prevent="run(() => load(true))">
+      <div class="member-filters">
         <label>{{ t('searchMembers') }} <input v-model.trim="filters.q" type="search" maxlength="120"></label>
         <label>{{ t('birthMonth') }} <input v-model="filters.mes" type="number" min="1" max="12"></label>
         <label>{{ t('minimumAge') }} <input v-model="filters.edad_min" type="number" min="0" max="150"></label>
@@ -165,18 +177,37 @@ onMounted(() => run(async () => {
         <label>{{ t('ministries') }} <select v-model="filters.ministerio" class="language-select"><option value="">{{ t('anyFilter') }}</option>
           <option v-for="item in ministries" :key="item.id" :value="item.id">{{ item.nombre }}</option>
         </select></label>
+        <div class="member-filter-actions">
+          <button class="button button-primary" type="submit" :disabled="busy">{{ t('search') }}</button>
+          <button class="button button-secondary" type="button" :disabled="busy || !hasFilters" @click="clearFilters">{{ t('clearFilters') }}</button>
+        </div>
       </div>
-      <button class="button button-primary" type="submit" :disabled="busy">{{ t('search') }}</button>
     </form>
-    <details v-if="pastoral" class="info-panel access-card space-y-3">
-      <summary>{{ t('exportMembers') }}</summary>
-      <fieldset><legend>{{ t('exportColumns') }}</legend>
-        <label v-for="(label, key) in fields" :key="key" class="me-3">
-          <input v-model="selectedColumns" type="checkbox" class="w-auto! min-h-0!" :value="key"> {{ t(label) }}
-        </label>
-      </fieldset>
-      <a v-if="selectedColumns.length" class="button text-button" :href="exportUrl">{{ t('downloadExcel') }}</a>
-    </details>
+    <section v-if="pastoral" class="info-panel access-card member-export" :aria-label="t('exportMembers')">
+      <div class="member-export-header">
+        <div>
+          <h3>{{ t('exportMembers') }}</h3>
+          <p>{{ t(applied ? 'exportFilteredMembers' : 'exportAllMembers') }}</p>
+        </div>
+        <a v-if="selectedColumns.length" class="button button-primary" :href="exportUrl">{{ t('downloadExcel') }}</a>
+        <button v-else class="button button-primary" type="button" disabled>{{ t('downloadExcel') }}</button>
+      </div>
+      <details class="member-export-options">
+        <summary>{{ t('customizeExport') }} · {{ selectedColumns.length }} / {{ Object.keys(fields).length }}</summary>
+        <fieldset>
+          <legend class="sr-only">{{ t('exportColumns') }}</legend>
+          <div class="member-export-toolbar">
+            <button type="button" class="text-button" @click="selectedColumns = Object.keys(fields)">{{ t('selectAllColumns') }}</button>
+            <button type="button" class="text-button" @click="selectedColumns = []">{{ t('clearColumns') }}</button>
+          </div>
+          <div class="member-export-columns">
+            <label v-for="(label, key) in fields" :key="key">
+              <input v-model="selectedColumns" type="checkbox" :value="key"> {{ t(label) }}
+            </label>
+          </div>
+        </fieldset>
+      </details>
+    </section>
     <p v-if="!busy && !rows.length">{{ t('noAdminItems') }}</p>
     <ul class="space-y-3">
       <li v-for="member in rows" :key="member.id" class="listing-card">

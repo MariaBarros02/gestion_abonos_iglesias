@@ -3,6 +3,7 @@ import { onMounted, reactive, ref } from 'vue'
 
 import CatalogManager from './CatalogManager.vue'
 import { t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 const emit = defineEmits(['session-ended', 'institution-changed'])
 const details = reactive({ nombre: '', direccion: '', correo: '', telefono: '', color_principal: '', color_secundario: '' })
@@ -93,7 +94,7 @@ onMounted(load)
 
 <template>
   <div class="space-y-4">
-    <p v-if="notice" role="status">{{ t(notice) }}</p>
+    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
     <button v-if="!loaded && !busy" class="text-button" type="button" @click="load">{{ t('retry') }}</button>
     <template v-if="loaded">
       <form class="info-panel access-card space-y-3" @submit.prevent="save">

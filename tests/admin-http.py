@@ -234,6 +234,8 @@ with urlopen(Request(base_url + API + xlsx, headers={"Cookie": pastoral}), timeo
     with ZipFile(BytesIO(response.read())) as workbook:
         sheet = workbook.read("xl/worksheets/sheet1.xml")
         assert b"0001122300" in sheet and b"=1+2" in sheet and b"<f>" not in sheet and b"consentimiento" not in sheet
+        assert b'pane ySplit="1"' in sheet and b'autoFilter ref="A1:B' in sheet
+        assert b'143B47' in workbook.read("xl/styles.xml")
 request(member_path + "/retirar-consentimiento", 403, method="POST", cookie=operator, csrf=True,
         body={"medio": "presencial", "motivo": "Solicitud de prueba"})
 request(member_path + "/retirar-consentimiento", 204, method="POST", cookie=pastoral, csrf=True,

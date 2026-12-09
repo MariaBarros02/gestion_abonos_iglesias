@@ -8,9 +8,11 @@ from urllib.error import URLError
 from urllib.parse import parse_qs
 
 from fastapi import HTTPException
+from openpyxl import load_workbook
 
 from app.captcha import CaptchaAction, require_captcha
 from app.email_delivery import KeepProviderOrigin, send_account_message
+from app.members import Filters, export_members
 from app.settings import Settings
 
 
@@ -92,6 +94,17 @@ class TestIntegrations(unittest.TestCase):
         self.assertFalse(send_account_message(settings, "qa@example.test", "activar", "es", "token-ficticio", None))
         self.assertEqual(opener.return_value.open.call_count, 3)
         self.assertEqual(wait.call_count, 2)
+
+    @patch("app.members.find_members", return_value=[{"documento": "001234", "apellidos": "Prueba"}])
+    @patch("app.members.require_roles")
+    def test_excel_header_is_visually_distinct(self, _roles, _members):
+        response = export_members(None, Filters(), columnas="documento,apellidos", idioma="es")
+        sheet = load_workbook(io.BytesIO(response.body)).active
+        self.assertEqual(sheet["A1"].value, "Documento")
+        self.assertTrue(sheet["A1"].font.bold)
+        self.assertEqual(sheet["A1"].fill.fgColor.rgb[-6:], "143B47")
+        self.assertEqual(sheet.freeze_panes, "A2")
+        self.assertEqual(sheet["A2"].value, "001234")
 
 
 if __name__ == "__main__":

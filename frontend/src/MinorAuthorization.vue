@@ -2,6 +2,7 @@
 import { onMounted, reactive, ref } from 'vue'
 
 import { t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, canReviewRetention: Boolean })
 const emit = defineEmits(['session-ended'])
@@ -117,7 +118,7 @@ onMounted(() => run(async () => {
 <template>
   <section class="listing space-y-4" :aria-busy="loading">
     <h2>{{ t('minorAuthorization') }}</h2>
-    <p v-if="feedback" role="status">{{ t(feedback) }}</p>
+    <ActionNotice v-if="feedback" :code="feedback">{{ t(feedback) }}</ActionNotice>
     <div class="flex flex-wrap gap-4">
       <button class="text-button" type="button" :disabled="loading || !policies.length || !documentTypes.length"
         @click="editing = !editing">{{ t('minorIntake') }}</button>

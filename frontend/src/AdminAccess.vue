@@ -7,6 +7,7 @@ import PastoralPanel from './PastoralPanel.vue'
 import TechnicalPanel from './TechnicalPanel.vue'
 import { ADMIN_PAGES, pageFor } from './adminRoutes.js'
 import { language, t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 const emit = defineEmits(['institution-changed', 'session-changed'])
 
@@ -189,7 +190,7 @@ defineExpose({ signOut })
       @close="closePasswordDialog" @cancel="busy && $event.preventDefault()">
       <form class="password-dialog-content" @submit.prevent="changePassword">
         <h2 id="change-password-title">{{ t('changePassword') }}</h2>
-        <p v-if="passwordError" role="alert">{{ t(passwordError) }}</p>
+        <ActionNotice v-if="passwordError" :code="passwordError">{{ t(passwordError) }}</ActionNotice>
         <label for="account-current-password">{{ t('currentPassword') }}</label>
         <input id="account-current-password" v-model="currentPassword" type="password" autocomplete="current-password" maxlength="128" required autofocus>
         <label for="account-new-password">{{ t('newPassword') }}</label>
@@ -204,14 +205,14 @@ defineExpose({ signOut })
     </dialog>
     <h1 v-if="!session">{{ t('admin') }}</h1>
     <h1 v-else class="sr-only">{{ t(activePage.label) }}</h1>
-    <p v-if="changeComplete" role="status" class="workspace-notice">{{ t('passwordSaved') }}</p>
-    <p v-if="error" role="alert" class="workspace-notice">{{ t(error) }}</p>
+    <ActionNotice v-if="changeComplete" code="passwordSaved">{{ t('passwordSaved') }}</ActionNotice>
+    <ActionNotice v-if="error" :code="error">{{ t(error) }}</ActionNotice>
     <div v-if="!session" class="info-panel access-card">
       <form v-if="recovery" class="space-y-3" @submit.prevent="requestReset">
         <label for="recovery-email">{{ t('email') }}</label>
         <input id="recovery-email" v-model="email" type="email" autocomplete="email" required maxlength="254">
         <button type="submit" class="button button-primary" :disabled="busy">{{ t('sendReset') }}</button>
-        <p v-if="recoverySent" role="status">{{ t('resetAccepted') }}</p>
+        <ActionNotice v-if="recoverySent" code="resetAccepted">{{ t('resetAccepted') }}</ActionNotice>
         <button type="button" class="text-button" @click="recovery = false; error = ''">{{ t('login') }}</button>
       </form>
       <form v-else class="space-y-3" @submit.prevent="signIn">

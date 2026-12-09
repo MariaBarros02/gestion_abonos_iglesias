@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 
 import { t } from './i18n.js'
+import ActionNotice from './ActionNotice.vue'
 
 const props = defineProps({ purpose: { type: String, required: true }, adminUrl: { type: String, required: true } })
 const url = new URL(location.href)
@@ -48,10 +49,10 @@ async function submit() {
   <main id="contenido" class="page-width access-panel" tabindex="-1">
     <h1>{{ t(purpose === 'activar' ? 'activateAccount' : 'resetPassword') }}</h1>
     <section class="info-panel access-card">
-      <p v-if="completed" role="status">{{ t('passwordSaved') }}</p>
-      <p v-else-if="!token" role="alert">{{ t('linkInvalid') }}</p>
+      <ActionNotice v-if="completed" code="passwordSaved">{{ t('passwordSaved') }}</ActionNotice>
+      <ActionNotice v-else-if="!token" code="linkInvalid">{{ t('linkInvalid') }}</ActionNotice>
       <form v-else class="space-y-3" @submit.prevent="submit">
-        <p v-if="error" role="alert">{{ t(error) }}</p>
+        <ActionNotice v-if="error" :code="error">{{ t(error) }}</ActionNotice>
         <label for="new-password">{{ t('newPassword') }}</label>
         <input id="new-password" v-model="password" type="password" minlength="12" maxlength="128" required
           aria-describedby="password-length" autocomplete="new-password">
