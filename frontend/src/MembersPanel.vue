@@ -14,6 +14,8 @@ const offset = ref(0)
 const pageSize = 10
 const memberDialog = ref(null)
 const firstField = ref(null)
+const actionDialog = ref(null)
+const actionStateField = ref(null)
 const catalogs = ref([])
 const policies = ref([])
 const busy = ref(false)
@@ -127,16 +129,25 @@ function save() {
   })
 }
 
-function pickAction(member) {
+async function pickAction(member) {
   form.value = null
+  notice.value = ''
   action.value = { member, estado: '', motivo: '' }
+  await nextTick()
+  actionDialog.value?.showModal()
+  actionStateField.value?.focus()
+}
+
+function closeAction() {
+  actionDialog.value?.close()
+  action.value = null
 }
 
 function submitAction() {
   return run(async () => {
     const { member, ...data } = action.value
     await request(`${endpoint}/${member.id}/estado`, 'PATCH', data)
-    action.value = null
+    closeAction()
     await load(offset.value)
     notice.value = 'saved'
   })
@@ -253,17 +264,27 @@ onMounted(() => run(async () => {
         </div>
         </template>
       </DataTable>
-      <form v-if="action" class="member-action-form space-y-3" @submit.prevent="submitAction">
-          <h3>{{ action.member.nombres }} {{ action.member.apellidos }}</h3>
-          <label>{{ t('recordState') }} <select v-model="action.estado" class="language-select" required>
+      <dialog ref="actionDialog" class="member-dialog member-action-dialog" aria-labelledby="member-state-title"
+        @close="action = null" @cancel="busy && $event.preventDefault()">
+        <form v-if="action" class="access-card space-y-3" @submit.prevent="submitAction">
+          <div class="member-dialog-heading">
+            <h3 id="member-state-title">{{ t('changeMemberState') }}</h3>
+            <button type="button" class="button button-secondary" :disabled="busy" :aria-label="t('cancel')" @click="closeAction">×</button>
+          </div>
+          <p><strong>{{ action.member.nombres }} {{ action.member.apellidos }}</strong></p>
+          <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
+          <label>{{ t('recordState') }} <select ref="actionStateField" v-model="action.estado" class="language-select" required>
             <option value="" disabled>{{ t('choose') }}</option>
             <option v-for="(label, value) in states" v-show="value !== action.member.estado && value !== 'pendiente'
               && (value === 'activo' ? pastoral : action.member.estado !== 'archivado')" :key="value" :value="value">{{ t(label) }}</option>
           </select></label>
           <label>{{ t('reason') }} <input v-model.trim="action.motivo" maxlength="1000" required></label>
-          <button class="button button-primary" type="submit" :disabled="busy">{{ t('save') }}</button>
-          <button class="text-button ms-3" type="button" :disabled="busy" @click="action = null">{{ t('cancel') }}</button>
-      </form>
+          <div class="member-dialog-actions">
+            <button class="button button-secondary" type="button" :disabled="busy" @click="closeAction">{{ t('cancel') }}</button>
+            <button class="button button-primary" type="submit" :disabled="busy">{{ t('save') }}</button>
+          </div>
+        </form>
+      </dialog>
     </section>
   </section>
 </template>

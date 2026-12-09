@@ -293,12 +293,13 @@ body { background: #f3f6f7; }
 .data-table-pagination .button { color: var(--brand-primary); border: 1px solid var(--line); }
 .data-table-pagination .button:disabled { opacity: .5; cursor: default; }
 .member-table-panel { padding: 1rem; }
-.member-action-form { margin-top: 1rem; border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; }
 .member-dialog { position: fixed; inset: 0; margin: auto; width: min(52rem, calc(100vw - 2rem)); max-height: calc(100dvh - 2rem); overflow-y: auto; border: 1px solid var(--line); border-radius: .85rem; background: var(--surface); color: var(--ink); box-shadow: 0 18px 60px #102e3750; padding: 0; }
+.member-action-dialog { width: min(30rem, calc(100vw - 2rem)); }
 .member-dialog::backdrop { background: #102e37a8; }
 .member-dialog .access-card { margin: 0; padding: 1.5rem; }
 .member-dialog-heading { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
 .member-dialog-heading h3 { font-size: 1.35rem; }
+.member-dialog-actions { display: flex; justify-content: flex-end; gap: .65rem; flex-wrap: wrap; }
 .access-panel-wide { max-width: 54rem; }
 
 .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
