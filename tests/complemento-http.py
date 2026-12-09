@@ -109,7 +109,7 @@ request(create_pastoral, 422, {**first_pastoral, "persona": {**profile, "nacimie
 admin, _, _ = request(create_pastoral, 201, first_pastoral, tecnico)
 assert admin["estado"] == "pendiente"
 account_page, _, _ = request(accounts_path + "?limite=1", 200, cookie=tecnico)
-assert account_page["items"] == [{"id": admin["id"], "nombre": "Pastoral Ficticio", "rol": "pastoral", "estado": "pendiente"}]
+assert account_page["items"] == [{"id": admin["id"], "nombre": "Pastoral Ficticio", "correo": first_pastoral["correo"], "rol": "pastoral", "estado": "pendiente"}]
 assert account_page["siguiente_offset"] == 1
 assert request(accounts_path + "?limite=1&offset=1", 200, cookie=tecnico)[0] == initial_accounts
 assert sql("SELECT rol || ':' || estado FROM iglesia.usuario WHERE correo='pastoral@example.test'") == "pastoral:pendiente"
@@ -250,17 +250,33 @@ print("Arranque limpio: Técnico por CLI, Pastoral y Operador por invitación, p
 print("Mailpit: invitación, reenvío, TTL, consumo concurrente, recuperación y revocación verificados.")
 print("Menores: permisos, consentimiento, rechazo, corrección, activación y vista de retención verificados.")
 
-target, _, _ = request("/tecnico/pastoral", 200, cookie=tecnico)
-action = {"id": target["id"], "accion": "recuperar", "motivo": "Recuperación ficticia", "idioma": "en"}
+second_token, _, _ = expect_token(existing["correo"], "/activar-cuenta")
+request("/auth/token/activar", 204, {"token": second_token, "clave": PASSWORD})
+second_session = login(existing["correo"])
+assert request("/tecnico/pastoral", 200, cookie=tecnico)[0] is None
+action = {"id": admin["id"], "accion": "recuperar", "motivo": "Recuperación ficticia", "idioma": "en"}
 request("/tecnico/pastoral", 403, action, operador)
+request("/tecnico/pastoral", 409, {**action, "id": account["id"]}, tecnico)
 request("/tecnico/pastoral", 200, action, tecnico)
 request("/auth/sesion", 401, cookie=pastoral)
-recovery, language, _ = expect_token("pastoral@example.test", "/activar-cuenta")
-assert language == "en"
+recovery, language, recovery_text = expect_token("pastoral@example.test", "/activar-cuenta")
+assert language == "en" and "Restore access" in recovery_text
 request("/auth/token/activar", 204, {"token": recovery, "clave": NEW_PASSWORD})
 pastoral = login("pastoral@example.test", NEW_PASSWORD)
+disable = {"id": second_pastoral["id"], "accion": "desactivar", "motivo": "Baja solicitada por pastoral"}
+request("/tecnico/pastoral", 200, disable, tecnico)
+assert sql(f"SELECT estado FROM iglesia.usuario WHERE id={second_pastoral['id']}") == "desactivado"
+request("/auth/sesion", 401, cookie=second_session)
+request("/tecnico/pastoral", 409, disable, tecnico)
+request("/tecnico/pastoral", 200, {**disable, "accion": "recuperar", "motivo": "Reactivar acceso"}, tecnico)
+assert sql(f"SELECT estado FROM iglesia.usuario WHERE id={second_pastoral['id']}") == "pendiente"
+reactivation, _, reactivation_text = expect_token(existing["correo"], "/activar-cuenta", previous=second_token)
+assert "Recuperar acceso" in reactivation_text
+request("/auth/token/activar", 204, {"token": reactivation, "clave": NEW_PASSWORD})
+assert login(existing["correo"], NEW_PASSWORD)
 request("/tecnico/instancia", 403, cookie=pastoral)
 request("/admin/auditoria", 403, cookie=tecnico)
 events, _, _ = request("/admin/auditoria", 200, cookie=pastoral)
 assert any(event["accion"] == "recuperar_pastoral" for event in events["items"])
-print("Recuperación del último Pastoral desde la cuenta técnica verificada con Mailpit.")
+assert sql(f"SELECT count(*) FROM iglesia.auditoria WHERE entidad_id='{second_pastoral['id']}' AND accion='desactivar_pastoral' AND motivo='Baja solicitada por pastoral'") == "1"
+print("Selección, desactivación y reactivación pastoral desde la cuenta técnica verificadas con Mailpit.")

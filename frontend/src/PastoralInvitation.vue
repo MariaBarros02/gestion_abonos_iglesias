@@ -1,9 +1,9 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
+import { nextTick, onMounted, reactive, ref } from 'vue'
 
 import { language, t } from './i18n.js'
 
-const emit = defineEmits(['session-ended', 'created'])
+const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/tecnico/pastoral'
 const form = reactive({ documento: '', correo: '', cargo: '' })
 const emptyPerson = () => ({ tipo_documento_id: '', nombres: '', apellidos: '', nacimiento: '', genero: 'NR' })
@@ -17,6 +17,11 @@ const pageSize = 10
 const busy = ref(false)
 const ready = ref(false)
 const notice = ref('')
+const managementNotice = ref('')
+const selected = ref(null)
+const action = ref('recuperar')
+const reason = ref('')
+const managementAction = ref(null)
 const errors = {
   persona_no_encontrada: 'personMissing',
   cuenta_existente: 'accountExists',
@@ -26,6 +31,8 @@ const errors = {
   cuenta_no_disponible: 'invitationUnavailable',
   correo_no_configurado: 'mailUnavailable',
   destinatario_no_permitido: 'mailUnavailable',
+  pastoral_no_recuperable: 'pastoralUnavailable',
+  opcion_no_disponible: 'pastoralUnavailable',
 }
 const states = { pendiente: 'pending', activo: 'active', suspendido: 'suspended', desactivado: 'disabled' }
 
@@ -42,23 +49,24 @@ async function request(url, payload) {
   return data
 }
 
-async function run(operation) {
+async function run(operation, feedback = notice) {
   busy.value = true
-  notice.value = ''
+  feedback.value = ''
   try {
     await operation()
   } catch (error) {
-    notice.value = Object.values(errors).includes(error.message) ? error.message : 'sessionFailed'
+    feedback.value = Object.values(errors).includes(error.message) ? error.message : 'sessionFailed'
   } finally {
     busy.value = false
   }
 }
 
-async function loadAccounts(target = 0) {
+async function loadAccounts(target = 0, keepSelection = false) {
   const result = await request(`${endpoint}/cuentas?limite=${pageSize}&offset=${target}`)
   accounts.value = result.items
   next.value = result.siguiente_offset
   offset.value = target
+  if (!keepSelection) selected.value = null
 }
 
 function load() {
@@ -74,17 +82,32 @@ function invite() {
     await request(`${endpoint}/cuentas`, { ...form, idioma: language.value, persona: useExisting.value ? null : { ...person } })
     Object.assign(form, { documento: '', correo: '', cargo: '' })
     Object.assign(person, emptyPerson())
-    emit('created')
     await loadAccounts()
     notice.value = 'inviteAccepted'
   })
 }
 
-function resend(id) {
+async function selectAccount(account) {
+  selected.value = { ...account }
+  action.value = 'recuperar'
+  reason.value = ''
+  managementNotice.value = ''
+  await nextTick()
+  managementAction.value?.scrollIntoView({ behavior: 'smooth', block: 'center' })
+  managementAction.value?.focus({ preventScroll: true })
+}
+
+function changePastoral() {
   return run(async () => {
-    await request(`${endpoint}/${id}/invitacion`, { idioma: language.value })
-    notice.value = 'inviteAccepted'
-  })
+    const result = await request(endpoint, {
+      id: selected.value.id, accion: action.value, motivo: reason.value, idioma: language.value,
+    })
+    selected.value.estado = result.estado
+    action.value = 'recuperar'
+    reason.value = ''
+    await loadAccounts(offset.value, true)
+    managementNotice.value = result.estado === 'pendiente' ? 'pastoralLinkSent' : 'pastoralDisabled'
+  }, managementNotice)
 }
 
 onMounted(load)
@@ -137,11 +160,12 @@ onMounted(load)
       <table class="account-table">
         <thead><tr><th scope="col">{{ t('user') }}</th><th scope="col">{{ t('role') }}</th><th scope="col">{{ t('recordState') }}</th></tr></thead>
         <tbody>
-          <tr v-for="account in accounts" :key="account.id">
-            <td>{{ account.nombre }}</td>
+          <tr v-for="account in accounts" :key="account.id" :class="{ 'account-selected': selected?.id === account.id }">
+            <td><strong>{{ account.nombre }}</strong><small>{{ account.correo }}</small></td>
             <td>{{ t(account.rol) }}</td>
             <td><span class="account-status" :class="`account-status--${account.estado}`">{{ t(states[account.estado]) }}</span>
-              <button v-if="account.rol === 'pastoral' && account.estado === 'pendiente'" type="button" class="text-button account-resend" :disabled="busy" @click="resend(account.id)">{{ t('resendInvite') }}</button>
+              <button v-if="account.rol === 'pastoral'" type="button" class="text-button account-resend" :disabled="busy"
+                :aria-pressed="selected?.id === account.id" @click="selectAccount(account)">{{ t('managePastoral') }}</button>
             </td>
           </tr>
           <tr v-if="!accounts.length"><td colspan="3">{{ t('noAdminItems') }}</td></tr>
@@ -153,5 +177,25 @@ onMounted(load)
       <span aria-live="polite">{{ t('page') }} {{ Math.floor(offset / pageSize) + 1 }}</span>
       <button type="button" class="button" :disabled="busy || next === null" @click="run(() => loadAccounts(next))">{{ t('nextPage') }}</button>
     </nav>
+  </section>
+  <section v-if="ready" class="info-panel access-card space-y-3" aria-labelledby="manage-pastoral-title">
+    <h3 id="manage-pastoral-title" class="text-xl font-semibold">{{ t('pastoralAccess') }}</h3>
+    <p v-if="managementNotice" role="status">{{ t(managementNotice) }}</p>
+    <p v-if="!selected">{{ t('selectPastoral') }}</p>
+    <form v-else class="space-y-3" @submit.prevent="changePastoral">
+      <p><strong>{{ selected.nombre }}</strong> · {{ selected.correo }} · <span class="account-status" :class="`account-status--${selected.estado}`">{{ t(states[selected.estado]) }}</span></p>
+      <label for="manage-pastoral-action">{{ t('action') }}</label>
+      <select id="manage-pastoral-action" ref="managementAction" v-model="action" class="language-select block">
+        <option value="recuperar">{{ t('recoverPastoral') }}</option>
+        <option v-if="selected.estado !== 'desactivado'" value="desactivar">{{ t('disablePastoral') }}</option>
+      </select>
+      <label for="manage-pastoral-reason">{{ t('reason') }}</label>
+      <textarea id="manage-pastoral-reason" v-model.trim="reason" rows="3" maxlength="1000" required></textarea>
+      <p class="text-sm" v-if="action === 'recuperar'">{{ t('pastoralRecoveryHint') }}</p>
+      <p class="text-sm" v-else>{{ t('disablePastoralSessions') }}</p>
+      <button class="button button-primary" type="submit" :disabled="busy || !reason.trim()">
+        {{ t(action === 'recuperar' ? 'recoverPastoral' : 'disablePastoral') }}
+      </button>
+    </form>
   </section>
 </template>

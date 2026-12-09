@@ -3,7 +3,7 @@ import { reactive, ref, watch } from 'vue'
 
 import CatalogManager from './CatalogManager.vue'
 import PastoralInvitation from './PastoralInvitation.vue'
-import { language, t } from './i18n.js'
+import { t } from './i18n.js'
 
 const props = defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, activeTab: { type: String, required: true } })
 const emit = defineEmits(['session-ended', 'institution-changed'])
@@ -13,9 +13,6 @@ const busy = ref(false)
 const notice = ref('')
 const config = reactive({ pais: 'CO', moneda: 'COP', zona_horaria: 'America/Bogota', locale: 'es-CO' })
 const technicalStatus = ref(null)
-const pastoral = ref(null)
-const reason = ref('')
-const action = ref('recuperar')
 const backupItems = ref([])
 const next = ref(null)
 const restoreForm = ref(false)
@@ -23,11 +20,8 @@ const drill = reactive({ inicio: '', fin: '', resultado: 'exito' })
 const localZone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const errors = {
   moneda_en_uso: 'currencyInUse', zona_en_uso: 'legacyTimeZone', zona_invalida: 'invalidTimeZone',
-  configuracion_invalida: 'invalidInstance', pastoral_no_recuperable: 'noPastoralAccount',
-  opcion_no_disponible: 'noPastoralAccount', correo_no_configurado: 'mailUnavailable',
-  destinatario_no_permitido: 'mailUnavailable', fechas_invalidas: 'invalidTechnicalDates',
+  configuracion_invalida: 'invalidInstance', fechas_invalidas: 'invalidTechnicalDates',
 }
-const states = { activo: 'active', pendiente: 'pending', suspendido: 'suspended', desactivado: 'disabled' }
 const types = { diario: 'dailyBackup', semanal: 'weeklyBackup', restauracion: 'restoreDrill' }
 
 async function call(path, method = 'GET', payload) {
@@ -66,12 +60,8 @@ function select(tab) {
     if (tab === 'instance') {
       const result = await call('instancia')
       if (result) Object.assign(config, result)
-    } else if (tab === 'access') {
-      pastoral.value = await call('pastoral')
-      reason.value = ''
-      action.value = 'recuperar'
     } else if (tab === 'infrastructure') technicalStatus.value = await call('infraestructura')
-    else await loadBackups()
+    else if (tab === 'backups') await loadBackups()
   })
 }
 
@@ -80,23 +70,6 @@ function saveInstance() {
     await call('instancia', 'PUT', { ...config, pais: config.pais.toUpperCase(), moneda: config.moneda.toUpperCase() })
     notice.value = 'saved'
     emit('institution-changed')
-  })
-}
-
-function refreshPastoral() {
-  return run(async () => {
-    pastoral.value = await call('pastoral')
-  })
-}
-
-function changePastoral() {
-  return run(async () => {
-    await call('pastoral', 'POST', {
-      id: pastoral.value.id, accion: action.value, motivo: reason.value, idioma: language.value,
-    })
-    notice.value = action.value === 'recuperar' ? 'inviteAccepted' : 'saved'
-    pastoral.value = await call('pastoral')
-    reason.value = ''
   })
 }
 
@@ -135,25 +108,7 @@ watch(() => props.activeTab, (tab) => { if (tabs.includes(tab)) void select(tab)
     </template>
 
     <template v-else-if="section === 'access'">
-      <PastoralInvitation @session-ended="emit('session-ended')" @created="refreshPastoral" />
-      <section class="info-panel access-card space-y-3">
-        <h3 class="text-xl font-semibold">{{ t('pastoralAccess') }}</h3>
-        <p v-if="!pastoral && !busy">{{ t('noPastoralAccount') }}</p>
-        <form v-else-if="pastoral" class="space-y-3" @submit.prevent="changePastoral">
-          <p><strong>{{ pastoral.correo }}</strong> · {{ t(states[pastoral.estado]) }}</p>
-          <label>{{ t('action') }}
-            <select v-model="action" class="language-select block">
-              <option value="recuperar">{{ t('recoverPastoral') }}</option>
-              <option v-if="pastoral.estado !== 'desactivado'" value="desactivar">{{ t('disablePastoral') }}</option>
-            </select>
-          </label>
-          <label>{{ t('reason') }} <textarea v-model.trim="reason" rows="3" maxlength="1000" required></textarea></label>
-          <p v-if="action === 'desactivar'">{{ t('disablePastoralSessions') }}</p>
-          <button class="button button-primary" type="submit" :disabled="busy">
-            {{ t(action === 'recuperar' ? 'recoverPastoral' : 'disablePastoral') }}
-          </button>
-        </form>
-      </section>
+      <PastoralInvitation @session-ended="emit('session-ended')" />
     </template>
 
     <section v-else-if="section === 'infrastructure'" class="info-panel access-card space-y-3">

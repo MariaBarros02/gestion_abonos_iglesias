@@ -19,6 +19,7 @@ COPY = {
     "es": {
         "activar": ("Activa tu cuenta", "Crea la contraseña de tu cuenta administrativa.", "Activar cuenta"),
         "recuperar": ("Restablece tu contraseña", "Usa este enlace para configurar una contraseña nueva.", "Restablecer contraseña"),
+        "reactivar": ("Recupera tu acceso pastoral", "Usa este enlace para volver a activar tu cuenta y configurar una contraseña nueva.", "Recuperar acceso"),
         "ignore": "Si no esperabas este correo, puedes ignorarlo.",
         "validity": "El enlace vence en {duration}.",
         "hours": "{count} horas",
@@ -28,6 +29,7 @@ COPY = {
     "en": {
         "activar": ("Activate your account", "Create a password for your staff account.", "Activate account"),
         "recuperar": ("Reset your password", "Use this link to set a new password.", "Reset password"),
+        "reactivar": ("Restore your pastoral access", "Use this link to reactivate your account and set a new password.", "Restore access"),
         "ignore": "If you weren't expecting this email, you can ignore it.",
         "validity": "The link expires in {duration}.",
         "hours": "{count} hours",
@@ -35,7 +37,7 @@ COPY = {
         "sender": "Church portal",
     },
 }
-PATHS = {"activar": "activar-cuenta", "recuperar": "restablecer-contrasena"}
+PATHS = {"activar": "activar-cuenta", "recuperar": "restablecer-contrasena", "reactivar": "activar-cuenta"}
 BRAND_PRIMARY = "#143b47"
 BRAND_SECONDARY = "#08776d"
 
@@ -102,7 +104,7 @@ def send_account_message(
     subject, introduction, button = copy[purpose]
     duration = (
         copy["hours"].format(count=settings.invitation_hours)
-        if purpose == "activar" else copy["minutes"].format(count=settings.recovery_minutes)
+        if purpose in ("activar", "reactivar") else copy["minutes"].format(count=settings.recovery_minutes)
     )
     url = f"{settings.base_url}/{PATHS[purpose]}?{urlencode({'token': token, 'lang': language})}"
     validity = copy["validity"].format(duration=duration)

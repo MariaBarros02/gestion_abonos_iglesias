@@ -96,9 +96,9 @@ def recover_pastoral(data: AccionPastoral, request: Request, tasks: BackgroundTa
     fingerprint = hashlib.sha256(token.encode()).hexdigest() if token else None
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         target = connection.execute(
-            "SELECT * FROM acceso.pastoral_recuperable(%s)", (session.huella,),
+            "SELECT * FROM acceso.pastoral_seleccionada(%s, %s)", (session.huella, data.id),
         ).fetchone()
-        if not target or target["id"] != data.id:
+        if not target:
             raise HTTPException(409, detail="pastoral_no_recuperable")
         if token:
             check_recipient(settings, target["correo"])
@@ -111,7 +111,7 @@ def recover_pastoral(data: AccionPastoral, request: Request, tasks: BackgroundTa
         brand = connection.execute("SELECT color_principal, color_secundario FROM portal.marca").fetchone() if token else None
     if token:
         colors = (brand["color_principal"], brand["color_secundario"]) if brand else None
-        tasks.add_task(send_invitation, settings, data.idioma, (token, target["correo"], None, colors))
+        tasks.add_task(send_invitation, settings, data.idioma, (token, target["correo"], None, colors), "reactivar")
     return {"estado": "pendiente" if token else "desactivado"}
 
 

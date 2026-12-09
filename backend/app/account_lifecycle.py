@@ -92,6 +92,7 @@ class Account(BaseModel):
 class TechnicalAccount(BaseModel):
     id: int
     nombre: str
+    correo: str
     rol: str
     estado: str
 
@@ -111,9 +112,9 @@ def issue(connection, settings, purpose: Purpose, *, session=None, account_id=No
     return token, row["correo"], row["institucion"], colors
 
 
-def send_invitation(settings, language, delivery):
+def send_invitation(settings, language, delivery, purpose="activar"):
     token, recipient, institution, colors = delivery
-    send_account_message(settings, recipient, "activar", language, token, institution, colors)
+    send_account_message(settings, recipient, purpose, language, token, institution, colors)
 
 
 def send_recovery(settings, database, email: str, language: Language):
@@ -279,7 +280,7 @@ def technical_accounts(request: Request, limite: Limite = 10, offset: Offset = 0
     session = require_roles(request, "tecnico")
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         rows = connection.execute(
-            "SELECT * FROM acceso.listar_cuentas_tecnico(%s, %s, %s)", (session.huella, limite + 1, offset),
+            "SELECT * FROM acceso.listar_cuentas_tecnico_detalle(%s, %s, %s)", (session.huella, limite + 1, offset),
         ).fetchall()
     return paginate(rows, limite, offset)
 

@@ -46,7 +46,7 @@ Visión y alcance asigna el alta del primer Técnico al comando de despliegue, l
 | RF-003 · HU-RF-003 | Iniciar y cerrar sesión | RN-003 | S/S/S/N/N | Verificado | Acceso para cuentas activas, cookie HttpOnly, revocación al salir y al suspender. Consola de aprovisionamiento para el primer Técnico. |
 | RF-004 · HU-RF-004 | Activar y recuperar cuenta | RN-004 | S/S/S/N/N | Parcial | Invitación, reenvío, restablecimiento y cambio autenticado verificados. Entrega comprobada con Mailpit. Falta verificación real con Brevo. |
 | RF-005 · HU-RF-005 | Gestionar usuarios | RN-005 | S/N/N/N/N | Verificado | Pastoral crea y reenvía invitaciones de Operador, con búsqueda, edición, suspensión, reactivación, desactivación y exportación CSV. La asignación de rol se fija al dar de alta la cuenta. El último Pastoral activo requiere la operación técnica. |
-| RF-006 · HU-RF-006 | Dar de alta y recuperar acceso pastoral | RN-006 | N/N/S/N/N | Verificado localmente | El Técnico crea Pastoral desde la interfaz con persona nueva o existente, invitación y auditoría. Incluye reenvío, recuperación con enlace de un uso, revocación de credenciales y desactivación justificada. Pruebas desde una instalación limpia con Mailpit. |
+| RF-006 · HU-RF-006 | Dar de alta y recuperar acceso pastoral | RN-006 | N/N/S/N/N | Verificación integrada pendiente | El Técnico selecciona una cuenta pastoral concreta, envía un enlace de un uso para recuperar o reactivar su acceso, o la desactiva con motivo. La operación revoca credenciales y sesiones, y se audita. Incluye alta pastoral desde persona nueva o existente; la prueba integrada de desactivación y reactivación está preparada para Mailpit. |
 
 ### Integrantes
 

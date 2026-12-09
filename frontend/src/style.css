@@ -223,6 +223,7 @@ body { background: #f3f6f7; }
 .account-actions { white-space: nowrap; }
 .account-actions .text-button + .text-button { margin-left: .75rem; }
 .account-resend { display: block; font-size: .875rem; }
+.account-selected { background: #e9f5f3; }
 .account-status { display: inline-block; border-radius: 999px; padding: .2rem .7rem; background: #edf2f3; color: #405a60; font-weight: 650; font-size: .875rem; }
 .account-status--activo { background: #e4f4ec; color: #17674c; }
 .account-status--pendiente { background: #fff0d3; color: #8b5a14; }
