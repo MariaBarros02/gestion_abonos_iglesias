@@ -1,8 +1,9 @@
+from datetime import date
 from typing import Annotated, Literal
 from uuid import UUID
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Path, Request
+from fastapi import APIRouter, HTTPException, Path, Query, Request
 from psycopg.rows import dict_row
 from pydantic import AwareDatetime, BaseModel, JsonValue, StringConstraints
 
@@ -40,6 +41,7 @@ class EntradaAuditoria(BaseModel):
     origen: str
     resultado: str
     correlacion: UUID
+    actor_nombre: str | None = None
 
 
 def require_pastoral(request: Request):
@@ -75,13 +77,30 @@ def change_publication(
     return changes
 
 
+@router.get("/auditoria/acciones", response_model=list[str])
+def audit_actions(request: Request):
+    session = require_pastoral(request)
+    with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
+        rows = connection.execute("SELECT * FROM acceso.acciones_auditoria(%s)", (session.huella,)).fetchall()
+    return [row["accion"] for row in rows]
+
+
 @router.get("/auditoria", response_model=Pagina[EntradaAuditoria])
-def audit(request: Request, limite: Limite = 20, offset: Offset = 0):
+def audit(
+    request: Request, limite: Limite = 10, offset: Offset = 0,
+    desde: date | None = None, hasta: date | None = None,
+    usuario: str = Query(default="", max_length=120),
+    accion: str = Query(default="", max_length=120),
+    origen: str = Query(default="", max_length=120),
+):
+    if desde and hasta and desde > hasta:
+        raise HTTPException(422, detail="intervalo_fechas_invalido")
     session = require_pastoral(request)
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         rows = connection.execute(
-            "SELECT * FROM acceso.consultar_auditoria(%s, %s, %s)",
-            (session.huella, limite + 1, offset),
+            "SELECT * FROM acceso.filtrar_auditoria(%s, %s, %s, %s, %s, %s, %s, %s, %s)",
+            (session.huella, desde, hasta, usuario.strip(), accion.strip(), origen.strip(),
+             request.app.state.settings.timezone, limite + 1, offset),
         ).fetchall()
     return paginate(rows, limite, offset)
 

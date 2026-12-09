@@ -27,7 +27,7 @@ class Institution(BaseModel):
 
 
 class Logo(BaseModel):
-    datos: str | None = Field(default=None, max_length=666_668)
+    datos: str | None = Field(default=None, max_length=2_666_668)
 
 
 def image_type(raw: bytes) -> str:
@@ -67,7 +67,7 @@ def save_logo(data: Logo, request: Request):
             content = base64.b64decode(data.datos, validate=True)
         except (binascii.Error, ValueError):
             raise HTTPException(422, detail="logo_invalido") from None
-        if len(content) > 500_000:
+        if len(content) > 2_000_000:
             raise HTTPException(422, detail="logo_invalido")
         mime = image_type(content)
     with psycopg.connect(**request.app.state.database) as connection:

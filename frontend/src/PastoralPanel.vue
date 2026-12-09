@@ -2,6 +2,7 @@
 import { ref, watch } from 'vue'
 
 import AccountManagement from './AccountManagement.vue'
+import AuditPanel from './AuditPanel.vue'
 import CodesPanel from './CodesPanel.vue'
 import InstitutionSettings from './InstitutionSettings.vue'
 import { t } from './i18n.js'
@@ -24,16 +25,11 @@ const states = {
   borrador: 'draft', activo: 'active', finalizado: 'finished',
   cerrado: 'closed', cancelado: 'cancelled', archivado: 'archived',
 }
-const actionNames = {
-  iniciar_sesion: 'openSession', cerrar_sesion: 'closeSession', cambiar_publicacion: 'changedPublication', publicar_politica: 'policyPublished',
-}
-const entityNames = { usuario: 'users', eventos: 'eventsNav', recaudos: 'campaignsAdmin', politica_privacidad: 'privacy' }
-
 async function load(version = selectionVersion) {
   loading.value = true
   error.value = ''
   try {
-    const path = section.value === 'auditoria' || section.value === 'politicas-privacidad'
+    const path = section.value === 'politicas-privacidad'
       ? section.value : `publicaciones/${section.value}`
     const response = await fetch(`/api/v1/admin/${path}?offset=${next.value}`)
     if (response.status === 401 || response.status === 403) emit('session-ended')
@@ -55,7 +51,7 @@ async function selectSection(selected) {
   section.value = selected
   items.value = []
   next.value = 0
-  if (['usuarios', 'institucion', 'codigos'].includes(selected)) loading.value = false
+  if (['usuarios', 'institucion', 'codigos', 'auditoria'].includes(selected)) loading.value = false
   else await load(version)
 }
 
@@ -112,28 +108,13 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
     <h2>{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
     <p v-if="loading" role="status">{{ t('loading') }}</p>
     <ActionNotice v-else-if="error" :code="error">{{ t(error) }}</ActionNotice>
-    <p v-else-if="!['usuarios', 'institucion', 'codigos'].includes(section) && !items.length">{{ t('noAdminItems') }}</p>
+    <p v-else-if="!['usuarios', 'institucion', 'codigos', 'auditoria'].includes(section) && !items.length">{{ t('noAdminItems') }}</p>
 
     <AccountManagement v-if="section === 'usuarios'" :account-id="accountId" @session-ended="emit('session-ended')" />
     <InstitutionSettings v-else-if="section === 'institucion'" @session-ended="emit('session-ended')"
       @institution-changed="emit('institution-changed')" />
     <CodesPanel v-else-if="section === 'codigos'" :date-time="dateTime" @session-ended="emit('session-ended')" />
-    <ul v-else-if="section === 'auditoria'" class="space-y-3">
-      <li v-for="item in items" :key="item.id" class="listing-card">
-        <h3>{{ actionNames[item.accion] ? t(actionNames[item.accion]) : item.accion }}</h3>
-        <dl class="mt-2 grid gap-2 sm:grid-cols-2">
-          <div><dt>{{ t('date') }}</dt><dd>{{ dateTime.format(new Date(item.fecha)) }}</dd></div>
-          <div><dt>{{ t('actor') }}</dt><dd>{{ item.actor_id ?? t('system') }} · {{ t(item.rol) ?? item.rol }}</dd></div>
-          <div><dt>{{ t('entity') }}</dt><dd>{{ entityNames[item.entidad] ? t(entityNames[item.entidad]) : item.entidad }} {{ item.entidad_id }}</dd></div>
-          <div><dt>{{ t('origin') }}</dt><dd>{{ item.origen }}</dd></div>
-          <div><dt>{{ t('result') }}</dt><dd>{{ item.resultado === 'exito' ? t('success') : item.resultado }}</dd></div>
-          <div v-if="item.motivo"><dt>{{ t('reason') }}</dt><dd>{{ item.motivo }}</dd></div>
-          <div v-if="item.antes"><dt>{{ t('previous') }}</dt><dd>{{ JSON.stringify(item.antes) }}</dd></div>
-          <div v-if="item.despues"><dt>{{ t('after') }}</dt><dd>{{ JSON.stringify(item.despues) }}</dd></div>
-          <div class="sm:col-span-2"><dt>{{ t('correlation') }}</dt><dd class="break-all">{{ item.correlacion }}</dd></div>
-        </dl>
-      </li>
-    </ul>
+    <AuditPanel v-else-if="section === 'auditoria'" :date-time="dateTime" @session-ended="emit('session-ended')" />
 
     <template v-else-if="section === 'politicas-privacidad'">
       <form class="info-panel access-card space-y-3" @submit.prevent="publishPolicy">
@@ -175,7 +156,7 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
       </li>
     </ul>
 
-    <button v-if="error || (items.length && next !== null)" type="button"
+    <button v-if="!['usuarios', 'institucion', 'codigos', 'auditoria'].includes(section) && (error || (items.length && next !== null))" type="button"
       class="text-button" :disabled="loading" @click="load">{{ t(error ? 'retry' : 'more') }}</button>
   </section>
 </template>

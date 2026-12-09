@@ -17,6 +17,9 @@ const notice = ref('')
 const catalogs = [
   ['ministerios', 'ministries'], ['categorias', 'categories'], ['medios-pago', 'paymentMethods'],
 ]
+const colorPattern = /^#[0-9a-fA-F]{6}$/
+function pickerColor(value, fallback) { return colorPattern.test(value) ? value : fallback }
+function setColor(key, value) { details[key] = value.toUpperCase() }
 
 async function load() {
   busy.value = true
@@ -72,7 +75,7 @@ function save() {
 function saveLogo(remove = false) {
   return run(async () => {
     const file = logo.value
-    if (!remove && (!file || file.size > 500_000)) throw new Error('invalidLogo')
+    if (!remove && (!file || file.size > 2_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type))) throw new Error('invalidLogo')
     let datos = null
     if (!remove) {
       datos = await new Promise((resolve, reject) => {
@@ -103,14 +106,28 @@ onMounted(load)
           <label>{{ t('address') }} <input v-model.trim="details.direccion" maxlength="254"></label>
           <label>{{ t('email') }} <input v-model.trim="details.correo" type="email" maxlength="254"></label>
           <label>{{ t('phone') }} <input v-model.trim="details.telefono" type="tel" maxlength="254"></label>
-          <label>{{ t('primaryColor') }} <input v-model.trim="details.color_principal" placeholder="#123A34" maxlength="7" pattern="#[a-fA-F0-9]{6}"></label>
-          <label>{{ t('secondaryColor') }} <input v-model.trim="details.color_secundario" placeholder="#267E68" maxlength="7" pattern="#[a-fA-F0-9]{6}"></label>
+          <div class="institution-color-field"><label for="institution-primary-color">{{ t('primaryColor') }}</label>
+            <div class="institution-color-control">
+              <input type="color" :value="pickerColor(details.color_principal, '#143B47')" :aria-label="`${t('pickColor')} · ${t('primaryColor')}`" @input="setColor('color_principal', $event.target.value)">
+              <input id="institution-primary-color" v-model.trim="details.color_principal" placeholder="#143B47" maxlength="7" pattern="#[a-fA-F0-9]{6}" autocomplete="off">
+            </div>
+          </div>
+          <div class="institution-color-field"><label for="institution-secondary-color">{{ t('secondaryColor') }}</label>
+            <div class="institution-color-control">
+              <input type="color" :value="pickerColor(details.color_secundario, '#08776D')" :aria-label="`${t('pickColor')} · ${t('secondaryColor')}`" @input="setColor('color_secundario', $event.target.value)">
+              <input id="institution-secondary-color" v-model.trim="details.color_secundario" placeholder="#08776D" maxlength="7" pattern="#[a-fA-F0-9]{6}" autocomplete="off">
+            </div>
+          </div>
         </div>
         <label>{{ t('oneSchedulePerLine') }} <textarea v-model="hours" rows="3" maxlength="4020"></textarea></label>
         <button class="button button-primary" type="submit" :disabled="busy">{{ t('save') }}</button>
       </form>
       <form class="info-panel access-card space-y-3" @submit.prevent="saveLogo()">
-        <label>{{ t('institutionLogo') }}
+        <label class="institution-logo-picker">{{ t('institutionLogo') }}
+          <span class="institution-logo-dropzone">
+            <span class="institution-logo-icon" aria-hidden="true">＋</span>
+            <span><strong>{{ t('chooseLogo') }}</strong><small>{{ logo ? `${logo.name} · ${(logo.size / 1000).toFixed(0)} kB` : t('logoFormats') }}</small></span>
+          </span>
           <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" @change="logo = $event.target.files[0] || null">
         </label>
         <button class="button button-primary" type="submit" :disabled="busy || !logo">{{ t('saveLogo') }}</button>

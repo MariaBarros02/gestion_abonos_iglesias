@@ -230,6 +230,29 @@ body { background: #f3f6f7; }
   padding-inline: 0.65rem;
 }
 .access-card select { display: block; width: 100%; min-width: 0; min-height: 44px; padding-inline: .65rem 2rem; background-color: var(--surface); }
+.institution-color-field > label { display: block; margin-bottom: .2rem; }
+.institution-color-control { display: flex; align-items: center; gap: .55rem; }
+.institution-color-control input[type="color"] { flex: 0 0 52px; width: 52px; height: 44px; min-height: 44px; padding: .25rem; cursor: pointer; }
+.institution-color-control input:not([type="color"]) { min-width: 0; }
+.institution-logo-picker { position: relative; cursor: pointer; }
+.institution-logo-picker .institution-logo-dropzone { display: flex; align-items: center; gap: 1rem; min-height: 100px; margin-top: .4rem; padding: 1rem; border: 2px dashed #9bb6bb; border-radius: .75rem; background: #f5faf9; color: var(--brand-primary); }
+.institution-logo-picker:hover .institution-logo-dropzone, .institution-logo-picker:focus-within .institution-logo-dropzone { border-color: var(--brand-secondary); background: #eaf6f3; }
+.institution-logo-picker:focus-within { outline: 3px solid var(--brand-secondary); outline-offset: 3px; }
+.institution-logo-icon { display: grid; place-items: center; flex: 0 0 42px; height: 42px; border-radius: .6rem; background: #dcefeb; font-size: 1.5rem; }
+.institution-logo-dropzone small { display: block; margin-top: .2rem; overflow-wrap: anywhere; font-weight: 500; color: var(--ink-muted); }
+.access-card .institution-logo-picker input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.audit-filter-card { padding: 1rem; }
+.audit-filter-grid { display: grid; grid-template-columns: minmax(0, 1fr); gap: .75rem; align-items: end; }
+.audit-filter-grid > * { min-width: 0; }
+.audit-filter-grid input, .audit-filter-grid select { width: 100%; min-width: 0; }
+@media (min-width: 640px) { .audit-filter-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); } }
+@media (min-width: 900px) { .audit-filter-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+@media (min-width: 1200px) { .audit-filter-grid { grid-template-columns: repeat(5, minmax(0, 1fr)); } }
+.audit-details { max-width: 20rem; }
+.audit-details summary { color: var(--brand-secondary); font-weight: 700; cursor: pointer; }
+.audit-details dl { display: grid; gap: .55rem; margin-top: .65rem; }
+.audit-details dt { font-weight: 700; }
+.audit-details dd, .audit-details pre { white-space: pre-wrap; overflow-wrap: anywhere; }
 .access-card .grid { grid-template-columns: minmax(0, 1fr); }
 .access-card .grid > *, .access-card label { min-width: 0; }
 @media (min-width: 800px) {

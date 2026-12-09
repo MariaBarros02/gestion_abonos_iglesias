@@ -179,6 +179,19 @@ visible, _ = request("/public/eventos", 200)
 assert sum(item["id"] == event["id"] for item in visible["items"]) == 1
 audit, _ = request("/admin/auditoria", 200, cookie=pastoral)
 entry, = [item for item in audit["items"] if item["accion"] == "cambiar_publicacion"]
+actions, _ = request("/admin/auditoria/acciones", 200, cookie=pastoral)
+assert "cambiar_publicacion" in actions
+request("/admin/auditoria/acciones", 403, cookie=unauthorized)
+filtered, _ = request(
+    f"/admin/auditoria?accion=cambiar_publicacion&usuario={entry['actor_id']}&origen={entry['origen']}"
+    "&desde=2000-01-01&hasta=2100-01-01&limite=10", 200, cookie=pastoral,
+)
+assert filtered["items"] and all(
+    item["accion"] == "cambiar_publicacion" and item["actor_id"] == entry["actor_id"]
+    and item["origen"] == entry["origen"] for item in filtered["items"]
+)
+assert filtered["items"][0]["actor_nombre"]
+request("/admin/auditoria?desde=2026-12-10&hasta=2026-12-09", 422, cookie=pastoral)
 assert entry["antes"]["publicado"] is False
 assert entry["despues"] == {"publico": True, "publicado": True}
 assert TEST_PASSWORD not in json.dumps(audit) and pastoral not in json.dumps(audit)

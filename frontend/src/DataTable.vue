@@ -10,6 +10,7 @@ defineProps({
   pageSize: { type: Number, default: 10 },
   busy: Boolean,
   emptyLabel: { type: String, default: '' },
+  paginationLabel: { type: String, default: '' },
 })
 const emit = defineEmits(['page'])
 </script>
@@ -28,7 +29,7 @@ const emit = defineEmits(['page'])
       </tbody>
     </table>
   </div>
-  <nav class="data-table-pagination" :aria-label="t('pagination')">
+  <nav class="data-table-pagination" :aria-label="paginationLabel || t('pagination')">
     <button type="button" class="button" :disabled="busy || offset === 0" @click="emit('page', Math.max(0, offset - pageSize))">{{ t('previousPage') }}</button>
     <span aria-live="polite">{{ t('page') }} {{ Math.floor(offset / pageSize) + 1 }}</span>
     <button type="button" class="button" :disabled="busy || next === null" @click="emit('page', next)">{{ t('nextPage') }}</button>

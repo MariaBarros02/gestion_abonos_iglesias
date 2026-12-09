@@ -28,8 +28,6 @@ let lookupTimer
 let lookupController
 const correo = ref('')
 const cargo = ref('')
-const search = ref('')
-const appliedSearch = ref('')
 const selected = ref(null)
 const editDialog = ref(null)
 const editFirstField = ref(null)
@@ -118,11 +116,10 @@ function closePeopleOnBlur(event) {
   if (!personPicker.value?.contains(event.relatedTarget)) peopleOpen.value = false
 }
 
-async function load(target = 0, applySearch = false) {
+async function load(target = 0) {
   pending.value = true
-  if (applySearch) appliedSearch.value = search.value
   try {
-    const response = await fetch(`/api/v1/admin/usuarios?limite=${pageSize}&offset=${target}&q=${encodeURIComponent(appliedSearch.value)}`)
+    const response = await fetch(`/api/v1/admin/usuarios?limite=${pageSize}&offset=${target}`)
     if (response.status === 401 || response.status === 403) emit('session-ended')
     if (!response.ok) throw new Error('users')
     const page = await response.json()
@@ -243,10 +240,6 @@ onMounted(() => load(0))
         <input id="account-position" v-model.trim="cargo" maxlength="120"></div>
       <button class="button button-primary" type="submit" :disabled="pending || peopleBusy">{{ t('inviteOperator') }}</button>
     </div>
-  </form>
-  <form class="info-panel access-card flex flex-wrap items-end gap-3" @submit.prevent="load(0, true)">
-    <label>{{ t('searchAccounts') }} <input v-model.trim="search" maxlength="120" type="search"></label>
-    <button class="button button-primary" type="submit" :disabled="pending">{{ t('search') }}</button>
   </form>
   <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
   <p v-if="!pending && !accounts.length">{{ t('noAdminItems') }}</p>
