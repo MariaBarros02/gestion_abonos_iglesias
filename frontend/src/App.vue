@@ -183,6 +183,12 @@ onMounted(() => {
   </main>
 
   <footer class="site-footer">
-    <div class="page-width flex flex-wrap justify-between gap-3"><span>{{ nombre }}</span><a class="underline" :href="privacyUrl">{{ t('privacy') }}</a></div>
+    <div class="page-width site-footer-content">
+      <div class="site-footer-brand">
+        <img :src="iglesia?.logo_url ? `${iglesia.logo_url}?v=${logoVersion}` : '/icon-192.png'" alt="" width="36" height="36">
+        <div><strong>{{ nombre }}</strong><small>{{ t('portal') }}</small></div>
+      </div>
+      <a class="site-footer-link" :href="privacyUrl">{{ t('privacy') }}</a>
+    </div>
   </footer>
 </template>
