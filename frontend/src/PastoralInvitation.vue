@@ -1,8 +1,9 @@
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 
 import { language, t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
+import DataTable from './DataTable.vue'
 
 const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/tecnico/pastoral'
@@ -36,6 +37,10 @@ const errors = {
   opcion_no_disponible: 'pastoralUnavailable',
 }
 const states = { pendiente: 'pending', activo: 'active', suspendido: 'suspended', desactivado: 'disabled' }
+const columns = computed(() => [
+  { key: 'user', label: t('user') }, { key: 'role', label: t('role') },
+  { key: 'state', label: t('recordState') }, { key: 'actions', label: t('action') },
+])
 
 async function request(url, payload) {
   const options = payload && {
@@ -157,27 +162,14 @@ onMounted(load)
   </section>
   <section v-if="ready" class="info-panel access-card account-list" :aria-label="t('accountsTitle')" :aria-busy="busy">
     <h3>{{ t('accountsTitle') }}</h3>
-    <div class="account-table-scroll">
-      <table class="account-table">
-        <thead><tr><th scope="col">{{ t('user') }}</th><th scope="col">{{ t('role') }}</th><th scope="col">{{ t('recordState') }}</th><th scope="col">{{ t('action') }}</th></tr></thead>
-        <tbody>
-          <tr v-for="account in accounts" :key="account.id" :class="{ 'account-selected': selected?.id === account.id }">
-            <td><strong>{{ account.nombre }}</strong><small>{{ account.correo }}</small></td>
-            <td>{{ t(account.rol) }}</td>
-            <td><span class="account-status" :class="`account-status--${account.estado}`">{{ t(states[account.estado]) }}</span></td>
-            <td class="account-actions"><button v-if="account.rol === 'pastoral'" type="button" class="text-button" :disabled="busy"
-                :aria-pressed="selected?.id === account.id" @click="selectAccount(account)">{{ t('managePastoral') }}</button>
-            </td>
-          </tr>
-          <tr v-if="!accounts.length"><td colspan="4">{{ t('noAdminItems') }}</td></tr>
-        </tbody>
-      </table>
-    </div>
-    <nav class="account-pagination" :aria-label="t('pagination')">
-      <button type="button" class="button" :disabled="busy || offset === 0" @click="run(() => loadAccounts(Math.max(0, offset - pageSize)))">{{ t('previousPage') }}</button>
-      <span aria-live="polite">{{ t('page') }} {{ Math.floor(offset / pageSize) + 1 }}</span>
-      <button type="button" class="button" :disabled="busy || next === null" @click="run(() => loadAccounts(next))">{{ t('nextPage') }}</button>
-    </nav>
+    <DataTable :columns="columns" :rows="accounts.map((account) => ({ ...account, selected: selected?.id === account.id }))"
+      :offset="offset" :next="next" :page-size="pageSize" :busy="busy" @page="(target) => run(() => loadAccounts(target))">
+      <template #user="{ row }"><strong>{{ row.nombre }}</strong><small>{{ row.correo }}</small></template>
+      <template #role="{ row }">{{ t(row.rol) }}</template>
+      <template #state="{ row }"><span class="account-status" :class="`account-status--${row.estado}`">{{ t(states[row.estado]) }}</span></template>
+      <template #actions="{ row }"><button v-if="row.rol === 'pastoral'" type="button" class="text-button" :disabled="busy"
+        :aria-pressed="selected?.id === row.id" @click="selectAccount(row)">{{ t('managePastoral') }}</button></template>
+    </DataTable>
   </section>
   <section v-if="ready" class="info-panel access-card space-y-3" aria-labelledby="manage-pastoral-title">
     <h3 id="manage-pastoral-title" class="text-xl font-semibold">{{ t('pastoralAccess') }}</h3>

@@ -1,8 +1,9 @@
 <script setup>
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 import { language, t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
+import DataTable from './DataTable.vue'
 
 defineProps({ accountId: { type: Number, required: true } })
 
@@ -26,6 +27,10 @@ const stateOptions = {
   desactivado: ['desactivado'],
 }
 const states = { pendiente: 'pending', activo: 'active', suspendido: 'suspended', desactivado: 'disabled' }
+const columns = computed(() => [
+  { key: 'user', label: t('user') }, { key: 'role', label: t('role') },
+  { key: 'state', label: t('recordState') }, { key: 'actions', label: t('action') },
+])
 const labels = {
   persona_no_encontrada: 'personMissing',
   cuenta_existente: 'accountExists',
@@ -142,22 +147,15 @@ onMounted(() => load(0))
   <p v-if="!pending && !accounts.length">{{ t('noAdminItems') }}</p>
   <section v-if="accounts.length" class="info-panel access-card account-list" :aria-label="t('accountsTitle')" :aria-busy="pending">
     <h3>{{ t('accountsTitle') }}</h3>
-    <div class="account-table-scroll">
-      <table class="account-table">
-        <thead><tr><th scope="col">{{ t('user') }}</th><th scope="col">{{ t('role') }}</th><th scope="col">{{ t('recordState') }}</th><th scope="col">{{ t('action') }}</th></tr></thead>
-        <tbody>
-          <tr v-for="account in accounts" :key="account.id">
-            <td><strong>{{ account.nombre }}</strong><small>{{ account.correo }}<template v-if="account.cargo"> · {{ account.cargo }}</template></small></td>
-            <td>{{ t(account.rol) }}</td>
-            <td><span class="account-status" :class="`account-status--${account.estado}`">{{ t(states[account.estado]) }}</span></td>
-            <td class="account-actions">
-              <button v-if="account.rol !== 'tecnico'" class="text-button" type="button" :disabled="pending" @click="startEdit(account)">{{ t('edit') }}</button>
-              <button v-if="account.rol === 'operador' && account.estado === 'pendiente'" class="text-button" type="button" :disabled="pending" @click="send(account.id)">{{ t('resendInvite') }}</button>
-            </td>
-          </tr>
-        </tbody>
-      </table>
-    </div>
+    <DataTable :columns="columns" :rows="accounts" :offset="offset" :next="next" :page-size="pageSize" :busy="pending" @page="load">
+      <template #user="{ row }"><strong>{{ row.nombre }}</strong><small>{{ row.correo }}<template v-if="row.cargo"> · {{ row.cargo }}</template></small></template>
+      <template #role="{ row }">{{ t(row.rol) }}</template>
+      <template #state="{ row }"><span class="account-status" :class="`account-status--${row.estado}`">{{ t(states[row.estado]) }}</span></template>
+      <template #actions="{ row }">
+        <button v-if="row.rol !== 'tecnico'" class="text-button" type="button" :disabled="pending" @click="startEdit(row)">{{ t('edit') }}</button>
+        <button v-if="row.rol === 'operador' && row.estado === 'pendiente'" class="text-button" type="button" :disabled="pending" @click="send(row.id)">{{ t('resendInvite') }}</button>
+      </template>
+    </DataTable>
     <form v-if="selected" class="account-edit space-y-3" @submit.prevent="saveAccount">
         <h4>{{ t('edit') }} · {{ selected.nombre }}</h4>
         <div class="grid gap-3 sm:grid-cols-2">
@@ -173,10 +171,5 @@ onMounted(() => load(0))
         <button class="button button-primary" type="submit" :disabled="pending">{{ t('save') }}</button>
         <button class="text-button ms-3" type="button" :disabled="pending" @click="selected = null">{{ t('cancel') }}</button>
     </form>
-    <nav class="account-pagination" :aria-label="t('pagination')">
-      <button type="button" class="button" :disabled="pending || offset === 0" @click="load(Math.max(0, offset - pageSize))">{{ t('previousPage') }}</button>
-      <span aria-live="polite">{{ t('page') }} {{ Math.floor(offset / pageSize) + 1 }}</span>
-      <button type="button" class="button" :disabled="pending || next === null" @click="load(next)">{{ t('nextPage') }}</button>
-    </nav>
   </section>
 </template>

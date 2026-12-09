@@ -1,14 +1,19 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 
 import { language, t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
+import DataTable from './DataTable.vue'
 
 const props = defineProps({ pastoral: Boolean })
 const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/admin/integrantes'
 const rows = ref([])
-const next = ref(0)
+const next = ref(null)
+const offset = ref(0)
+const pageSize = 10
+const memberDialog = ref(null)
+const firstField = ref(null)
 const catalogs = ref([])
 const policies = ref([])
 const busy = ref(false)
@@ -28,6 +33,7 @@ const fields = {
   edad: 'age', genero: 'gender', telefono: 'phone', correo: 'email', ingreso: 'joiningDate', estado: 'recordState', ministerios: 'ministries',
 }
 const selectedColumns = ref(Object.keys(fields))
+const exportOpen = ref(false)
 const ministries = computed(() => catalogs.value.filter((item) => item.tipo === 'ministerio'))
 const documentTypes = computed(() => catalogs.value.filter((item) => item.tipo === 'documento'))
 const exportUrl = computed(() => {
@@ -37,6 +43,12 @@ const exportUrl = computed(() => {
   return `${endpoint}/exportacion?${params}`
 })
 const hasFilters = computed(() => Object.values(filters).some((value) => value !== ''))
+const columns = computed(() => [
+  { key: 'name', label: t('fullName') }, { key: 'documento', label: t('identityNumber') },
+  { key: 'edad', label: t('age') }, { key: 'telefono', label: t('phone') },
+  { key: 'ministerios', label: t('ministries') }, { key: 'estado', label: t('recordState') },
+  { key: 'actions', label: t('action') },
+])
 const errors = {
   documento_duplicado: 'duplicateIdentity', catalogo_no_disponible: 'invalidMemberCatalog', fecha_invalida: 'invalidMemberDate',
   validacion_menor_requerida: 'useMinorAuthorization', politica_actual_requerida: 'currentPolicyRequired',
@@ -68,28 +80,36 @@ async function run(operation) {
   }
 }
 
-async function load(reset = false) {
-  const offset = reset ? 0 : next.value
-  if (reset) {
+async function load(target = 0, applyFilters = false) {
+  if (applyFilters) {
     applied.value = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '')).toString()
   }
-  const page = await request(`${endpoint}?offset=${offset}&${applied.value}`)
-  rows.value = reset ? page.items : [...rows.value, ...page.items]
+  const page = await request(`${endpoint}?limite=${pageSize}&offset=${target}&${applied.value}`)
+  rows.value = page.items
   next.value = page.siguiente_offset
+  offset.value = target
 }
 
 function clearFilters() {
   for (const key of Object.keys(filters)) filters[key] = ''
-  return run(() => load(true))
+  return run(() => load(0, true))
 }
 
-function start(member = null) {
+async function start(member = null) {
   action.value = null
   if (member) form.value = { ...member, ministerio_ids: [...member.ministerio_ids] }
   else form.value = {
     id: null, documento: '', nombres: '', apellidos: '', nacimiento: '', telefono: '', correo: '', ingreso: '',
     tipo_documento_id: '', genero: 'NR', ministerio_ids: [], medio: 'presencial', politica_id: policies.value[0]?.id,
   }
+  await nextTick()
+  memberDialog.value?.showModal()
+  firstField.value?.focus()
+}
+
+function closeForm() {
+  memberDialog.value?.close()
+  form.value = null
 }
 
 function save() {
@@ -97,8 +117,8 @@ function save() {
     const { id, ...data } = form.value
     for (const key of ['telefono', 'correo', 'ingreso']) data[key] ||= null
     await request(id ? `${endpoint}/${id}` : endpoint, id ? 'PUT' : 'POST', data)
-    form.value = null
-    await load(true)
+    closeForm()
+    await load(offset.value)
     notice.value = 'saved'
   })
 }
@@ -114,13 +134,13 @@ function submitAction() {
     await request(`${endpoint}/${member.id}/${withdrawal ? 'retirar-consentimiento' : 'estado'}`,
       withdrawal ? 'POST' : 'PATCH', data)
     action.value = null
-    await load(true)
+    await load(offset.value)
     notice.value = 'saved'
   })
 }
 
 onMounted(() => run(async () => {
-  const [items, versions] = await Promise.all([request(endpoint + '/catalogos'), request('/api/v1/admin/menores/politicas'), load(true)])
+  const [items, versions] = await Promise.all([request(endpoint + '/catalogos'), request('/api/v1/admin/menores/politicas'), load(0, true)])
   catalogs.value = items
   policies.value = versions
 }))
@@ -128,13 +148,17 @@ onMounted(() => run(async () => {
 
 <template>
   <section class="listing space-y-4" :aria-busy="busy">
-    <h2>{{ t('members') }}</h2>
-    <button class="button button-primary" type="button" :disabled="busy || !policies.length" @click="start()">{{ t('addMember') }}</button>
+    <div class="member-heading"><h2>{{ t('members') }}</h2>
+      <button class="button button-primary" type="button" :disabled="busy || !policies.length" @click="start()">{{ t('addMember') }}</button>
+    </div>
     <ActionNotice v-if="!busy && !policies.length" code="currentPolicyRequired">{{ t('currentPolicyRequired') }}</ActionNotice>
     <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
-    <form v-if="form" class="info-panel access-card space-y-3" @submit.prevent="save">
+    <dialog ref="memberDialog" class="member-dialog" @close="form = null" @cancel="form = null">
+      <form v-if="form" class="space-y-3 access-card" @submit.prevent="save">
+      <div class="member-dialog-heading"><h3>{{ t(form.id ? 'edit' : 'addMember') }}</h3>
+        <button type="button" class="button button-secondary" @click="closeForm" :aria-label="t('cancel')">×</button></div>
       <div class="grid gap-3 sm:grid-cols-2">
-        <label>{{ t('identityType') }} <select v-model="form.tipo_documento_id" required class="language-select">
+        <label>{{ t('identityType') }} <select ref="firstField" v-model="form.tipo_documento_id" required class="language-select">
           <option value="" disabled>{{ t('choose') }}</option>
           <option v-for="item in documentTypes.filter((type) => type.activo || type.id === form.tipo_documento_id)"
             :key="item.id" :value="item.id">{{ item.nombre }}</option>
@@ -159,10 +183,11 @@ onMounted(() => run(async () => {
         <label><input type="checkbox" required class="w-auto! min-h-0!"> {{ t('confirmMemberConsent') }} {{ policies[0]?.version }}</label>
       </template>
       <button class="button button-primary" type="submit" :disabled="busy">{{ t('save') }}</button>
-      <button class="text-button ms-3" type="button" :disabled="busy" @click="form = null">{{ t('cancel') }}</button>
-    </form>
+      <button class="text-button ms-3" type="button" :disabled="busy" @click="closeForm">{{ t('cancel') }}</button>
+      </form>
+    </dialog>
 
-    <form class="info-panel access-card member-filter-card" @submit.prevent="run(() => load(true))">
+    <form class="info-panel access-card member-filter-card" @submit.prevent="run(() => load(0, true))">
       <div class="member-filters">
         <label>{{ t('searchMembers') }} <input v-model.trim="filters.q" type="search" maxlength="120"></label>
         <label>{{ t('birthMonth') }} <input v-model="filters.mes" type="number" min="1" max="12"></label>
@@ -177,10 +202,10 @@ onMounted(() => run(async () => {
         <label>{{ t('ministries') }} <select v-model="filters.ministerio" class="language-select"><option value="">{{ t('anyFilter') }}</option>
           <option v-for="item in ministries" :key="item.id" :value="item.id">{{ item.nombre }}</option>
         </select></label>
-        <div class="member-filter-actions">
+      </div>
+      <div class="member-filter-actions">
           <button class="button button-primary" type="submit" :disabled="busy">{{ t('search') }}</button>
           <button class="button button-secondary" type="button" :disabled="busy || !hasFilters" @click="clearFilters">{{ t('clearFilters') }}</button>
-        </div>
       </div>
     </form>
     <section v-if="pastoral" class="info-panel access-card member-export" :aria-label="t('exportMembers')">
@@ -189,11 +214,13 @@ onMounted(() => run(async () => {
           <h3>{{ t('exportMembers') }}</h3>
           <p>{{ t(applied ? 'exportFilteredMembers' : 'exportAllMembers') }}</p>
         </div>
-        <a v-if="selectedColumns.length" class="button button-primary" :href="exportUrl">{{ t('downloadExcel') }}</a>
-        <button v-else class="button button-primary" type="button" disabled>{{ t('downloadExcel') }}</button>
+        <div class="member-export-buttons">
+          <a v-if="selectedColumns.length" class="button button-primary" :href="exportUrl">{{ t('downloadExcel') }}</a>
+          <button v-else class="button button-primary" type="button" disabled>{{ t('downloadExcel') }}</button>
+          <button type="button" class="button button-secondary" :aria-expanded="exportOpen" @click="exportOpen = !exportOpen">{{ t('customizeExport') }} · {{ selectedColumns.length }} / {{ Object.keys(fields).length }}</button>
+        </div>
       </div>
-      <details class="member-export-options">
-        <summary>{{ t('customizeExport') }} · {{ selectedColumns.length }} / {{ Object.keys(fields).length }}</summary>
+      <div v-if="exportOpen" class="member-export-options">
         <fieldset>
           <legend class="sr-only">{{ t('exportColumns') }}</legend>
           <div class="member-export-toolbar">
@@ -206,34 +233,35 @@ onMounted(() => run(async () => {
             </label>
           </div>
         </fieldset>
-      </details>
+      </div>
     </section>
-    <p v-if="!busy && !rows.length">{{ t('noAdminItems') }}</p>
-    <ul class="space-y-3">
-      <li v-for="member in rows" :key="member.id" class="listing-card">
-        <h3>{{ member.nombres }} {{ member.apellidos }}</h3>
-        <p>{{ member.tipo_documento }} · {{ member.documento }} · {{ t(states[member.estado]) }} · {{ t('age') }} {{ member.edad }}</p>
-        <p v-if="member.ministerios.length">{{ member.ministerios.join(', ') }}</p>
-        <button v-if="member.estado !== 'pendiente'" class="text-button me-4" type="button" :disabled="busy" @click="start(member)">{{ t('edit') }}</button>
-        <button v-if="member.estado !== 'pendiente' && (pastoral || member.estado !== 'archivado')" class="text-button me-4"
-          type="button" :disabled="busy" @click="pickAction(member)">{{ t('changeMemberState') }}</button>
-        <button v-if="pastoral" class="text-button" type="button" :disabled="busy" @click="pickAction(member, true)">{{ t('withdrawConsent') }}</button>
-        <form v-if="action?.member.id === member.id" class="access-card space-y-3" @submit.prevent="submitAction">
+    <section class="info-panel access-card member-table-panel" :aria-label="t('members')">
+      <DataTable :columns="columns" :rows="rows" :offset="offset" :next="next" :page-size="pageSize" :busy="busy" @page="(target) => run(() => load(target))">
+        <template #name="{ row }"><strong>{{ row.nombres }} {{ row.apellidos }}</strong></template>
+        <template #ministerios="{ row }">{{ row.ministerios?.join(', ') || '—' }}</template>
+        <template #estado="{ row }"><span class="account-status" :class="`account-status--${row.estado}`">{{ t(states[row.estado]) }}</span></template>
+        <template #actions="{ row }">
+          <button v-if="row.estado !== 'pendiente'" class="text-button" type="button" :disabled="busy" @click="start(row)">{{ t('edit') }}</button>
+          <button v-if="row.estado !== 'pendiente' && (pastoral || row.estado !== 'archivado')" class="text-button"
+            type="button" :disabled="busy" @click="pickAction(row)">{{ t('changeMemberState') }}</button>
+          <button v-if="pastoral" class="text-button" type="button" :disabled="busy" @click="pickAction(row, true)">{{ t('withdrawConsent') }}</button>
+        </template>
+      </DataTable>
+      <form v-if="action" class="member-action-form space-y-3" @submit.prevent="submitAction">
+          <h3>{{ action.member.nombres }} {{ action.member.apellidos }}</h3>
           <label v-if="action.withdrawal">{{ t('method') }} <select v-model="action.medio" class="language-select">
             <option value="presencial">{{ t('inPerson') }}</option><option value="digital">{{ t('digital') }}</option>
           </select></label>
           <label v-else>{{ t('recordState') }} <select v-model="action.estado" class="language-select" required>
             <option value="" disabled>{{ t('choose') }}</option>
-            <option v-for="(label, value) in states" v-show="value !== member.estado && value !== 'pendiente'
-              && (value === 'activo' ? pastoral : member.estado !== 'archivado')" :key="value" :value="value">{{ t(label) }}</option>
+            <option v-for="(label, value) in states" v-show="value !== action.member.estado && value !== 'pendiente'
+              && (value === 'activo' ? pastoral : action.member.estado !== 'archivado')" :key="value" :value="value">{{ t(label) }}</option>
           </select></label>
           <p v-if="action.withdrawal">{{ t('restrictMemberTreatment') }}</p>
           <label>{{ t('reason') }} <input v-model.trim="action.motivo" maxlength="1000" required></label>
           <button class="button button-primary" type="submit" :disabled="busy">{{ t(action.withdrawal ? 'withdrawConsent' : 'save') }}</button>
           <button class="text-button ms-3" type="button" :disabled="busy" @click="action = null">{{ t('cancel') }}</button>
-        </form>
-      </li>
-    </ul>
-    <button v-if="rows.length && next !== null" class="text-button" type="button" :disabled="busy" @click="run(load)">{{ t('more') }}</button>
+      </form>
+    </section>
   </section>
 </template>
