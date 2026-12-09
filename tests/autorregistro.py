@@ -9,7 +9,7 @@ from unittest.mock import patch
 from fastapi import HTTPException, Request
 
 from app.main import app, lifespan
-from app.self_registration import Registration, register
+from app.self_registration import Registration, instructions, register
 
 
 async def verify():
@@ -20,6 +20,7 @@ async def verify():
             "nacimiento": "1980-01-01", "genero": "NR", "politica_id": 2, "acepta": True, "captcha": "ficticio",
         }
         request = Request({"type": "http", "method": "POST", "headers": [(b"x-abonos-request", b"1")], "app": app})
+        assert instructions(request)["fecha_actual"]
         code = "A" * 32
         minor_code = "B" * 32
         event_code = "C" * 32

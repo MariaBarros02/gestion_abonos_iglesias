@@ -342,6 +342,14 @@ body { background: #f3f6f7; }
 .member-dialog-heading h3 { font-size: 1.35rem; }
 .member-dialog-actions { display: flex; justify-content: flex-end; gap: .65rem; flex-wrap: wrap; }
 .access-panel-wide { max-width: 54rem; }
+.self-registration { max-width: 60rem; }
+.self-registration-note { color: var(--ink-muted); line-height: 1.5; }
+.self-registration-warning { border-left: 4px solid #d99128; border-radius: .4rem; padding: .7rem .85rem; background: #fff2dc; color: #75470b; font-weight: 650; }
+.self-registration-representative { border: 1px solid var(--line); border-radius: .75rem; padding: 1rem; background: #f7faf9; }
+.self-registration-representative legend { padding: 0 .3rem; font-weight: 750; color: var(--brand-primary); }
+.self-registration-representative p { margin-bottom: .8rem; }
+.self-registration-success { display: grid; justify-items: start; gap: .8rem; }
+.self-registration-success h2 { margin: 0; font-size: 1.4rem; }
 
 .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
 .status-grid dt { font-weight: 650; }

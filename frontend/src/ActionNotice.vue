@@ -8,7 +8,7 @@ const success = new Set([
 ])
 const warning = new Set([
   'minorRegistrationSubmitted', 'resetAccepted', 'currentPolicyRequired',
-  'invalidPublication', 'authorizationGate',
+  'invalidPublication', 'authorizationGate', 'minorRegistrationUnavailable',
 ])
 const tone = computed(() => success.has(props.code) ? 'success' : warning.has(props.code) ? 'warning' : 'error')
 const visible = ref(true)

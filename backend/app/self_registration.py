@@ -38,10 +38,15 @@ def instructions(request: Request):
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         catalog = connection.execute("SELECT * FROM portal.catalogos_registro ORDER BY tipo, nombre, id").fetchall()
         policy = connection.execute("SELECT id, version FROM portal.politica_registro").fetchone()
+        current_day = connection.execute(
+            "SELECT (statement_timestamp() AT TIME ZONE coalesce((SELECT zona_horaria FROM portal.iglesia), %s))::date AS fecha_actual",
+            (settings.timezone,),
+        ).fetchone()["fecha_actual"]
     return {
         "habilitado": bool(settings.captcha_enabled and policy),
         "sitio": settings.captcha_site_key if settings.captcha_enabled else None,
         "politica": policy, "catalogos": catalog, "edad_mayoria": settings.minor_age,
+        "fecha_actual": current_day,
         "menores_habilitados": settings.environment != "production" or settings.minor_authorization_approved,
     }
 
