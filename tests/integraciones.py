@@ -13,7 +13,7 @@ from openpyxl import load_workbook
 from app.captcha import CaptchaAction, require_captcha
 from app.email_delivery import KeepProviderOrigin, send_account_message
 from app.members import Filters, export_members
-from app.settings import Settings
+from app.settings import Settings, TURNSTILE_TEST_SECRET_KEY, TURNSTILE_TEST_SITE_KEY
 
 
 class Response(io.BytesIO):
@@ -58,6 +58,27 @@ class TestIntegrations(unittest.TestCase):
             with self.assertRaises(HTTPException) as error:
                 require_captcha(settings, "token-ficticio", CaptchaAction.AUTORREGISTRO)
             self.assertEqual(error.exception.status_code, 503)
+
+    def test_local_turnstile_test_keys_and_production_guard(self):
+        local = {
+            "APP_ENV": "development", "CAPTCHA_ENABLED": "true",
+            "CAPTCHA_SITE_KEY": TURNSTILE_TEST_SITE_KEY, "CAPTCHA_SECRET_KEY": TURNSTILE_TEST_SECRET_KEY,
+        }
+        with patch.dict(os.environ, local, clear=True):
+            settings = Settings.from_env()
+        dummy = {"success": True, "hostname": "example.com", "error-codes": []}
+        with patch("app.captcha.build_opener") as opener:
+            opener.return_value.open.side_effect = lambda *_args, **_kwargs: Response(json.dumps(dummy).encode())
+            require_captcha(settings, "XXXX.DUMMY.TOKEN.XXXX", CaptchaAction.AUTORREGISTRO)
+            with self.assertRaises(HTTPException) as error:
+                require_captcha(settings, "otro-token", CaptchaAction.AUTORREGISTRO)
+            self.assertEqual(error.exception.status_code, 400)
+        for overrides in (
+            {"CAPTCHA_SECRET_KEY": "otra-clave"},
+            {"APP_ENV": "production", "APP_BASE_URL": "https://iglesia.example"},
+        ):
+            with patch.dict(os.environ, {**local, **overrides}, clear=True), self.assertRaises(ValueError):
+                Settings.from_env()
 
     def test_brevo_recipient_guard_and_rest_contract(self):
         settings = replace(

@@ -3,6 +3,9 @@ from dataclasses import dataclass, field
 from urllib.parse import urlsplit
 from zoneinfo import ZoneInfo, ZoneInfoNotFoundError
 
+TURNSTILE_TEST_SITE_KEY = "1x00000000000000000000AA"
+TURNSTILE_TEST_SECRET_KEY = "1x0000000000000000000000000000000AA"
+
 
 def flag(name: str, default: bool = False) -> bool:
     value = os.getenv(name, str(default)).strip().lower()
@@ -81,6 +84,11 @@ class Settings:
         captcha_enabled = flag("CAPTCHA_ENABLED")
         captcha_site_key = os.getenv("CAPTCHA_SITE_KEY", "")
         captcha_secret = os.getenv("CAPTCHA_SECRET_KEY", "")
+        if (captcha_site_key == TURNSTILE_TEST_SITE_KEY or captcha_secret == TURNSTILE_TEST_SECRET_KEY) and (
+            captcha_site_key != TURNSTILE_TEST_SITE_KEY or captcha_secret != TURNSTILE_TEST_SECRET_KEY
+            or not valid_local_http
+        ):
+            raise ValueError("Las claves de prueba de Turnstile solo se permiten juntas en desarrollo local.")
         captcha_url = os.getenv("CAPTCHA_VERIFY_URL", "https://challenges.cloudflare.com/turnstile/v0/siteverify")
         if captcha_url != "https://challenges.cloudflare.com/turnstile/v0/siteverify":
             raise ValueError("CAPTCHA_VERIFY_URL debe apuntar al endpoint HTTPS de Turnstile.")

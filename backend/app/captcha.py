@@ -1,13 +1,13 @@
 import json
 from enum import StrEnum
 from urllib.error import HTTPError, URLError
-from urllib.parse import urlencode
+from urllib.parse import urlencode, urlsplit
 from urllib.request import Request, build_opener
 
 from fastapi import HTTPException
 
 from app.email_delivery import KeepProviderOrigin
-from app.settings import Settings
+from app.settings import Settings, TURNSTILE_TEST_SECRET_KEY, TURNSTILE_TEST_SITE_KEY
 
 
 class CaptchaAction(StrEnum):
@@ -40,5 +40,14 @@ def require_captcha(settings: Settings, token: str, action: CaptchaAction) -> No
     if {"internal-error", "invalid-input-secret", "missing-input-secret"}.intersection(errors):
         raise HTTPException(503, detail="captcha_no_disponible")
     hostname = result.get("hostname")
+    local_test = (
+        settings.environment == "development"
+        and urlsplit(settings.base_url).scheme == "http"
+        and urlsplit(settings.base_url).hostname in {"localhost", "127.0.0.1", "::1"}
+        and settings.captcha_site_key == TURNSTILE_TEST_SITE_KEY
+        and settings.captcha_secret_key == TURNSTILE_TEST_SECRET_KEY
+    )
+    if local_test and result["success"] is True and token == "XXXX.DUMMY.TOKEN.XXXX" and hostname == "example.com" and result.get("action") is None:
+        return
     if result["success"] is not True or not isinstance(hostname, str) or hostname.lower() not in settings.captcha_hosts or result.get("action") != action:
         raise HTTPException(400, detail="captcha_invalido")

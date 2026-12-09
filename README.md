@@ -34,6 +34,21 @@ EMAIL_TEST_RECIPIENT=buzon-autorizado@tu-dominio.example
 
 Sustituye los ejemplos por direcciones reales verificadas y ejecuta `.\scripts\start-windows.ps1 -Correo Brevo`. El script exige un destinatario de prueba en desarrollo y QA; el backend impide enviar a otros buzones. Para la prueba local sin servicios externos, usa el modo predeterminado Mailpit. Las claves de Turnstile (`CAPTCHA_SITE_KEY`, `CAPTCHA_SECRET_KEY`, `CAPTCHA_ENABLED=true`) son independientes y se configuran en `.env` cuando exista una cuenta de prueba autorizada. La consulta financiera pública continúa deshabilitada hasta su evaluación de privacidad.
 
+### Probar el autorregistro en localhost
+
+El formulario solo se habilita cuando Pastoral publicó una política de privacidad vigente y Turnstile está configurado. Para probarlo localmente, publica la política en **Pastoral → Política de privacidad** y añade a tu `.env` las [claves públicas de prueba de Cloudflare](https://developers.cloudflare.com/turnstile/troubleshooting/testing/):
+
+```dotenv
+APP_ENV=development
+APP_BASE_URL=http://localhost:3000
+CAPTCHA_ENABLED=true
+CAPTCHA_SITE_KEY=1x00000000000000000000AA
+CAPTCHA_SECRET_KEY=1x0000000000000000000000000000000AA
+CAPTCHA_ALLOWED_HOSTS=localhost,127.0.0.1
+```
+
+Reinicia con `.\scripts\start-windows.ps1`. En **Pastoral → Códigos**, genera un código con destino **Autorregistro de integrantes**, copia el enlace y ábrelo. Las claves de prueba solo se aceptan juntas en desarrollo local; para un dominio real configura las credenciales propias de Turnstile. El backend sigue consultando Siteverify en cada envío y valida estrictamente el dominio y la acción con credenciales reales.
+
 ### Linux o WSL
 
 Desde la raíz del repositorio, con Bash, Docker Engine, Docker Compose v2 y OpenSSL:

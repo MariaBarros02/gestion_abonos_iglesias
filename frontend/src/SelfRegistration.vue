@@ -145,7 +145,11 @@ onUnmounted(() => {
       <p>{{ t(state === 'activo' ? 'adultRegistrationNext' : 'minorRegistrationNext') }}</p>
       <a class="button button-secondary" :href="`/?lang=${language}`">{{ t('publicPortal') }}</a>
     </section>
-    <p v-else-if="config && !config.habilitado" class="info-panel">{{ t('registrationClosed') }}</p>
+    <div v-else-if="config && !config.habilitado" class="info-panel space-y-2">
+      <p>{{ t('registrationClosed') }}</p>
+      <p v-if="!config.politica">{{ t('registrationNeedsPolicy') }}</p>
+      <p v-if="!config.sitio">{{ t('registrationNeedsCaptcha') }}</p>
+    </div>
     <div v-else-if="!config && !busy" class="info-panel access-card space-y-3">
       <p>{{ t('failedContent') }}</p>
       <button type="button" class="button button-secondary" @click="load">{{ t('retry') }}</button>
