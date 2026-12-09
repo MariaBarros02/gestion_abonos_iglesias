@@ -190,7 +190,7 @@ defineExpose({ signOut })
       @close="closePasswordDialog" @cancel="busy && $event.preventDefault()">
       <form class="password-dialog-content" @submit.prevent="changePassword">
         <h2 id="change-password-title">{{ t('changePassword') }}</h2>
-        <ActionNotice v-if="passwordError" :code="passwordError">{{ t(passwordError) }}</ActionNotice>
+        <ActionNotice v-if="passwordError" :code="passwordError" inline>{{ t(passwordError) }}</ActionNotice>
         <label for="account-current-password">{{ t('currentPassword') }}</label>
         <input id="account-current-password" v-model="currentPassword" type="password" autocomplete="current-password" maxlength="128" required autofocus>
         <label for="account-new-password">{{ t('newPassword') }}</label>

@@ -272,7 +272,7 @@ onMounted(() => run(async () => {
             <button type="button" class="button button-secondary" :disabled="busy" :aria-label="t('cancel')" @click="closeAction">×</button>
           </div>
           <p><strong>{{ action.member.nombres }} {{ action.member.apellidos }}</strong></p>
-          <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
+          <ActionNotice v-if="notice" :code="notice" inline>{{ t(notice) }}</ActionNotice>
           <label>{{ t('recordState') }} <select ref="actionStateField" v-model="action.estado" class="language-select" required>
             <option value="" disabled>{{ t('choose') }}</option>
             <option v-for="(label, value) in states" v-show="value !== action.member.estado && value !== 'pendiente'

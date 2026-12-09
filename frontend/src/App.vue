@@ -88,6 +88,7 @@ onMounted(() => {
 </script>
 
 <template>
+  <div id="notice-layer" class="notice-layer"></div>
   <a class="skip-link" href="#contenido">{{ t('skip') }}</a>
   <header class="site-header">
     <div class="page-width flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-4">
