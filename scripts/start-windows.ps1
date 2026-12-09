@@ -86,6 +86,14 @@ try {
         Write-Output 'Contenedores detenidos; el volumen de PostgreSQL se conserva.'
         return
     }
+    # Environment-backed Compose secrets are snapshotted when a container is
+    # created. Refresh db before syncing its login role with the current .env.
+    & docker @arguments up -d --build --force-recreate --wait db
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar PostgreSQL. Consulta docker compose logs db.' }
+    & docker @arguments exec -T -u postgres db abonos-sync-app-password
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo sincronizar la contraseña de abonos_app.' }
+    & docker @arguments up -d --build --force-recreate --no-deps backend
+    if ($LASTEXITCODE -ne 0) { throw 'No se pudo recrear el backend con el secreto actual.' }
     & docker @arguments up -d --build --wait
     if ($LASTEXITCODE -ne 0) { throw 'No se pudo iniciar la aplicación. Consulta docker compose logs db migrate backend frontend.' }
 

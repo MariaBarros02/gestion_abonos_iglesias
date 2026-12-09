@@ -80,12 +80,15 @@ curl --fail --silent http://127.0.0.1:3000/api/v1/public/eventos
 
 ### Recuperar el acceso del backend a PostgreSQL
 
-Si `docker compose logs --tail 35 db` muestra `password authentication failed for user "abonos_app"`, conserva el volumen y sincroniza el rol con el secreto actual de Compose. Ejecuta desde la raíz del repositorio, en PowerShell o Bash:
+Si `docker compose logs --tail 35 db` muestra `password authentication failed for user "abonos_app"` en Windows, ejecuta `./scripts/start-windows.ps1` desde PowerShell con la versión actualizada del script. Este recrea `db` y `backend` con el mismo secreto de `.env`, sincroniza la contraseña de `abonos_app` y conserva el volumen. Sincronizar el rol desde un contenedor `db` antiguo sin recrearlo puede volver a aplicar una contraseña obsoleta.
+
+En Linux o WSL, exporta las dos contraseñas de `.env` al entorno de Compose y ejecuta:
 
 ```bash
 docker compose up -d --build --force-recreate --wait db
 docker compose exec -T -u postgres db abonos-sync-app-password
-docker compose up -d --build --force-recreate --wait
+docker compose up -d --build --force-recreate --no-deps backend
+docker compose up -d --build --wait
 ```
 
 El comando usa `POSTGRES_APP_PASSWORD` desde el secreto montado en `db` y actualiza únicamente la contraseña del rol `abonos_app`. `psql` cifra la contraseña antes de enviar la actualización por el socket local. Compose recrea los contenedores para renovar los secretos montados y reiniciar los chequeos de salud. El volumen y los datos se conservan.
