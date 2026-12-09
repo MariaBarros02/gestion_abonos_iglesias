@@ -274,6 +274,8 @@ body { background: #f3f6f7; }
 .data-table td small { display: block; color: var(--ink-muted); font-size: .875rem; overflow-wrap: anywhere; }
 .data-table-actions { min-width: 11rem; }
 .data-table-actions .text-button { margin-right: .75rem; }
+.member-row-actions { display: flex; align-items: center; gap: .45rem; flex-wrap: wrap; }
+.member-row-actions .button { min-height: 36px; padding: .4rem .65rem; font-size: .85rem; white-space: nowrap; }
 .data-table-empty { text-align: center; color: var(--ink-muted); }
 .data-table-selected { background: #e9f5f3; }
 .data-table-pagination { display: flex; align-items: center; justify-content: flex-end; gap: .75rem; flex-wrap: wrap; margin-top: 1rem; }

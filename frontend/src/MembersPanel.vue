@@ -23,6 +23,10 @@ const action = ref(null)
 const filters = reactive({ q: '', edad_min: '', edad_max: '', mes: '', genero: '', ministerio: '', estado: '' })
 const applied = ref('')
 const genders = { F: 'female', M: 'male', NR: 'noAnswer' }
+const months = computed(() => Array.from({ length: 12 }, (_, index) => ({
+  value: String(index + 1),
+  label: new Intl.DateTimeFormat(language.value, { month: 'long', timeZone: 'UTC' }).format(new Date(Date.UTC(2024, index, 1))),
+})))
 const states = { activo: 'active', inactivo: 'inactive', retirado: 'withdrawnMember', archivado: 'archived', pendiente: 'pending' }
 const inputs = [
   ['documento', 'identityNumber', 'text'], ['nombres', 'firstNames', 'text'], ['apellidos', 'lastNames', 'text'],
@@ -123,16 +127,15 @@ function save() {
   })
 }
 
-function pickAction(member, withdrawal = false) {
+function pickAction(member) {
   form.value = null
-  action.value = { member, withdrawal, estado: '', motivo: '', medio: 'presencial' }
+  action.value = { member, estado: '', motivo: '' }
 }
 
 function submitAction() {
   return run(async () => {
-    const { member, withdrawal, ...data } = action.value
-    await request(`${endpoint}/${member.id}/${withdrawal ? 'retirar-consentimiento' : 'estado'}`,
-      withdrawal ? 'POST' : 'PATCH', data)
+    const { member, ...data } = action.value
+    await request(`${endpoint}/${member.id}/estado`, 'PATCH', data)
     action.value = null
     await load(offset.value)
     notice.value = 'saved'
@@ -190,7 +193,10 @@ onMounted(() => run(async () => {
     <form class="info-panel access-card member-filter-card" @submit.prevent="run(() => load(0, true))">
       <div class="member-filters">
         <label>{{ t('searchMembers') }} <input v-model.trim="filters.q" type="search" maxlength="120"></label>
-        <label>{{ t('birthMonth') }} <input v-model="filters.mes" type="number" min="1" max="12"></label>
+        <label>{{ t('birthMonth') }} <select v-model="filters.mes" class="language-select">
+          <option value="">{{ t('anyFilter') }}</option>
+          <option v-for="month in months" :key="month.value" :value="month.value">{{ month.label }}</option>
+        </select></label>
         <label>{{ t('minimumAge') }} <input v-model="filters.edad_min" type="number" min="0" max="150"></label>
         <label>{{ t('maximumAge') }} <input v-model="filters.edad_max" type="number" min="0" max="150"></label>
         <label>{{ t('gender') }} <select v-model="filters.genero" class="language-select"><option value="">{{ t('anyFilter') }}</option>
@@ -240,26 +246,22 @@ onMounted(() => run(async () => {
         <template #name="{ row }"><strong>{{ row.nombres }} {{ row.apellidos }}</strong></template>
         <template #ministerios="{ row }">{{ row.ministerios?.join(', ') || '—' }}</template>
         <template #estado="{ row }"><span class="account-status" :class="`account-status--${row.estado}`">{{ t(states[row.estado]) }}</span></template>
-        <template #actions="{ row }">
-          <button v-if="row.estado !== 'pendiente'" class="text-button" type="button" :disabled="busy" @click="start(row)">{{ t('edit') }}</button>
-          <button v-if="row.estado !== 'pendiente' && (pastoral || row.estado !== 'archivado')" class="text-button"
+        <template #actions="{ row }"><div class="member-row-actions">
+          <button v-if="row.estado !== 'pendiente'" class="button button-primary" type="button" :disabled="busy" @click="start(row)">{{ t('edit') }}</button>
+          <button v-if="row.estado !== 'pendiente' && (pastoral || row.estado !== 'archivado')" class="button button-secondary"
             type="button" :disabled="busy" @click="pickAction(row)">{{ t('changeMemberState') }}</button>
-          <button v-if="pastoral" class="text-button" type="button" :disabled="busy" @click="pickAction(row, true)">{{ t('withdrawConsent') }}</button>
+        </div>
         </template>
       </DataTable>
       <form v-if="action" class="member-action-form space-y-3" @submit.prevent="submitAction">
           <h3>{{ action.member.nombres }} {{ action.member.apellidos }}</h3>
-          <label v-if="action.withdrawal">{{ t('method') }} <select v-model="action.medio" class="language-select">
-            <option value="presencial">{{ t('inPerson') }}</option><option value="digital">{{ t('digital') }}</option>
-          </select></label>
-          <label v-else>{{ t('recordState') }} <select v-model="action.estado" class="language-select" required>
+          <label>{{ t('recordState') }} <select v-model="action.estado" class="language-select" required>
             <option value="" disabled>{{ t('choose') }}</option>
             <option v-for="(label, value) in states" v-show="value !== action.member.estado && value !== 'pendiente'
               && (value === 'activo' ? pastoral : action.member.estado !== 'archivado')" :key="value" :value="value">{{ t(label) }}</option>
           </select></label>
-          <p v-if="action.withdrawal">{{ t('restrictMemberTreatment') }}</p>
           <label>{{ t('reason') }} <input v-model.trim="action.motivo" maxlength="1000" required></label>
-          <button class="button button-primary" type="submit" :disabled="busy">{{ t(action.withdrawal ? 'withdrawConsent' : 'save') }}</button>
+          <button class="button button-primary" type="submit" :disabled="busy">{{ t('save') }}</button>
           <button class="text-button ms-3" type="button" :disabled="busy" @click="action = null">{{ t('cancel') }}</button>
       </form>
     </section>
