@@ -191,31 +191,38 @@ defineExpose({ signOut })
 
 <template>
   <div class="workspace-shell" :class="{ 'workspace-shell--guest': !session, 'workspace-shell--collapsed': session && !sidebarOpen }">
-    <aside v-if="session" v-show="sidebarOpen" id="workspace-navigation" class="workspace-sidebar" :aria-label="t('navigation')">
-      <nav :aria-label="t('navigation')">
+    <aside v-if="session" class="workspace-sidebar" :class="{ 'workspace-sidebar--collapsed': !sidebarOpen }" :aria-label="t('navigation')">
+      <button type="button" class="workspace-sidebar-toggle" aria-controls="workspace-navigation"
+        :aria-expanded="sidebarOpen" :aria-label="t(sidebarOpen ? 'hideNavigation' : 'showNavigation')"
+        :title="t(sidebarOpen ? 'hideNavigation' : 'showNavigation')" @click="sidebarOpen = !sidebarOpen">
+        <span aria-hidden="true">{{ sidebarOpen ? '‹' : '☰' }}</span>
+        <span v-if="sidebarOpen">{{ t('hideNavigation') }}</span>
+      </button>
+      <nav v-show="sidebarOpen" id="workspace-navigation" :aria-label="t('navigation')">
         <section v-for="group in navigationGroups" :key="group.key" class="workspace-nav-group">
           <button type="button" class="workspace-nav-heading" :aria-expanded="expandedGroup === group.key"
+            :aria-controls="`workspace-nav-${group.key}`"
             @click="expandedGroup = expandedGroup === group.key ? '' : group.key">
             {{ t(group.label) }} <span aria-hidden="true">{{ expandedGroup === group.key ? '−' : '+' }}</span>
           </button>
-          <div v-show="expandedGroup === group.key" class="workspace-nav-links">
-            <a v-for="page in group.pages" :key="page.path" :href="`${page.path}${routeQuery}`"
-              :aria-current="activePage.path === page.path ? 'page' : undefined"
-              @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+          <div :id="`workspace-nav-${group.key}`" class="workspace-nav-body"
+            :class="{ 'workspace-nav-body--open': expandedGroup === group.key }"
+            :inert="expandedGroup !== group.key" :aria-hidden="expandedGroup !== group.key">
+            <div class="workspace-nav-links">
+              <a v-for="page in group.pages" :key="page.path" :href="`${page.path}${routeQuery}`"
+                :aria-current="activePage.path === page.path ? 'page' : undefined"
+                @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+            </div>
           </div>
         </section>
         <a v-if="session.rol === 'tecnico'" href="/api/docs">{{ t('apiDocs') }}</a>
       </nav>
-      <div class="workspace-sidebar-identity">
+      <div v-show="sidebarOpen" class="workspace-sidebar-identity">
         <p>{{ session.nombre }}<br><small>{{ t(session.rol) }}</small></p>
         <button type="button" class="workspace-sidebar-action" @click="openPasswordDialog">{{ t('changePassword') }}</button>
       </div>
     </aside>
   <main id="contenido" class="access-panel" :class="{ 'access-panel-wide': session }" tabindex="-1">
-    <div v-if="session" class="workspace-nav-toolbar"><button type="button" class="button button-secondary"
-      aria-controls="workspace-navigation" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">
-      <span aria-hidden="true">☰</span> {{ t(sidebarOpen ? 'hideNavigation' : 'showNavigation') }}
-    </button></div>
     <dialog v-if="session" ref="passwordDialog" class="password-dialog" aria-labelledby="change-password-title"
       @close="closePasswordDialog" @cancel="busy && $event.preventDefault()">
       <form class="password-dialog-content" @submit.prevent="changePassword">
