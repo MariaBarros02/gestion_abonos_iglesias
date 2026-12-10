@@ -25,7 +25,7 @@ const emit = defineEmits(['page'])
             <slot :name="column.key" :row="row">{{ row[column.key] ?? '—' }}</slot>
           </td>
         </tr>
-        <tr v-if="!rows.length"><td :colspan="columns.length" class="data-table-empty">{{ emptyLabel || t('noAdminItems') }}</td></tr>
+        <tr v-if="!rows.length"><td :colspan="columns.length" class="data-table-empty"><span class="admin-empty-state">{{ emptyLabel || t('noAdminItems') }}</span></td></tr>
       </tbody>
     </table>
   </div>

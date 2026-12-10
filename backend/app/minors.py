@@ -32,14 +32,10 @@ class Solicitud(BaseModel, extra="forbid"):
     representante_documento: ShortText
     representante_relacion: Literal["padre", "madre", "tutor", "representante_legal"]
     representante_telefono: ShortText
-    declaracion: Evidence
 
 
 class Revision(BaseModel, extra="forbid"):
     resultado: Literal["aprobado", "rechazado"]
-    tipo_evidencia: Literal["registro_civil", "acreditacion_representacion", "sin_evidencia"]
-    evidencia: Evidence
-    constancia_escucha: Evidence
     motivo_rechazo: Evidence | None = None
     comprobada_representacion: bool
     comprobada_autorizacion: bool

@@ -125,6 +125,8 @@ Abre **Acceso administrativo** en `http://localhost:3000/admin` e inicia sesión
 - **Pastoral** usa **Usuarios → Invitar operador** para crear cuentas de Operador vinculadas a personas registradas. Administra la institución, catálogos, privacidad, publicaciones, auditoría y códigos. Para registrar integrantes adultos, publica primero la política de privacidad y verifica los tipos documentales con el Técnico.
 - **Operador** mantiene los integrantes y tramita las solicitudes de autorización de menores. La reactivación, el retiro de consentimiento y la exportación de integrantes corresponden a Pastoral.
 
+En **Autorización de menores**, la versión de la política se selecciona automáticamente según la fecha y hora registradas; no se puede enviar una solicitud anterior a la primera publicación. La validación se realiza en un modal: para activar se confirman representación y autorización informada, y para rechazar se exige un motivo. La decisión, responsable y fecha quedan registrados sin solicitar declaraciones o constancias de texto libre.
+
 La sesión administrativa dura hasta ocho horas o hasta su revocación. La excepción HTTP para la cookie se limita a localhost y otras direcciones de loopback. El acceso por enlace a recuperación e invitaciones usa Mailpit en desarrollo o Brevo en la instalación desplegada. Para recibir los correos en una prueba local, ejecuta `docker compose -f compose.yaml -f compose.mailpit.yaml up -d --build --wait` y abre el buzón en `http://localhost:8025`. El autorregistro requiere una política vigente y las claves de Turnstile del entorno. Configura `APP_BASE_URL` con la dirección desde la que se abrirán los enlaces generados.
 
 Para actualizar una copia existente en Windows, ejecuta en PowerShell:

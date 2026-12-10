@@ -215,13 +215,12 @@ minor = {
     "tipo_documento_id": doc_type, "genero": "NR", "politica_id": policies[0]["id"], "autorizada": now.isoformat(),
     "medio": "presencial", "representante_nombre": "Representante Ficticio", "representante_tipo_id": doc_type,
     "representante_documento": "representante-prueba", "representante_relacion": "madre",
-    "representante_telefono": "5550100", "declaracion": "Ejemplo sintético de autorización.",
+    "representante_telefono": "5550100",
 }
 request("/admin/menores/solicitudes", 422, {**minor, "nacimiento": "1900-01-01"}, operador)
 intake, _, _ = request("/admin/menores/solicitudes", 201, minor, operador)
 rejection = {
-    "resultado": "rechazado", "tipo_evidencia": "sin_evidencia", "evidencia": "Revisión sintética.",
-    "constancia_escucha": "No aplicó en esta cita.", "comprobada_representacion": False, "comprobada_autorizacion": False,
+    "resultado": "rechazado", "comprobada_representacion": False, "comprobada_autorizacion": False,
 }
 path = f"/admin/menores/solicitudes/{intake['id']}/validacion"
 request(path, 422, rejection, operador)
@@ -233,15 +232,14 @@ sql("UPDATE iglesia.validacion_menor SET fecha=now() - interval '30 days'")
 candidates, _, _ = request("/admin/menores/retencion", 200, cookie=pastoral)
 assert candidates[0]["solicitud_id"] == intake["id"]
 request("/admin/menores/retencion", 403, cookie=operador)
-second, _, _ = request("/admin/menores/solicitudes", 201, {**minor, "declaracion": "Corrección ficticia."}, operador)
+second, _, _ = request("/admin/menores/solicitudes", 201, minor, operador)
 assert second["id"] != intake["id"]
 assert sql("SELECT count(*) FROM iglesia.persona WHERE documento='menor-prueba'") == "1"
 approval = {
-    "resultado": "aprobado", "tipo_evidencia": "registro_civil", "evidencia": "Constancia sintética de revisión efectiva.",
-    "constancia_escucha": "Constancia sintética de escucha.", "comprobada_representacion": True, "comprobada_autorizacion": True,
+    "resultado": "aprobado", "comprobada_representacion": True, "comprobada_autorizacion": True,
 }
 path = f"/admin/menores/solicitudes/{second['id']}/validacion"
-request(path, 422, {**approval, "tipo_evidencia": "acreditacion_representacion"}, operador)
+request(path, 422, {**approval, "comprobada_representacion": False}, operador)
 request(path, 200, approval, operador)
 request(path, 409, approval, operador)
 assert sql("SELECT estado FROM iglesia.integrante WHERE id=(SELECT id FROM iglesia.persona WHERE documento='menor-prueba')") == "activo"

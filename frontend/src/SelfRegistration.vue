@@ -19,7 +19,7 @@ const fields = reactive({
   ministerio_ids: [], acepta: false, codigo: new URLSearchParams(location.hash.slice(1)).get('codigo') || '',
 })
 if (location.hash.startsWith('#codigo=')) history.replaceState(history.state, '', location.pathname + location.search)
-const representative = reactive({ nombre: '', tipo_documento_id: '', documento: '', relacion: '', telefono: '', declaracion: '' })
+const representative = reactive({ nombre: '', tipo_documento_id: '', documento: '', relacion: '', telefono: '' })
 const documents = computed(() => config.value?.catalogos.filter((item) => item.tipo === 'documento') || [])
 const ministries = computed(() => config.value?.catalogos.filter((item) => item.tipo === 'ministerio') || [])
 const age = computed(() => ageOnDate(fields.nacimiento, config.value?.fecha_actual))
@@ -32,7 +32,7 @@ const errors = {
   fecha_invalida: 'invalidMemberDate', catalogo_no_disponible: 'invalidMemberCatalog',
 }
 const inputs = [
-  ['documento', 'identityNumber', 'text'], ['nombres', 'firstNames', 'text'], ['apellidos', 'lastNames', 'text'],
+  ['nombres', 'firstNames', 'text'], ['apellidos', 'lastNames', 'text'],
   ['nacimiento', 'birthDate', 'date'], ['telefono', 'phone', 'tel'], ['correo', 'email', 'email'],
 ]
 let widget
@@ -157,11 +157,12 @@ onUnmounted(() => {
     <form v-else-if="config?.habilitado" class="info-panel access-card space-y-3" @submit.prevent="submit">
       <p class="self-registration-note">{{ t('registrationInstructions') }}</p>
       <div class="grid gap-3 sm:grid-cols-2">
-        <label>{{ t('code') }} <input v-model.trim="fields.codigo" required minlength="6" maxlength="32" autocomplete="off"></label>
+        <label class="document-full">{{ t('code') }} <input v-model.trim="fields.codigo" required minlength="6" maxlength="32" autocomplete="off"></label>
         <label>{{ t('identityType') }} <select v-model="fields.tipo_documento_id" class="language-select" required>
           <option value="" disabled>{{ t('choose') }}</option>
           <option v-for="item in documents" :key="item.id" :value="item.id">{{ item.nombre }}</option>
         </select></label>
+        <label>{{ t('identityNumber') }} <input v-model.trim="fields.documento" maxlength="80" required></label>
         <label v-for="[key, name, type] in inputs" :key="key">{{ t(name) }}
           <input v-model="fields[key]" :type="type" :max="key === 'nacimiento' ? config.fecha_actual : undefined" :maxlength="key === 'correo' ? 254 : 80" :required="!['telefono','correo'].includes(key)">
         </label>
@@ -182,18 +183,17 @@ onUnmounted(() => {
         <p>{{ t('minorRepresentativeGuidance') }}</p>
         <div class="grid gap-3 sm:grid-cols-2">
         <label>{{ t('catalogName') }} <input v-model.trim="representative.nombre" maxlength="180" required></label>
+        <label>{{ t('relation') }} <select v-model="representative.relacion" required class="language-select">
+          <option value="" disabled>{{ t('choose') }}</option>
+          <option value="padre">{{ t('father') }}</option><option value="madre">{{ t('mother') }}</option>
+          <option value="tutor">{{ t('guardian') }}</option><option value="representante_legal">{{ t('legalRepresentative') }}</option>
+        </select></label>
         <label>{{ t('representativeType') }} <select v-model="representative.tipo_documento_id" required class="language-select">
           <option value="" disabled>{{ t('choose') }}</option>
           <option v-for="item in documents" :key="item.id" :value="item.id">{{ item.nombre }}</option>
         </select></label>
         <label>{{ t('representativeNumber') }} <input v-model.trim="representative.documento" maxlength="80" required></label>
         <label>{{ t('representativePhone') }} <input v-model.trim="representative.telefono" type="tel" maxlength="80" required></label>
-        <label>{{ t('relation') }} <select v-model="representative.relacion" required class="language-select">
-          <option value="" disabled>{{ t('choose') }}</option>
-          <option value="padre">{{ t('father') }}</option><option value="madre">{{ t('mother') }}</option>
-          <option value="tutor">{{ t('guardian') }}</option><option value="representante_legal">{{ t('legalRepresentative') }}</option>
-        </select></label>
-        <label>{{ t('declaration') }} <textarea v-model.trim="representative.declaracion" maxlength="2000" required rows="2"></textarea></label>
         </div>
       </fieldset>
       <label><input v-model="fields.acepta" type="checkbox" required class="w-auto! min-h-0!"> {{ t('acceptPrivacy') }}

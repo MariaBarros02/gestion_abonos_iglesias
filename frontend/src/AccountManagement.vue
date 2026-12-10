@@ -242,7 +242,7 @@ onMounted(() => load(0))
     </div>
   </form>
   <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
-  <p v-if="!pending && !accounts.length">{{ t('noAdminItems') }}</p>
+  <p v-if="!pending && !accounts.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
   <section v-if="accounts.length" class="info-panel access-card account-list" :aria-label="t('accountsTitle')" :aria-busy="pending">
     <h3>{{ t('accountsTitle') }}</h3>
     <DataTable :columns="columns" :rows="accounts" :offset="offset" :next="next" :page-size="pageSize" :busy="pending" @page="load">

@@ -72,7 +72,7 @@ onMounted(load)
         <button class="text-button" type="button" :disabled="busy" @click="choose(item)">{{ t('edit') }}</button>
       </li>
     </ul>
-    <p v-else-if="!busy && !notice">{{ t('noAdminItems') }}</p>
+    <p v-else-if="!busy && !notice" class="admin-empty-state">{{ t('noAdminItems') }}</p>
     <form class="space-y-3" @submit.prevent="save">
       <label>
         {{ t(selected === null ? 'newCatalogName' : 'catalogName') }}

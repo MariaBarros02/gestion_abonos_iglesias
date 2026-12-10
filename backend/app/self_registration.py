@@ -21,7 +21,6 @@ class Representative(BaseModel):
     documento: ShortText
     relacion: Literal["padre", "madre", "tutor", "representante_legal"]
     telefono: ShortText
-    declaracion: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=2000)]
 
 
 class Registration(MemberFields):

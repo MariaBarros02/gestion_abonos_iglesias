@@ -49,7 +49,7 @@ async def verify():
             send("representante_requerido", **juvenile)
             send({"estado": "pendiente"}, **juvenile, documento="menor-registro-ficticio", representante={
                 "tipo_documento_id": 1, "nombre": "Representante ficticio", "documento": "ficticio-representante",
-                "relacion": "madre", "telefono": "5550100", "declaracion": "Declaración de prueba.",
+                "relacion": "madre", "telefono": "5550100",
             })
 
             parallel_code = "D" * 32

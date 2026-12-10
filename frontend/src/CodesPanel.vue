@@ -150,7 +150,7 @@ onMounted(() => run(async () => {
         <div class="code-qr"><canvas ref="canvas" role="img" :aria-label="t('codeQr')"></canvas><span>{{ t('codeQr') }}</span></div>
       </div>
     </section>
-    <p v-if="!busy && !items.length">{{ t('noAdminItems') }}</p>
+    <p v-if="!busy && !items.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
     <ul class="space-y-3">
       <li v-for="item in items" :key="item.id" class="listing-card">
         <h3>{{ item.evento || t('selfRegistration') }} #{{ item.id }}</h3>
