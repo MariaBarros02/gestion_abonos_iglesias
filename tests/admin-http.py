@@ -262,12 +262,21 @@ dates = {"inicio": (now - timedelta(minutes=1)).isoformat(), "fin": (now + timed
 request("/admin/codigos", 403, cookie=technical)
 request("/admin/codigos", 403, method="POST", csrf=True, cookie=operator, body=dates)
 request("/admin/codigos", 422, method="POST", csrf=True, cookie=pastoral, body={**dates, "fin": dates["inicio"]})
-register_code, _ = request("/admin/codigos", 201, method="POST", csrf=True, cookie=pastoral, body=dates)
+request("/admin/codigos", 422, method="POST", csrf=True, cookie=pastoral,
+        body={**dates, "codigo": "minusculas123"})
+manual_code = "AUTOREGISTRO" + "A" * 20
+register_code, _ = request("/admin/codigos", 201, method="POST", csrf=True, cookie=pastoral,
+                           body={**dates, "codigo": manual_code})
+request("/admin/codigos", 409, method="POST", csrf=True, cookie=pastoral,
+        body={**dates, "codigo": manual_code})
 event_code, _ = request("/admin/codigos", 201, method="POST", csrf=True, cookie=pastoral,
                         body={**dates, "evento_id": event["id"]})
 assert register_code["codigo"] in register_code["enlace"] and event_code["enlace"] is None
+assert register_code["codigo"] == manual_code
+assert len(event_code["codigo"]) == 32 and event_code["codigo"].isalnum() and event_code["codigo"].isupper()
 listed, _ = request("/admin/codigos", 200, cookie=pastoral)
-assert register_code["codigo"] not in json.dumps(listed) and event_code["codigo"] not in json.dumps(listed)
+assert any(row["codigo"] == manual_code and row["enlace"] == register_code["enlace"] for row in listed["items"])
+assert any(row["codigo"] == event_code["codigo"] for row in listed["items"])
 request(f"/admin/codigos/{register_code['id']}/revocacion", 204, method="PATCH", csrf=True, cookie=pastoral,
         body={"motivo": "Fin de la prueba"})
 configuration, _ = request("/public/registro", 200)

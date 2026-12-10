@@ -230,6 +230,30 @@ body { background: #f3f6f7; }
   padding-inline: 0.65rem;
 }
 .access-card select { display: block; width: 100%; min-width: 0; min-height: 44px; padding-inline: .65rem 2rem; background-color: var(--surface); }
+.code-field { grid-column: 1 / -1; }
+.code-optional, .code-field small { color: var(--ink-muted); font-weight: 400; }
+.code-field small { display: block; margin-top: .4rem; }
+.code-entry { display: flex; align-items: stretch; flex-wrap: wrap; gap: .6rem; margin-top: .3rem; }
+.code-entry input { flex: 1 1 18rem; min-width: 0; font-family: ui-monospace, monospace; letter-spacing: .035em; }
+.code-entry .button { flex: 0 0 auto; }
+.code-preview { border-color: var(--brand-secondary); background: linear-gradient(135deg, var(--surface), #edf5f2); }
+.code-preview-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
+.code-preview-heading h2 { margin: 0; }
+.code-preview-heading .button { min-width: 44px; }
+.code-preview-grid { display: grid; gap: 1rem; margin-top: 1rem; align-items: stretch; }
+.code-preview-values { display: grid; align-content: start; gap: .8rem; min-width: 0; }
+.code-value, .code-qr { padding: 1rem; border: 1px solid var(--line); border-radius: .75rem; background: var(--surface); }
+.code-value-heading { display: flex; justify-content: space-between; align-items: center; gap: .7rem; margin-bottom: .55rem; }
+.code-value-heading .button { min-height: 36px; padding: .35rem .65rem; }
+.code-value span, .code-qr span { display: block; margin-bottom: .45rem; color: var(--ink-muted); font-size: .85rem; font-weight: 700; }
+.code-value-heading span { margin: 0; }
+.code-value strong { display: block; color: var(--brand-primary); font-family: ui-monospace, monospace; font-size: clamp(.9rem, 2vw, 1.2rem); letter-spacing: .06em; overflow-wrap: anywhere; }
+.code-value a { display: block; color: var(--brand-primary); font-weight: 700; overflow-wrap: anywhere; text-underline-offset: .2em; }
+.code-qr { display: grid; place-items: center; text-align: center; }
+.code-qr canvas { max-width: 100%; height: auto; }
+.code-qr span { margin: .4rem 0 0; }
+.code-legacy { margin-top: 1rem; }
+@media (min-width: 760px) { .code-preview-grid { grid-template-columns: minmax(0, 1fr) 240px; } }
 .institution-color-field > label { display: block; margin-bottom: .2rem; }
 .institution-color-control { display: flex; align-items: center; gap: .55rem; }
 .institution-color-control input[type="color"] { flex: 0 0 52px; width: 52px; height: 44px; min-height: 44px; padding: .25rem; cursor: pointer; }

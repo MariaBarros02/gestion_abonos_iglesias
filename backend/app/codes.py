@@ -12,6 +12,8 @@ from app.portal import Limite, Offset, Pagina, paginate
 
 
 router = APIRouter(prefix="/api/v1/admin/codigos", tags=["Códigos"])
+CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
+CODE_LENGTH = 32
 
 
 class CodeEvent(BaseModel):
@@ -24,6 +26,8 @@ class NewCode(BaseModel):
     inicio: AwareDatetime
     fin: AwareDatetime
     limite: int | None = Field(default=None, gt=0, le=2**31 - 1)
+    codigo: str | None = Field(default=None, min_length=CODE_LENGTH, max_length=CODE_LENGTH,
+                               pattern=r"^[A-Z0-9]{32}$")
 
 
 class Code(NewCode):
@@ -31,6 +35,7 @@ class Code(NewCode):
     evento: str | None
     usos: int
     revocado: AwareDatetime | None
+    enlace: str | None = None
 
 
 class Revocation(BaseModel):
@@ -42,8 +47,11 @@ def get_codes(request: Request, limite: Limite = 20, offset: Offset = 0):
     session = require_roles(request, "pastoral")
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         rows = connection.execute(
-            "SELECT * FROM acceso.listar_codigos(%s,%s,%s)", (session.huella, limite + 1, offset),
+            "SELECT * FROM acceso.listar_codigos_visibles(%s,%s,%s)", (session.huella, limite + 1, offset),
         ).fetchall()
+    base_url = request.app.state.settings.base_url
+    for row in rows:
+        row["enlace"] = f"{base_url}/?view=registro#codigo={row['codigo']}" if row["codigo"] and row["evento_id"] is None else None
     return paginate(rows, limite, offset)
 
 
@@ -58,19 +66,22 @@ def get_events(request: Request):
 def add_code(data: NewCode, request: Request):
     require_same_origin(request)
     session = require_roles(request, "pastoral")
-    token = secrets.token_urlsafe(24)
+    token = data.codigo or "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
     fingerprint = hashlib.sha256(token.encode()).hexdigest()
-    with psycopg.connect(**request.app.state.database) as connection:
-        code_id = connection.execute(
-            "SELECT acceso.crear_codigo(%s,%s,%s,%s,%s,%s)",
-            (session.huella, data.evento_id, fingerprint, data.inicio, data.fin, data.limite),
-        ).fetchone()[0]
-        if code_id is None:
-            raise HTTPException(403, detail="rol_no_permitido")
-        if code_id == -1:
-            raise HTTPException(422, detail="fechas_invalidas")
-        if code_id == -2:
-            raise HTTPException(404, detail="evento_no_disponible")
+    try:
+        with psycopg.connect(**request.app.state.database) as connection:
+            code_id = connection.execute(
+                "SELECT acceso.crear_codigo_visible(%s,%s,%s,%s,%s,%s,%s)",
+                (session.huella, data.evento_id, fingerprint, token, data.inicio, data.fin, data.limite),
+            ).fetchone()[0]
+            if code_id is None:
+                raise HTTPException(403, detail="rol_no_permitido")
+            if code_id in (-1, -3):
+                raise HTTPException(422, detail="codigo_o_fechas_invalidas")
+            if code_id == -2:
+                raise HTTPException(404, detail="evento_no_disponible")
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(409, detail="codigo_duplicado") from None
     base_url = request.app.state.settings.base_url
     link = f"{base_url}/?view=registro#codigo={token}" if data.evento_id is None else None
     return {"id": code_id, "codigo": token, "enlace": link}

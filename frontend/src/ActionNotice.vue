@@ -4,7 +4,7 @@ import { computed, onUnmounted, ref, watch } from 'vue'
 const props = defineProps({ code: { type: String, required: true }, inline: Boolean })
 const success = new Set([
   'saved', 'inviteAccepted', 'pastoralLinkSent', 'pastoralDisabled', 'passwordSaved',
-  'registrationSubmitted', 'policyPublished',
+  'registrationSubmitted', 'policyPublished', 'copied',
 ])
 const warning = new Set([
   'minorRegistrationSubmitted', 'resetAccepted', 'currentPolicyRequired',

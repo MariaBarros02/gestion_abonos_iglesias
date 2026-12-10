@@ -3,6 +3,7 @@ import { nextTick, onMounted, reactive, ref } from 'vue'
 
 import { t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
+import { CODE_LENGTH, normalizeCode, randomCode } from './code-utils.js'
 
 defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
 const emit = defineEmits(['session-ended'])
@@ -12,7 +13,7 @@ const notice = ref('')
 const events = ref([])
 const items = ref([])
 const offset = ref(0)
-const draft = reactive({ evento_id: '', inicio: '', fin: '', limite: '' })
+const draft = reactive({ evento_id: '', inicio: '', fin: '', limite: '', codigo: '' })
 const generated = ref(null)
 const canvas = ref(null)
 const revoke = ref(null)
@@ -25,6 +26,7 @@ async function request(url, method = 'GET', data) {
   })
   if (response.status === 401 || response.status === 403) emit('session-ended')
   if (response.status === 204) return null
+  if (response.status === 409) throw new Error('codeAlreadyExists')
   if (response.status === 422) throw new Error('invalidTechnicalDates')
   if (!response.ok) throw new Error('sessionFailed')
   return response.json()
@@ -42,34 +44,53 @@ async function run(operation) {
   try {
     await operation()
   } catch (error) {
-    notice.value = error.message === 'invalidTechnicalDates' ? error.message : 'sessionFailed'
+    notice.value = ['invalidTechnicalDates', 'codeAlreadyExists'].includes(error.message) ? error.message : 'sessionFailed'
   } finally {
     busy.value = false
   }
 }
 
+async function showDetails(item) {
+  generated.value = item
+  await nextTick()
+  if (canvas.value && (item.enlace || item.codigo)) {
+    const { default: qr } = await import('qrcode')
+    if (canvas.value) await qr.toCanvas(canvas.value, item.enlace || item.codigo, { width: 208, margin: 2 })
+  }
+}
+
+async function copyValue(value) {
+  try {
+    await navigator.clipboard.writeText(value)
+    notice.value = 'copied'
+  } catch {
+    notice.value = 'copyFailed'
+  }
+}
+
 function create() {
   return run(async () => {
-    const { inicio, fin, limite, evento_id } = draft
-    generated.value = await request(endpoint, 'POST', {
-      inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString(), limite: limite || null, evento_id: evento_id || null,
+    const { inicio, fin, limite, evento_id, codigo } = draft
+    const created = await request(endpoint, 'POST', {
+      inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString(), limite: limite || null,
+      evento_id: evento_id || null, codigo: codigo || null,
     })
-    await nextTick()
-    if (canvas.value) {
-      const { default: qr } = await import('qrcode')
-      if (canvas.value) await qr.toCanvas(canvas.value, generated.value.enlace, { width: 224 })
-    }
+    Object.assign(draft, { evento_id: '', inicio: '', fin: '', limite: '', codigo: '' })
     await load(true)
+    await showDetails(items.value.find(item => item.id === created.id) || created)
+    notice.value = 'saved'
   })
 }
 
 function revokeCode() {
   return run(async () => {
-    await request(`${endpoint}/${revoke.value}/revocacion`, 'PATCH', { motivo: reason.value })
-    if (generated.value?.id === revoke.value) generated.value = null
+    const revokedId = revoke.value
+    await request(`${endpoint}/${revokedId}/revocacion`, 'PATCH', { motivo: reason.value })
+    const selectedId = generated.value?.id
     revoke.value = null
     reason.value = ''
     await load(true)
+    if (selectedId === revokedId) await showDetails(items.value.find(item => item.id === selectedId) || generated.value)
     notice.value = 'saved'
   })
 }
@@ -92,15 +113,34 @@ onMounted(() => run(async () => {
         <label>{{ t('codeLimit') }} <input v-model="draft.limite" type="number" min="1" max="2147483647"></label>
         <label>{{ t('startedAt') }} ({{ zone }}) <input v-model="draft.inicio" type="datetime-local" required></label>
         <label>{{ t('finishedAt') }} ({{ zone }}) <input v-model="draft.fin" type="datetime-local" required></label>
+        <div class="code-field"><label for="code-input">{{ t('code') }} <span class="code-optional">({{ t('codeOptional') }})</span></label>
+          <div class="code-entry">
+            <input id="code-input" :value="draft.codigo" autocomplete="off" autocapitalize="characters" spellcheck="false"
+              :maxlength="CODE_LENGTH" :minlength="CODE_LENGTH" pattern="[A-Z0-9]{32}" :placeholder="t('codePlaceholder')"
+              @input="draft.codigo = normalizeCode($event.target.value); $event.target.value = draft.codigo">
+            <button class="button button-secondary" type="button" :disabled="busy" @click="draft.codigo = randomCode()">{{ t('randomCode') }}</button>
+          </div>
+          <small>{{ t('codeFormat') }}</small>
+        </div>
       </div>
       <button class="button button-primary" type="submit" :disabled="busy">{{ t('createCode') }}</button>
     </form>
-    <div v-if="generated" class="info-panel access-card space-y-3">
-      <p>{{ t('saveCodePrompt') }}</p>
-      <label>{{ t('code') }} <input :value="generated.codigo" readonly @focus="$event.target.select()"></label>
-      <label v-if="generated.enlace">{{ t('shareLink') }} <input :value="generated.enlace" readonly @focus="$event.target.select()"></label>
-      <canvas v-if="generated.enlace" ref="canvas" role="img" :aria-label="t('codeQr')"></canvas>
-    </div>
+    <section v-if="generated" class="info-panel access-card code-preview" :aria-label="t('codeDetails')">
+      <div class="code-preview-heading">
+        <div><h2>{{ t('codeDetails') }}</h2><p>{{ generated.evento || t('selfRegistration') }} #{{ generated.id }}</p></div>
+        <button type="button" class="button button-secondary" @click="generated = null" :aria-label="t('cancel')">×</button>
+      </div>
+      <p v-if="!generated.codigo" class="code-legacy">{{ t('codeNotRecoverable') }}</p>
+      <div v-else class="code-preview-grid">
+        <div class="code-preview-values">
+          <div class="code-value"><div class="code-value-heading"><span>{{ t('code') }}</span><button class="button button-secondary" type="button" @click="copyValue(generated.codigo)">{{ t('copy') }}</button></div><strong>{{ generated.codigo }}</strong></div>
+          <div v-if="generated.enlace" class="code-value"><div class="code-value-heading"><span>{{ t('shareLink') }}</span><button class="button button-secondary" type="button" @click="copyValue(generated.enlace)">{{ t('copy') }}</button></div>
+            <a :href="generated.enlace" target="_blank" rel="noopener noreferrer">{{ generated.enlace }}</a></div>
+          <p v-else>{{ t('eventCodeHint') }}</p>
+        </div>
+        <div class="code-qr"><canvas ref="canvas" role="img" :aria-label="t('codeQr')"></canvas><span>{{ t('codeQr') }}</span></div>
+      </div>
+    </section>
     <p v-if="!busy && !items.length">{{ t('noAdminItems') }}</p>
     <ul class="space-y-3">
       <li v-for="item in items" :key="item.id" class="listing-card">
@@ -108,7 +148,8 @@ onMounted(() => run(async () => {
         <p>{{ dateTime.format(new Date(item.inicio)) }} · {{ dateTime.format(new Date(item.fin)) }}</p>
         <p>{{ t('codeUses') }} {{ item.usos }}<span v-if="item.limite"> / {{ item.limite }}</span></p>
         <p v-if="item.revocado">{{ t('disabled') }} · {{ dateTime.format(new Date(item.revocado)) }}</p>
-        <button v-else type="button" class="text-button" :disabled="busy" @click="revoke = item.id; reason = ''">{{ t('revokeCode') }}</button>
+        <button type="button" class="button button-secondary" :disabled="busy" @click="showDetails(item)">{{ t('viewCodeDetails') }}</button>
+        <button v-if="!item.revocado" type="button" class="text-button" :disabled="busy" @click="revoke = item.id; reason = ''">{{ t('revokeCode') }}</button>
         <form v-if="revoke === item.id" class="access-card space-y-3" @submit.prevent="revokeCode">
           <label>{{ t('reason') }} <input v-model.trim="reason" maxlength="1000" required></label>
           <button class="button button-primary" type="submit" :disabled="busy">{{ t('revokeCode') }}</button>

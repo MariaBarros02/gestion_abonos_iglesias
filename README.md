@@ -49,6 +49,8 @@ CAPTCHA_ALLOWED_HOSTS=localhost,127.0.0.1
 
 Reinicia con `.\scripts\start-windows.ps1`. En **Pastoral → Códigos**, genera un código con destino **Autorregistro de integrantes**, copia el enlace y ábrelo. Las claves de prueba solo se aceptan juntas en desarrollo local; para un dominio real configura las credenciales propias de Turnstile. El backend sigue consultando Siteverify en cada envío y valida estrictamente el dominio y la acción con credenciales reales.
 
+Los códigos nuevos tienen 32 letras mayúsculas o números. Pastoral puede escribir uno o generarlo aleatoriamente y consultar de nuevo su texto, enlace y QR desde la lista mientras conserve acceso a la cuenta. Los códigos anteriores a la migración `019` solo se guardaron como hash: siguen siendo válidos, pero su texto original no se puede reconstruir. Trata los enlaces y las copias de seguridad como material confidencial.
+
 ### Linux o WSL
 
 Desde la raíz del repositorio, con Bash, Docker Engine, Docker Compose v2 y OpenSSL:
