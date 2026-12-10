@@ -85,6 +85,7 @@ onUnmounted(() => {
       <a href="/" class="button button-primary">Volver al portal</a>
     </section>
     <form v-else-if="event" class="info-panel access-card space-y-4" @submit.prevent="submit">
+      <img v-if="event.tiene_imagen" class="event-enrollment-image" :src="`/api/v1/public/eventos/${eventId}/imagen`" :alt="`Imagen de ${event.nombre}`">
       <h2>{{ event.nombre }}</h2><p>{{ event.descripcion }}</p>
       <p>Inscripciones: {{ new Date(event.inscripcion_inicio).toLocaleString('es-CO') }} – {{ new Date(event.inscripcion_fin).toLocaleString('es-CO') }}</p>
       <p v-if="event.recaudo">Recaudo: {{ event.recaudo }} · Precio: {{ event.precio ?? 'Según modalidad' }}</p>

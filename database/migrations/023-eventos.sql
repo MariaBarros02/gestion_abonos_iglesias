@@ -9,9 +9,18 @@ SELECT e.id,e.nombre,e.descripcion,e.inicio,e.fin,e.recaudo_id IS NOT NULL AS es
        AND v.periodo @> statement_timestamp() AND v.version_vigencia @> statement_timestamp()) END
   END AS precio_publico,
   e.autoinscripcion AND e.inscripcion_inicio<=statement_timestamp()
-    AND e.inscripcion_fin>statement_timestamp() AS inscripcion_abierta
+    AND e.inscripcion_fin>statement_timestamp() AS inscripcion_abierta,
+  e.imagen IS NOT NULL AS tiene_imagen
 FROM iglesia.evento e LEFT JOIN iglesia.recaudo r ON r.id=e.recaudo_id
 WHERE e.publico AND e.publicado AND e.estado='activo' AND e.fin>statement_timestamp();
+
+CREATE OR REPLACE FUNCTION portal.imagen_evento(p_id bigint)
+RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT e.imagen FROM iglesia.evento e WHERE e.id=p_id AND e.imagen IS NOT NULL
+    AND e.publico AND e.publicado AND e.estado='activo' AND e.fin>statement_timestamp()
+$$;
+REVOKE ALL ON FUNCTION portal.imagen_evento(bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION portal.imagen_evento(bigint) TO abonos_app;
 
 -- All event writes run with the actor's session checked inside the database.
 CREATE OR REPLACE FUNCTION acceso.crear_recaudo_evento(p_sesion text, p_datos jsonb)
@@ -307,6 +316,7 @@ END $$;
 CREATE OR REPLACE FUNCTION acceso.evento_autonomo(p_id bigint)
 RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
     SELECT jsonb_build_object('id',e.id,'nombre',e.nombre,'descripcion',e.descripcion,
+      'tiene_imagen',e.imagen IS NOT NULL,
       'inicio',e.inicio,'fin',e.fin,'inscripcion_inicio',e.inscripcion_inicio,
       'inscripcion_fin',e.inscripcion_fin,'recaudo',r.nombre,'precio',r.precio,
       'reserva',(SELECT jsonb_build_object('modalidad',p.modalidad,'minimo',p.minimo,'horas',p.horas)

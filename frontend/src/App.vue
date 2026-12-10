@@ -164,6 +164,7 @@ onMounted(() => {
         <ul v-if="seccion.items.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
           <li v-for="item in seccion.items" :key="item.id" class="listing-card">
             <article>
+              <img v-if="item.tiene_imagen" class="event-card-image" :src="`/api/v1/public/eventos/${item.id}/imagen`" :alt="`Imagen de ${item.nombre}`" loading="lazy">
               <p v-if="item.inicio" class="event-time">
                 <time :datetime="item.inicio">{{ dateTime.format(new Date(item.inicio)) }}</time>
               </p>

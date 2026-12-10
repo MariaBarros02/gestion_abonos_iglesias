@@ -14,6 +14,11 @@ const funds = ref([])
 const members = ref([])
 const memberSearch = ref('')
 let searchTimer
+const enrollmentSearch = ref('')
+const enrollmentMatches = ref([])
+const enrollmentSearching = ref(false)
+const enrollmentResultsOpen = ref(false)
+let enrollmentTimer
 const offset = ref(0)
 const next = ref(null)
 const selected = ref(null)
@@ -113,6 +118,29 @@ function findMembers() {
     } catch (e) { error.value = e.message }
   }, 220)
 }
+function findEnrollmentMembers() {
+  enrollment.value.integrante_id = ''
+  enrollmentMatches.value = []
+  enrollmentResultsOpen.value = !!enrollmentSearch.value.trim()
+  clearTimeout(enrollmentTimer)
+  if (!enrollmentResultsOpen.value) { enrollmentSearching.value = false; return }
+  enrollmentSearching.value = true
+  enrollmentTimer = setTimeout(async () => {
+    const term = enrollmentSearch.value.trim()
+    try {
+      const page = await api(`integrantes?limite=50&offset=0&q=${encodeURIComponent(term)}`)
+      if (enrollmentSearch.value.trim() === term && !enrollment.value.integrante_id)
+        enrollmentMatches.value = page.items.filter(x => x.estado === 'activo')
+    } catch (e) { error.value = e.message }
+    finally { enrollmentSearching.value = false }
+  }, 200)
+}
+function chooseEnrollmentMember(member) {
+  enrollment.value.integrante_id = member.id
+  enrollmentSearch.value = `${member.nombres} ${member.apellidos} · ${member.documento}`
+  enrollmentMatches.value = []
+  enrollmentResultsOpen.value = false
+}
 
 function openEvent(event = null) {
   form.value = event ? {
@@ -120,7 +148,7 @@ function openEvent(event = null) {
     inscripcion_inicio: localDate(event.inscripcion_inicio), inscripcion_fin: localDate(event.inscripcion_fin),
     elegibles: [...(detail.value?.elegibles || [])], inscritos_iniciales: [], generos: [...(event.generos || [])],
   } : {
-    id: null, nombre: '', descripcion: '', imagen: null, inicio: '', fin: '', inscripcion_inicio: '',
+    id: null, nombre: '', descripcion: '', imagen: null, inicio: '', fin: '', inscripcion_inicio: localDate(new Date()),
     inscripcion_fin: '', recaudo_id: '', capacidad: '', edad_min: '', edad_max: '',
     generos: [], elegibles: [], inscritos_iniciales: [], publico: false, publicado: false, autoinscripcion: false,
     seleccion_individual: false,
@@ -133,7 +161,7 @@ async function saveEvent() {
     if (form.value.seleccion_individual && form.value.inscritos_iniciales.some(id => !form.value.elegibles.includes(id)))
       throw new Error('Los inscritos iniciales deben pertenecer al público objetivo seleccionado.')
     const data = { ...form.value, inicio: toUtc(form.value.inicio), fin: toUtc(form.value.fin),
-      inscripcion_inicio: toUtc(form.value.inscripcion_inicio), inscripcion_fin: toUtc(form.value.inscripcion_fin),
+      inscripcion_inicio: toUtc(form.value.inscripcion_inicio), inscripcion_fin: toUtc(form.value.inscripcion_fin || form.value.inicio),
       recaudo_id: form.value.recaudo_id || null, capacidad: form.value.capacidad || null,
       edad_min: form.value.edad_min === '' ? null : form.value.edad_min,
       edad_max: form.value.edad_max === '' ? null : form.value.edad_max,
@@ -179,9 +207,12 @@ async function savePolicy() {
 }
 async function enroll() {
   await run(async () => {
+    if (!enrollment.value.integrante_id) throw new Error('Selecciona un integrante de las coincidencias.')
     await api(`eventos/${selected.value.id}/inscripciones`, 'POST', enrollment.value)
     enrollmentDialog.value.close()
     enrollment.value = { integrante_id: '', motivo: '' }
+    enrollmentSearch.value = ''
+    enrollmentMatches.value = []
     await load(offset.value)
   })
 }
@@ -209,7 +240,7 @@ onMounted(async () => {
   catch (e) { error.value = e.message }
   finally { busy.value = false }
 })
-onUnmounted(() => clearTimeout(searchTimer))
+onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
 </script>
 
 <template>
@@ -268,7 +299,9 @@ onUnmounted(() => clearTimeout(searchTimer))
 
     <dialog ref="eventDialog" class="member-dialog" @close="form = null"><form v-if="form" class="access-card space-y-4" @submit.prevent="saveEvent">
       <div class="member-dialog-heading"><h3>{{ form.id ? 'Editar evento' : 'Crear evento' }}</h3><button class="button" type="button" @click="eventDialog.close()">Cerrar</button></div>
-      <fieldset class="events-form-section"><legend>Datos del evento</legend><div class="events-grid">
+      <p class="events-form-intro">Completa los datos principales. Abre las opciones adicionales solo si las necesitas.</p>
+      <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
+      <fieldset class="events-form-section"><legend>Datos principales</legend><div class="events-grid">
         <FormField label="Nombre" required><input v-model="form.nombre" required maxlength="160"></FormField>
         <FormField label="Descripción"><textarea v-model="form.descripcion" rows="2" maxlength="10000"></textarea></FormField>
         <FormField label="Imagen"><ImageUpload v-model="form.imagen" /></FormField>
@@ -276,14 +309,16 @@ onUnmounted(() => clearTimeout(searchTimer))
           <option v-for="item in availableFunds" :key="item.id" :value="item.id">De pago · {{ item.nombre }}</option></select><small>Para crear un recaudo, usa la pestaña Recaudos.</small></FormField>
         <FormField label="Inicio del evento" required><input v-model="form.inicio" type="datetime-local" required></FormField>
         <FormField label="Fin del evento" required><input v-model="form.fin" type="datetime-local" required></FormField>
+      </div></fieldset>
+      <details class="events-form-details"><summary>Inscripciones y publicación <small>Plazos, cupos y visibilidad</small></summary><div class="events-grid">
         <FormField label="Inicio de inscripciones" required><input v-model="form.inscripcion_inicio" type="datetime-local" required></FormField>
-        <FormField label="Fin de inscripciones" required><input v-model="form.inscripcion_fin" type="datetime-local" required></FormField>
+        <FormField label="Fin de inscripciones" hint="Por defecto, al iniciar el evento."><input v-model="form.inscripcion_fin" type="datetime-local"></FormField>
         <FormField label="Capacidad" hint="Sin límite si se deja vacío."><input v-model.number="form.capacidad" type="number" min="1"></FormField>
         <label class="events-toggle"><input v-model="form.autoinscripcion" type="checkbox"><span class="events-toggle-copy"><strong>Permitir autoinscripción</strong><small>Los integrantes podrán registrarse con un código vigente.</small></span></label>
         <label class="events-toggle"><input v-model="form.publico" type="checkbox" @change="!form.publico && (form.publicado = false)"><span class="events-toggle-copy"><strong>Visible públicamente</strong><small>Muestra el evento en el portal.</small></span></label>
         <label class="events-toggle"><input v-model="form.publicado" type="checkbox" :disabled="!form.publico"><span class="events-toggle-copy"><strong>Publicar evento</strong><small>Los eventos nuevos se crean activos.</small></span></label>
-      </div></fieldset>
-      <fieldset class="events-form-section"><legend>Público objetivo · aspirantes</legend><p>Define quiénes pueden inscribirse; seleccionarlos aquí no crea inscripciones.</p><div class="events-grid">
+      </div></details>
+      <details class="events-form-details"><summary>Público objetivo <small>Opcional · edad, género y aspirantes</small></summary><p>Define quiénes pueden inscribirse; seleccionarlos aquí no crea inscripciones.</p><div class="events-grid">
         <FormField label="Edad mínima"><input v-model.number="form.edad_min" type="number" min="0" max="150"></FormField>
         <FormField label="Edad máxima"><input v-model.number="form.edad_max" type="number" min="0" max="150"></FormField>
         <FormField label="Géneros permitidos" group hint="Sin selección se admiten todos los géneros.">
@@ -293,11 +328,11 @@ onUnmounted(() => clearTimeout(searchTimer))
           <input v-model="memberSearch" aria-label="Buscar integrantes elegibles" placeholder="Buscar nombre o documento" @input="findMembers">
           <MultiChoice v-model="form.elegibles" :options="eligibleOptions" empty-text="Busca integrantes activos para seleccionarlos." />
           <span class="multi-choice-count">{{ form.elegibles.length }} seleccionados</span></FormField></div>
-      </div></fieldset>
-      <fieldset v-if="!form.id" class="events-form-section"><legend>Inscritos iniciales</legend><p>Quedarán inscritos al guardar. Deben cumplir los filtros y la capacidad.</p>
+      </div></details>
+      <details v-if="!form.id" class="events-form-details"><summary>Inscritos iniciales <small>Opcional · inscripción inmediata</small></summary><p>Quedarán inscritos al guardar. Deben cumplir los filtros y la capacidad.</p>
         <FormField label="Buscar integrantes"><input v-model="memberSearch" placeholder="Nombre o documento" @input="findMembers"></FormField>
         <FormField label="Inscribir ahora" group><MultiChoice v-model="form.inscritos_iniciales" :options="eligibleOptions" empty-text="Busca integrantes activos." /></FormField>
-      </fieldset>
+      </details>
       <div class="member-dialog-actions">
         <button type="button" class="button" @click="eventDialog.close()">Cancelar</button>
         <button type="submit" class="button button-primary" :disabled="busy">Guardar evento</button></div></form></dialog>
@@ -316,9 +351,21 @@ onUnmounted(() => clearTimeout(searchTimer))
 
     <dialog ref="enrollmentDialog" class="member-dialog events-small-dialog"><form class="access-card space-y-4" @submit.prevent="enroll">
       <div class="member-dialog-heading"><h3>Inscripción manual</h3><button class="button" type="button" @click="enrollmentDialog.close()">Cerrar</button></div>
-      <FormField label="Buscar integrante"><input v-model="memberSearch" placeholder="Nombre o documento" @input="findMembers"></FormField>
-      <FormField label="Integrante" required><select v-model="enrollment.integrante_id" required><option value="">Seleccionar integrante</option>
-        <option v-for="m in members" :key="m.id" :value="m.id">{{ m.nombres }} {{ m.apellidos }} · {{ m.documento }}</option></select></FormField>
+      <div class="events-member-search"><FormField label="Buscar integrante" required>
+        <input v-model="enrollmentSearch" role="combobox" aria-autocomplete="list" aria-controls="event-member-matches"
+          :aria-expanded="enrollmentResultsOpen" autocomplete="off" placeholder="Escribe el nombre o documento"
+          required @input="findEnrollmentMembers" @keydown.esc="enrollmentResultsOpen = false">
+      </FormField>
+        <ul v-if="enrollmentResultsOpen" id="event-member-matches" class="events-member-matches" role="listbox">
+          <li v-if="enrollmentSearching" class="events-member-hint">Buscando integrantes…</li>
+          <li v-else-if="!enrollmentMatches.length" class="events-member-hint">No se encontraron coincidencias.</li>
+          <li v-for="member in enrollmentMatches" :key="member.id" role="option" :aria-selected="false">
+            <button type="button" @pointerdown.prevent="chooseEnrollmentMember(member)" @click="chooseEnrollmentMember(member)">{{ member.nombres }} {{ member.apellidos }} <small>{{ member.documento }}</small></button>
+          </li>
+        </ul>
+      </div>
+      <p v-if="enrollment.integrante_id" class="events-selected-member">Integrante seleccionado ✓</p>
+      <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
       <FormField label="Motivo" hint="Obligatorio si inscribes fuera del plazo."><textarea v-model="enrollment.motivo" maxlength="1000"></textarea></FormField>
       <div class="member-dialog-actions"><button class="button" type="button" @click="enrollmentDialog.close()">Cancelar</button>
         <button class="button button-primary" type="submit" :disabled="busy">Inscribir</button></div></form></dialog>

@@ -6,7 +6,7 @@ from decimal import Decimal
 from typing import Annotated, Literal
 
 import psycopg
-from fastapi import APIRouter, HTTPException, Path, Request
+from fastapi import APIRouter, HTTPException, Path, Request, Response
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import AwareDatetime, BaseModel, Field, SecretStr, StringConstraints, model_validator
@@ -268,6 +268,22 @@ def public_event(event_id: RouteId, request: Request):
         raise HTTPException(404, detail="evento_no_disponible")
     record["sitio"] = request.app.state.settings.captcha_site_key if request.app.state.settings.captcha_enabled else None
     return record
+
+
+@public_router.get("/{event_id}/imagen", response_class=Response)
+def public_event_image(event_id: RouteId, request: Request):
+    with psycopg.connect(**request.app.state.database) as connection:
+        value = connection.execute("SELECT portal.imagen_evento(%s)", (event_id,)).fetchone()[0]
+    if not value:
+        raise HTTPException(404)
+    try:
+        mime, encoded = value.split(";base64,", 1)
+        raw = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(404) from None
+    if mime not in ("data:image/png", "data:image/jpeg", "data:image/webp") or len(raw) > 1_000_000:
+        raise HTTPException(404)
+    return Response(raw, media_type=mime[5:], headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"})
 
 
 @public_router.post("/{event_id}/inscripcion", status_code=201)

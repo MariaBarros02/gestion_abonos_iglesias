@@ -16,7 +16,8 @@ SELECT e.id, e.nombre, e.descripcion, e.inicio, e.fin,
            END
        END AS precio_publico,
        e.autoinscripcion AND e.inscripcion_inicio <= statement_timestamp()
-           AND e.inscripcion_fin > statement_timestamp() AS inscripcion_abierta
+           AND e.inscripcion_fin > statement_timestamp() AS inscripcion_abierta,
+       e.imagen IS NOT NULL AS tiene_imagen
 FROM iglesia.evento e
 LEFT JOIN iglesia.recaudo r ON r.id = e.recaudo_id
 WHERE e.publico AND e.publicado AND e.estado = 'activo' AND e.fin > statement_timestamp();
