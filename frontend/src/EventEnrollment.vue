@@ -54,8 +54,11 @@ async function submit() {
       const result = await response.json()
       const messages = { ya_inscrito: 'Ya tienes una inscripción activa.', sin_cupos: 'No hay cupos disponibles.',
         codigo_invalido: 'El código no está vigente.', integrante_no_elegible: 'El integrante no cumple los requisitos.',
-        evento_no_disponible: 'La inscripción está cerrada.' }
-      throw new Error(messages[result.detail] || 'No se pudo registrar la inscripción.')
+        evento_no_disponible: 'La inscripción está cerrada.', politica_invalida: 'La política de reserva no está disponible.',
+        captcha_invalido: 'La verificación CAPTCHA venció. Inténtalo de nuevo.' }
+      throw new Error(messages[result.detail] || (response.status === 503
+        ? 'El servicio de inscripciones no está disponible. Inténtalo de nuevo en unos minutos.'
+        : 'No se pudo registrar la inscripción. Revisa el código y tus datos.'))
     }
     done.value = true
   } catch (e) { error.value = e.message }

@@ -26,7 +26,6 @@ const adminAccess = ref(null)
 function updateAdminSession(value) { adminSession.value = value }
 const secciones = reactive([
   { ruta: 'eventos', titulo: 'upcoming', vacio: 'noEvents' },
-  { ruta: 'recaudos', titulo: 'campaigns', vacio: 'noCampaigns' },
 ].map((seccion) => ({ ...seccion, items: [], siguiente: 0, estado: 'cargando', error: false })))
 
 const nombre = computed(() => iglesia.value?.nombre || t('portal'))
@@ -102,7 +101,6 @@ onMounted(() => {
         <nav :aria-label="t('navigation')" class="flex flex-wrap gap-x-5 gap-y-2">
           <template v-if="!isAdmin && !isPrivacy && !isRegistration && !isEventEnrollment && !tokenPurpose">
             <a href="#eventos">{{ t('eventsNav') }}</a>
-            <a href="#recaudos">{{ t('campaigns') }}</a>
             <a href="#contacto">{{ t('contact') }}</a>
             <a :href="`/?view=registro&lang=${language}`">{{ t('selfRegistration') }}</a>
           </template>

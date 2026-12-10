@@ -44,7 +44,7 @@ CREATE OR REPLACE FUNCTION acceso.recaudos_para_evento(p_sesion text)
 RETURNS TABLE(id bigint,nombre text,modalidad text,precio numeric,estado text)
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path = pg_catalog AS $$
     SELECT r.id,r.nombre,r.modalidad,r.precio,r.estado FROM iglesia.recaudo r
-    WHERE r.estado IN ('borrador','activo')
+    WHERE r.estado = 'activo'
       AND NOT EXISTS (SELECT 1 FROM iglesia.evento e WHERE e.recaudo_id = r.id)
       AND EXISTS (SELECT 1 FROM acceso.sesion_activa(p_sesion) s WHERE s.rol = 'pastoral')
     ORDER BY r.id DESC
@@ -107,13 +107,16 @@ BEGIN
         ((p_datos->>'publicado')::boolean AND (anterior.estado<>'activo' OR NOT (p_datos->>'publico')::boolean))
       THEN RETURN -2; END IF;
     END IF;
+    IF p_id IS NULL AND ((p_datos->>'fin')::timestamptz<=ahora OR
+       ((p_datos->>'publicado')::boolean AND NOT (p_datos->>'publico')::boolean))
+    THEN RETURN -2; END IF;
     vinculacion := (p_datos->>'recaudo_id')::bigint;
     IF vinculacion IS NULL AND p_id IS NOT NULL AND
       (SELECT p.modalidad FROM iglesia.politica_reserva p WHERE p.evento_id=p_id
         ORDER BY p.vigente_desde DESC,p.id DESC LIMIT 1)<>'inmediata'
     THEN RETURN -4; END IF;
     IF vinculacion IS NOT NULL AND NOT EXISTS
-      (SELECT 1 FROM iglesia.recaudo r WHERE r.id=vinculacion AND r.estado IN ('borrador','activo')
+      (SELECT 1 FROM iglesia.recaudo r WHERE r.id=vinculacion AND r.estado='activo'
         AND (p_id IS NULL OR NOT EXISTS
           (SELECT 1 FROM iglesia.evento x WHERE x.recaudo_id=r.id AND x.id<>p_id)))
     THEN RETURN -3; END IF;
@@ -145,7 +148,7 @@ BEGIN
       VALUES (p_datos->>'nombre',p_datos->>'descripcion',p_datos->>'imagen',
         (p_datos->>'inicio')::timestamptz,(p_datos->>'fin')::timestamptz,
         (p_datos->>'inscripcion_inicio')::timestamptz,(p_datos->>'inscripcion_fin')::timestamptz,
-        'borrador',(p_datos->>'publico')::boolean,false,(p_datos->>'autoinscripcion')::boolean,
+        'activo',(p_datos->>'publico')::boolean,(p_datos->>'publicado')::boolean,(p_datos->>'autoinscripcion')::boolean,
         (p_datos->>'capacidad')::int,(p_datos->>'edad_min')::int,(p_datos->>'edad_max')::int,
         ARRAY(SELECT jsonb_array_elements_text(p_datos->'generos')),
         (p_datos->>'seleccion_individual')::boolean,vinculacion) RETURNING id INTO nuevo;
@@ -256,8 +259,8 @@ BEGIN
     SELECT * INTO pol FROM iglesia.politica_reserva WHERE evento_id=p_evento
       ORDER BY vigente_desde DESC,id DESC LIMIT 1;
     IF NOT FOUND THEN RETURN 'politica_invalida'; END IF;
-    SELECT count(*) INTO ocupado FROM iglesia.inscripcion WHERE evento_id=p_evento AND estado='activa'
-      AND (cupo='asegurado' OR (cupo='temporal' AND vence>clock_timestamp()));
+    SELECT count(*) INTO ocupado FROM iglesia.inscripcion i WHERE i.evento_id=p_evento AND i.estado='activa'
+      AND (i.cupo='asegurado' OR (i.cupo='temporal' AND i.vence>clock_timestamp()));
     IF e.capacidad IS NOT NULL AND ocupado>=e.capacidad AND pol.modalidad<>'minimo'
     THEN RETURN 'sin_cupos'; END IF;
     cupo := CASE pol.modalidad WHEN 'inmediata' THEN 'asegurado'
@@ -348,8 +351,8 @@ BEGIN
     SELECT * INTO pol FROM iglesia.politica_reserva WHERE evento_id=p_evento
       ORDER BY vigente_desde DESC,id DESC LIMIT 1;
     IF NOT FOUND THEN RETURN 'politica_invalida'; END IF;
-    SELECT count(*) INTO ocupados FROM iglesia.inscripcion WHERE evento_id=p_evento AND estado='activa'
-      AND (cupo='asegurado' OR (cupo='temporal' AND vence>clock_timestamp()));
+    SELECT count(*) INTO ocupados FROM iglesia.inscripcion i WHERE i.evento_id=p_evento AND i.estado='activa'
+      AND (i.cupo='asegurado' OR (i.cupo='temporal' AND i.vence>clock_timestamp()));
     IF e.capacidad IS NOT NULL AND ocupadoS>=e.capacidad AND pol.modalidad<>'minimo' THEN RETURN 'sin_cupos'; END IF;
     cupo := CASE pol.modalidad WHEN 'inmediata' THEN 'asegurado' WHEN 'temporal' THEN 'temporal'
       ELSE 'sin_asegurar' END;

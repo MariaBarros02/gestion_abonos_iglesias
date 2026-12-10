@@ -89,6 +89,7 @@ class EventInput(BaseModel):
     generos: list[Literal["F", "M", "NR"]] = Field(default_factory=list, max_length=3)
     seleccion_individual: bool = False
     elegibles: list[Id] = Field(default_factory=list, max_length=10000)
+    inscritos_iniciales: list[Id] = Field(default_factory=list, max_length=10000)
 
     @model_validator(mode="after")
     def validate_event(self):
@@ -99,6 +100,10 @@ class EventInput(BaseModel):
             raise ValueError("edades_invalidas")
         if self.publicado and not self.publico:
             raise ValueError("publicacion_invalida")
+        if len(set(self.inscritos_iniciales)) != len(self.inscritos_iniciales):
+            raise ValueError("inscritos_duplicados")
+        if self.seleccion_individual and not set(self.inscritos_iniciales).issubset(self.elegibles):
+            raise ValueError("inscrito_fuera_del_publico_objetivo")
         return self
 
 
@@ -182,10 +187,29 @@ def event_detail(event_id: RouteId, request: Request):
 
 
 def save_event(data: EventInput, request: Request, event_id: int | None = None):
-    result = action(request, "SELECT acceso.guardar_evento(%s,%s,%s)",
-                    (event_id, Jsonb(data.model_dump(mode="json"))),
-                    {-1: 404, -2: 409, -3: 409, -4: 409, -5: 409, -6: 422})
-    return {"id": result["resultado"]}
+    require_same_origin(request)
+    session = session_for(request)
+    if event_id is not None and data.inscritos_iniciales:
+        raise HTTPException(422, detail="inscritos_iniciales_solo_creacion")
+    errors = {-1: 404, -2: 409, -3: 409, -4: 409, -5: 409, -6: 422}
+    enrollment_errors = {"denegado": 403, "inexistente": 404, "evento_no_disponible": 409,
+                         "integrante_no_elegible": 422, "ya_inscrito": 409,
+                         "politica_invalida": 409, "sin_cupos": 409}
+    with psycopg.connect(**request.app.state.database) as connection:
+        created = connection.execute("SELECT acceso.guardar_evento(%s,%s,%s)",
+                                     (session.huella, event_id, Jsonb(data.model_dump(mode="json")))).fetchone()[0]
+        if created in errors:
+            raise HTTPException(errors[created], detail=str(created))
+        if created is None:
+            raise HTTPException(403, detail="denegado")
+        for member_id in data.inscritos_iniciales:
+            result = connection.execute("SELECT acceso.inscribir_evento(%s,%s,%s,%s)",
+                                        (session.huella, created, member_id,
+                                         "Inscripción inicial al crear el evento")).fetchone()[0]
+            if result != "ok":
+                raise HTTPException(enrollment_errors.get(result, 409),
+                                    detail=f"{result}:{member_id}")
+    return {"id": created}
 
 
 @router.post("", status_code=201)
