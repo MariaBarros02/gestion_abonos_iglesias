@@ -35,6 +35,7 @@ class Evento(Publicacion):
     fin: AwareDatetime
     es_de_pago: bool
     precio_publico: Decimal | None
+    inscripcion_abierta: bool
 
 
 class Pagina[T](BaseModel):
@@ -75,7 +76,7 @@ def logo(request: Request):
 def eventos(request: Request, limite: Limite = 20, offset: Offset = 0):
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         rows = connection.execute(
-            "SELECT id, nombre, descripcion, inicio, fin, es_de_pago, precio_publico "
+            "SELECT id, nombre, descripcion, inicio, fin, es_de_pago, precio_publico, inscripcion_abierta "
             "FROM portal.eventos ORDER BY inicio, id LIMIT %s OFFSET %s",
             (limite + 1, offset),
         ).fetchall()

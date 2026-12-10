@@ -3,6 +3,7 @@ import { computed, onMounted, reactive, ref, watchEffect } from 'vue'
 
 import AccountLink from './AccountLink.vue'
 import AdminAccess from './AdminAccess.vue'
+import EventEnrollment from './EventEnrollment.vue'
 import PrivacyPolicy from './PrivacyPolicy.vue'
 import SelfRegistration from './SelfRegistration.vue'
 import { language, regionalFormats, t } from './i18n.js'
@@ -11,6 +12,7 @@ const view = new URLSearchParams(location.search).get('view')
 const isAdmin = view === 'admin' || location.pathname === '/admin' || location.pathname.startsWith('/admin/')
 const isPrivacy = view === 'privacy'
 const isRegistration = view === 'registro'
+const isEventEnrollment = view === 'inscripcion-evento'
 const tokenPurpose = location.pathname === '/activar-cuenta' ? 'activar'
   : location.pathname === '/restablecer-contrasena' ? 'recuperar' : null
 const portalUrl = computed(() => `/?lang=${language.value}`)
@@ -83,7 +85,7 @@ async function cargarSeccion(seccion) {
 
 onMounted(() => {
   void cargarIglesia()
-  if (!isAdmin && !isPrivacy && !isRegistration && !tokenPurpose) secciones.forEach((seccion) => void cargarSeccion(seccion))
+  if (!isAdmin && !isPrivacy && !isRegistration && !isEventEnrollment && !tokenPurpose) secciones.forEach((seccion) => void cargarSeccion(seccion))
 })
 </script>
 
@@ -98,7 +100,7 @@ onMounted(() => {
       </a>
       <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
         <nav :aria-label="t('navigation')" class="flex flex-wrap gap-x-5 gap-y-2">
-          <template v-if="!isAdmin && !isPrivacy && !isRegistration && !tokenPurpose">
+          <template v-if="!isAdmin && !isPrivacy && !isRegistration && !isEventEnrollment && !tokenPurpose">
             <a href="#eventos">{{ t('eventsNav') }}</a>
             <a href="#recaudos">{{ t('campaigns') }}</a>
             <a href="#contacto">{{ t('contact') }}</a>
@@ -121,6 +123,7 @@ onMounted(() => {
     @session-changed="updateAdminSession" />
   <PrivacyPolicy v-else-if="isPrivacy" :date-time="dateTime" />
   <SelfRegistration v-else-if="isRegistration" :privacy-url="privacyUrl" />
+  <EventEnrollment v-else-if="isEventEnrollment" />
   <main v-else id="contenido" tabindex="-1">
     <section class="hero">
       <div class="page-width hero-content">
@@ -170,6 +173,8 @@ onMounted(() => {
               <p v-if="item.inicio" class="event-kind">{{ t(item.es_de_pago ? 'paid' : 'free') }}</p>
               <p v-if="item.precio_publico && currency">{{ currency.format(item.precio_publico) }}</p>
               <p v-if="item.descripcion">{{ item.descripcion }}</p>
+              <a v-if="seccion.ruta === 'eventos' && item.inscripcion_abierta" class="button button-primary mt-3"
+                :href="`/?view=inscripcion-evento&id=${item.id}&lang=${language}`">Inscribirme</a>
             </article>
           </li>
         </ul>

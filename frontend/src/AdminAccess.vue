@@ -196,7 +196,6 @@ defineExpose({ signOut })
         :aria-expanded="sidebarOpen" :aria-label="t(sidebarOpen ? 'hideNavigation' : 'showNavigation')"
         :title="t(sidebarOpen ? 'hideNavigation' : 'showNavigation')" @click="sidebarOpen = !sidebarOpen">
         <span aria-hidden="true">{{ sidebarOpen ? '‹' : '☰' }}</span>
-        <span v-if="sidebarOpen">{{ t('hideNavigation') }}</span>
       </button>
       <nav v-show="sidebarOpen" id="workspace-navigation" :aria-label="t('navigation')">
         <section v-for="group in navigationGroups" :key="group.key" class="workspace-nav-group">

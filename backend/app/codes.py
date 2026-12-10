@@ -53,7 +53,8 @@ def get_codes(request: Request, limite: Limite = 20, offset: Offset = 0):
         ).fetchall()
     base_url = request.app.state.settings.base_url
     for row in rows:
-        row["enlace"] = f"{base_url}/?view=registro#codigo={row['codigo']}" if row["codigo"] and row["evento_id"] is None else None
+        row["enlace"] = (f"{base_url}/?view=registro#codigo={row['codigo']}" if row["evento_id"] is None
+                         else f"{base_url}/?view=inscripcion-evento&id={row['evento_id']}#codigo={row['codigo']}") if row["codigo"] else None
     return paginate(rows, limite, offset)
 
 
@@ -85,7 +86,8 @@ def add_code(data: NewCode, request: Request):
     except psycopg.errors.UniqueViolation:
         raise HTTPException(409, detail="codigo_duplicado") from None
     base_url = request.app.state.settings.base_url
-    link = f"{base_url}/?view=registro#codigo={token}" if data.evento_id is None else None
+    link = (f"{base_url}/?view=registro#codigo={token}" if data.evento_id is None else
+            f"{base_url}/?view=inscripcion-evento&id={data.evento_id}#codigo={token}")
     return {"id": code_id, "codigo": token, "enlace": link}
 
 

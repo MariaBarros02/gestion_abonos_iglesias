@@ -3,6 +3,7 @@ import { ref, watch } from 'vue'
 
 import AccountManagement from './AccountManagement.vue'
 import AuditPanel from './AuditPanel.vue'
+import EventsPanel from './EventsPanel.vue'
 import CodesPanel from './CodesPanel.vue'
 import InstitutionSettings from './InstitutionSettings.vue'
 import { t } from './i18n.js'
@@ -51,7 +52,7 @@ async function selectSection(selected) {
   section.value = selected
   items.value = []
   next.value = 0
-  if (['usuarios', 'institucion', 'codigos', 'auditoria'].includes(selected)) loading.value = false
+  if (['usuarios', 'institucion', 'codigos', 'auditoria', 'eventos'].includes(selected)) loading.value = false
   else await load(version)
 }
 
@@ -105,16 +106,17 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
 
 <template>
   <section class="listing space-y-4" :aria-busy="loading">
-    <h2>{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
+    <h2 v-if="section !== 'eventos'">{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
     <p v-if="loading" role="status">{{ t('loading') }}</p>
     <ActionNotice v-else-if="error" :code="error">{{ t(error) }}</ActionNotice>
-    <p v-else-if="!['usuarios', 'institucion', 'codigos', 'auditoria'].includes(section) && !items.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
+    <p v-else-if="!['usuarios', 'institucion', 'codigos', 'auditoria', 'eventos'].includes(section) && !items.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
 
     <AccountManagement v-if="section === 'usuarios'" :account-id="accountId" @session-ended="emit('session-ended')" />
     <InstitutionSettings v-else-if="section === 'institucion'" @session-ended="emit('session-ended')"
       @institution-changed="emit('institution-changed')" />
     <CodesPanel v-else-if="section === 'codigos'" :date-time="dateTime" @session-ended="emit('session-ended')" />
     <AuditPanel v-else-if="section === 'auditoria'" :date-time="dateTime" @session-ended="emit('session-ended')" />
+    <EventsPanel v-else-if="section === 'eventos'" @session-ended="emit('session-ended')" />
 
     <template v-else-if="section === 'politicas-privacidad'">
       <form class="info-panel access-card space-y-3" @submit.prevent="publishPolicy">
@@ -156,7 +158,7 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
       </li>
     </ul>
 
-    <button v-if="!['usuarios', 'institucion', 'codigos', 'auditoria'].includes(section) && (error || (items.length && next !== null))" type="button"
+    <button v-if="!['usuarios', 'institucion', 'codigos', 'auditoria', 'eventos'].includes(section) && (error || (items.length && next !== null))" type="button"
       class="text-button" :disabled="loading" @click="load">{{ t(error ? 'retry' : 'more') }}</button>
   </section>
 </template>

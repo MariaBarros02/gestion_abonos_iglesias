@@ -14,6 +14,7 @@ from app.administration import router as admin_router
 from app.auth import router as auth_router
 from app.catalogs import router as catalogs_router
 from app.codes import router as codes_router
+from app.events import fund_router, public_router as public_events_router, router as events_router
 from app.institution import router as institution_router
 from app.members import router as members_router
 from app.minors import router as minors_router
@@ -67,6 +68,9 @@ app.include_router(technical_router)
 app.include_router(institution_router)
 app.include_router(members_router)
 app.include_router(codes_router)
+app.include_router(events_router)
+app.include_router(fund_router)
+app.include_router(public_events_router)
 app.include_router(registration_router)
 
 
