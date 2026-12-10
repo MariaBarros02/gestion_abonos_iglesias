@@ -228,10 +228,8 @@ request(path, 200, {**rejection, "motivo_rechazo": "Faltó el documento."}, oper
 pending, _, _ = request("/admin/menores/solicitudes", 200, cookie=operador)
 assert pending["items"][0]["ultimo_resultado"] == "rechazado"
 assert sql("SELECT estado FROM iglesia.integrante WHERE id=(SELECT id FROM iglesia.persona WHERE documento='menor-prueba')") == "pendiente"
-sql("UPDATE iglesia.validacion_menor SET fecha=now() - interval '30 days'")
-candidates, _, _ = request("/admin/menores/retencion", 200, cookie=pastoral)
-assert candidates[0]["solicitud_id"] == intake["id"]
-request("/admin/menores/retencion", 403, cookie=operador)
+sql("UPDATE iglesia.validacion_menor SET fecha=now() - interval '365 days'")
+request("/admin/menores/retencion", 404, cookie=pastoral)
 second, _, _ = request("/admin/menores/solicitudes", 201, minor, operador)
 assert second["id"] != intake["id"]
 assert sql("SELECT count(*) FROM iglesia.persona WHERE documento='menor-prueba'") == "1"

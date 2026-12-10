@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import MinorAuthorization from './MinorAuthorization.vue'
 import MembersPanel from './MembersPanel.vue'
@@ -31,6 +31,22 @@ routeParams.delete('view')
 const routeQuery = routeParams.size ? `?${routeParams}` : ''
 const pages = computed(() => ADMIN_PAGES[session.value?.rol] || [])
 const activePage = computed(() => pageFor(route.value, session.value?.rol) || pages.value[0])
+const sidebarOpen = ref(true)
+const expandedGroup = ref('')
+const navigationGroups = computed(() => {
+  const role = session.value?.rol
+  if (role === 'tecnico') return [{ key: 'technical', label: 'navTechnical', pages: pages.value }]
+  const groups = [
+    { key: 'people', label: 'navPeople', matches: page => ['members', 'minors'].includes(page.module) || page.tab === 'usuarios' },
+    { key: 'institution', label: 'navInstitution', matches: page => ['politicas-privacidad', 'institucion', 'auditoria'].includes(page.tab) },
+    { key: 'activity', label: 'navActivity', matches: page => ['eventos', 'recaudos', 'codigos'].includes(page.tab) },
+  ]
+  return groups.map(group => ({ ...group, pages: pages.value.filter(group.matches) })).filter(group => group.pages.length)
+})
+watch(activePage, page => {
+  const group = navigationGroups.value.find(item => item.pages.some(link => link.path === page?.path))
+  if (group) expandedGroup.value = group.key
+}, { immediate: true })
 
 /** Keep history, side navigation, and the mounted module in sync. */
 function syncRoute() {
@@ -50,6 +66,8 @@ function navigate(path) {
 function endSession() {
   closePasswordDialog()
   session.value = null
+  sidebarOpen.value = true
+  expandedGroup.value = ''
   emit('session-changed', null)
 }
 
@@ -172,12 +190,20 @@ defineExpose({ signOut })
 </script>
 
 <template>
-  <div class="workspace-shell" :class="{ 'workspace-shell--guest': !session }">
-    <aside v-if="session" class="workspace-sidebar" :aria-label="t('navigation')">
+  <div class="workspace-shell" :class="{ 'workspace-shell--guest': !session, 'workspace-shell--collapsed': session && !sidebarOpen }">
+    <aside v-if="session" v-show="sidebarOpen" id="workspace-navigation" class="workspace-sidebar" :aria-label="t('navigation')">
       <nav :aria-label="t('navigation')">
-        <a v-for="page in pages" :key="page.path" :href="`${page.path}${routeQuery}`"
-          :aria-current="activePage.path === page.path ? 'page' : undefined"
-          @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+        <section v-for="group in navigationGroups" :key="group.key" class="workspace-nav-group">
+          <button type="button" class="workspace-nav-heading" :aria-expanded="expandedGroup === group.key"
+            @click="expandedGroup = expandedGroup === group.key ? '' : group.key">
+            {{ t(group.label) }} <span aria-hidden="true">{{ expandedGroup === group.key ? '−' : '+' }}</span>
+          </button>
+          <div v-show="expandedGroup === group.key" class="workspace-nav-links">
+            <a v-for="page in group.pages" :key="page.path" :href="`${page.path}${routeQuery}`"
+              :aria-current="activePage.path === page.path ? 'page' : undefined"
+              @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+          </div>
+        </section>
         <a v-if="session.rol === 'tecnico'" href="/api/docs">{{ t('apiDocs') }}</a>
       </nav>
       <div class="workspace-sidebar-identity">
@@ -186,6 +212,10 @@ defineExpose({ signOut })
       </div>
     </aside>
   <main id="contenido" class="access-panel" :class="{ 'access-panel-wide': session }" tabindex="-1">
+    <div v-if="session" class="workspace-nav-toolbar"><button type="button" class="button button-secondary"
+      aria-controls="workspace-navigation" :aria-expanded="sidebarOpen" @click="sidebarOpen = !sidebarOpen">
+      <span aria-hidden="true">☰</span> {{ t(sidebarOpen ? 'hideNavigation' : 'showNavigation') }}
+    </button></div>
     <dialog v-if="session" ref="passwordDialog" class="password-dialog" aria-labelledby="change-password-title"
       @close="closePasswordDialog" @cancel="busy && $event.preventDefault()">
       <form class="password-dialog-content" @submit.prevent="changePassword">
@@ -232,7 +262,7 @@ defineExpose({ signOut })
       <MembersPanel :pastoral="session.rol === 'pastoral'" @session-ended="endSession" />
     </section>
     <section v-else-if="session && activePage.module === 'minors'" class="workspace-section">
-      <MinorAuthorization :date-time="dateTime" :can-review-retention="session.rol === 'pastoral'" @session-ended="endSession" />
+      <MinorAuthorization :date-time="dateTime" @session-ended="endSession" />
     </section>
     <section v-else-if="session && activePage.module === 'technical'" class="workspace-section">
       <TechnicalPanel :date-time="dateTime" :active-tab="activePage.tab"

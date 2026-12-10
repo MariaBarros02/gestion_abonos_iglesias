@@ -5,7 +5,7 @@ import { t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
 import { policyAt } from './minor-policy.js'
 
-defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true }, canReviewRetention: Boolean })
+defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
 const emit = defineEmits(['session-ended'])
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
 const blank = () => ({
@@ -26,8 +26,6 @@ const reviewDialog = ref(null)
 const editing = ref(false)
 const loading = ref(false)
 const feedback = ref('')
-const showRetention = ref(false)
-const retention = ref([])
 const effectivePolicy = computed(() => policyAt(policies.value, data.autorizada))
 function currentLocalDateTime() {
   const now = new Date()
@@ -78,6 +76,7 @@ async function run(action) {
 }
 
 async function select(item) {
+  feedback.value = ''
   selected.value = item
   Object.assign(review, {
     resultado: 'aprobado', motivo_rechazo: '', comprobada_representacion: false, comprobada_autorizacion: false,
@@ -129,21 +128,9 @@ onMounted(() => run(async () => {
       <div class="minor-heading-actions">
         <button class="button button-primary" type="button" :disabled="loading || !policies.length || !documentTypes.length"
           @click="editing = !editing">{{ t('minorIntake') }}</button>
-        <button v-if="canReviewRetention" class="button button-secondary" type="button" :disabled="loading"
-          @click="run(async () => { retention = await call('retencion'); showRetention = !showRetention })">{{ t('retentionPreview') }}</button>
       </div>
     </div>
     <ActionNotice v-if="feedback" :code="feedback">{{ t(feedback) }}</ActionNotice>
-
-    <div v-if="showRetention" class="listing-card">
-      <h3>{{ t('retentionPreview') }}</h3>
-      <p v-if="!retention.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
-      <ul v-else>
-        <li v-for="item in retention" :key="item.solicitud_id">
-          #{{ item.solicitud_id }} · {{ item.vence }} · {{ t(item.requiere_revision_financiera ? 'financialHold' : 'pending') }}
-        </li>
-      </ul>
-    </div>
 
     <form v-if="editing" class="info-panel access-card space-y-3" @submit.prevent="register">
       <div class="grid gap-4 sm:grid-cols-2">

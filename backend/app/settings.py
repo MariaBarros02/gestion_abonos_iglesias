@@ -45,8 +45,6 @@ class Settings:
     minor_authorization_approved: bool
     timezone: str
     minor_age: int
-    minor_pending_days: int
-    minor_rejected_days: int
 
     @classmethod
     def from_env(cls):
@@ -132,6 +130,4 @@ class Settings:
             public_query, retention_approved, retention_purge,
             flag("MINOR_AUTHORIZATION_APPROVED"), timezone,
             positive_int("MINOR_AGE_LIMIT", 18),
-            positive_int("MINOR_PENDING_RETENTION_DAYS", 30),
-            positive_int("MINOR_REJECTED_RETENTION_DAYS", 30),
         )

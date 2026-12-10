@@ -65,16 +65,9 @@ class TipoDocumento(BaseModel):
     nombre: str
 
 
-class Retencion(BaseModel):
-    solicitud_id: int
-    integrante_id: int
-    vence: date
-    requiere_revision_financiera: bool
-
-
-def require_staff(request: Request, *, pastoral_only=False):
+def require_staff(request: Request):
     session = current_session(request)
-    if session.usuario.rol not in ({"pastoral"} if pastoral_only else {"pastoral", "operador"}):
+    if session.usuario.rol not in {"pastoral", "operador"}:
         raise HTTPException(403, detail="rol_no_permitido")
     return session
 
@@ -155,14 +148,3 @@ def validate(solicitud_id: Annotated[int, Path(gt=0, le=2**63 - 1)], data: Revis
                 {"denegado": 403, "inexistente": 404, "no_pendiente": 409, "evidencia_incompleta": 422}[result], detail=result,
             )
     return {"resultado": data.resultado}
-
-
-@router.get("/retencion", response_model=list[Retencion])
-def retention_preview(request: Request):
-    session = require_staff(request, pastoral_only=True)
-    settings = require_minor_approval(request)
-    with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
-        return connection.execute(
-            "SELECT * FROM acceso.revisar_retencion_menores(%s, %s, %s, %s)",
-            (session.huella, settings.minor_pending_days, settings.minor_rejected_days, settings.timezone),
-        ).fetchall()
