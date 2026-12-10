@@ -264,6 +264,12 @@ request("/admin/codigos", 403, method="POST", csrf=True, cookie=operator, body=d
 request("/admin/codigos", 422, method="POST", csrf=True, cookie=pastoral, body={**dates, "fin": dates["inicio"]})
 request("/admin/codigos", 422, method="POST", csrf=True, cookie=pastoral,
         body={**dates, "codigo": "minusculas123"})
+request("/admin/codigos", 422, method="POST", csrf=True, cookie=pastoral,
+        body={**dates, "codigo": "ABCDE"})
+request("/admin/codigos", 422, method="POST", csrf=True, cookie=pastoral,
+        body={**dates, "codigo": "A" * 33})
+short_code, _ = request("/admin/codigos", 201, method="POST", csrf=True, cookie=pastoral,
+                        body={**dates, "codigo": "ABC123"})
 manual_code = "AUTOREGISTRO" + "A" * 20
 register_code, _ = request("/admin/codigos", 201, method="POST", csrf=True, cookie=pastoral,
                            body={**dates, "codigo": manual_code})
@@ -273,8 +279,9 @@ event_code, _ = request("/admin/codigos", 201, method="POST", csrf=True, cookie=
                         body={**dates, "evento_id": event["id"]})
 assert register_code["codigo"] in register_code["enlace"] and event_code["enlace"] is None
 assert register_code["codigo"] == manual_code
-assert len(event_code["codigo"]) == 32 and event_code["codigo"].isalnum() and event_code["codigo"].isupper()
+assert 6 <= len(event_code["codigo"]) <= 32 and event_code["codigo"].isalnum() and event_code["codigo"].isupper()
 listed, _ = request("/admin/codigos", 200, cookie=pastoral)
+assert any(row["codigo"] == short_code["codigo"] and row["enlace"] == short_code["enlace"] for row in listed["items"])
 assert any(row["codigo"] == manual_code and row["enlace"] == register_code["enlace"] for row in listed["items"])
 assert any(row["codigo"] == event_code["codigo"] for row in listed["items"])
 request(f"/admin/codigos/{register_code['id']}/revocacion", 204, method="PATCH", csrf=True, cookie=pastoral,

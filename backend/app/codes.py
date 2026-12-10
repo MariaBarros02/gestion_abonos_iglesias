@@ -13,7 +13,9 @@ from app.portal import Limite, Offset, Pagina, paginate
 
 router = APIRouter(prefix="/api/v1/admin/codigos", tags=["Códigos"])
 CODE_ALPHABET = "ABCDEFGHIJKLMNOPQRSTUVWXYZ0123456789"
-CODE_LENGTH = 32
+MIN_CODE_LENGTH = 6
+MAX_CODE_LENGTH = 32
+DEFAULT_CODE_LENGTH = 12
 
 
 class CodeEvent(BaseModel):
@@ -26,8 +28,8 @@ class NewCode(BaseModel):
     inicio: AwareDatetime
     fin: AwareDatetime
     limite: int | None = Field(default=None, gt=0, le=2**31 - 1)
-    codigo: str | None = Field(default=None, min_length=CODE_LENGTH, max_length=CODE_LENGTH,
-                               pattern=r"^[A-Z0-9]{32}$")
+    codigo: str | None = Field(default=None, min_length=MIN_CODE_LENGTH, max_length=MAX_CODE_LENGTH,
+                               pattern=r"^[A-Z0-9]{6,32}$")
 
 
 class Code(NewCode):
@@ -66,7 +68,7 @@ def get_events(request: Request):
 def add_code(data: NewCode, request: Request):
     require_same_origin(request)
     session = require_roles(request, "pastoral")
-    token = data.codigo or "".join(secrets.choice(CODE_ALPHABET) for _ in range(CODE_LENGTH))
+    token = data.codigo or "".join(secrets.choice(CODE_ALPHABET) for _ in range(DEFAULT_CODE_LENGTH))
     fingerprint = hashlib.sha256(token.encode()).hexdigest()
     try:
         with psycopg.connect(**request.app.state.database) as connection:

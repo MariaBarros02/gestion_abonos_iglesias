@@ -27,7 +27,7 @@ class Representative(BaseModel):
 class Registration(MemberFields):
     politica_id: Identifier
     acepta: Literal[True]
-    codigo: SecretStr = Field(min_length=32, max_length=32)
+    codigo: SecretStr = Field(min_length=6, max_length=32)
     captcha: SecretStr = Field(min_length=1, max_length=2048)
     representante: Representative | None = None
 

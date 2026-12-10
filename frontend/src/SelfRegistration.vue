@@ -157,7 +157,7 @@ onUnmounted(() => {
     <form v-else-if="config?.habilitado" class="info-panel access-card space-y-3" @submit.prevent="submit">
       <p class="self-registration-note">{{ t('registrationInstructions') }}</p>
       <div class="grid gap-3 sm:grid-cols-2">
-        <label>{{ t('code') }} <input v-model.trim="fields.codigo" required minlength="32" maxlength="32" autocomplete="off"></label>
+        <label>{{ t('code') }} <input v-model.trim="fields.codigo" required minlength="6" maxlength="32" autocomplete="off"></label>
         <label>{{ t('identityType') }} <select v-model="fields.tipo_documento_id" class="language-select" required>
           <option value="" disabled>{{ t('choose') }}</option>
           <option v-for="item in documents" :key="item.id" :value="item.id">{{ item.nombre }}</option>

@@ -3,7 +3,7 @@ import { nextTick, onMounted, reactive, ref } from 'vue'
 
 import { t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
-import { CODE_LENGTH, normalizeCode, randomCode } from './code-utils.js'
+import { DEFAULT_CODE_LENGTH, MAX_CODE_LENGTH, MIN_CODE_LENGTH, normalizeCode, randomCode } from './code-utils.js'
 
 defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
 const emit = defineEmits(['session-ended'])
@@ -13,7 +13,7 @@ const notice = ref('')
 const events = ref([])
 const items = ref([])
 const offset = ref(0)
-const draft = reactive({ evento_id: '', inicio: '', fin: '', limite: '', codigo: '' })
+const draft = reactive({ evento_id: '', inicio: '', fin: '', limite: '', codigo: '', longitud: DEFAULT_CODE_LENGTH })
 const generated = ref(null)
 const canvas = ref(null)
 const revoke = ref(null)
@@ -68,14 +68,22 @@ async function copyValue(value) {
   }
 }
 
+function fillRandomCode() {
+  try {
+    draft.codigo = randomCode(Number(draft.longitud))
+  } catch {
+    notice.value = 'invalidCodeLength'
+  }
+}
+
 function create() {
   return run(async () => {
-    const { inicio, fin, limite, evento_id, codigo } = draft
+    const { inicio, fin, limite, evento_id, codigo, longitud } = draft
     const created = await request(endpoint, 'POST', {
       inicio: new Date(inicio).toISOString(), fin: new Date(fin).toISOString(), limite: limite || null,
-      evento_id: evento_id || null, codigo: codigo || null,
+      evento_id: evento_id || null, codigo: codigo || randomCode(Number(longitud)),
     })
-    Object.assign(draft, { evento_id: '', inicio: '', fin: '', limite: '', codigo: '' })
+    Object.assign(draft, { evento_id: '', inicio: '', fin: '', limite: '', codigo: '', longitud: DEFAULT_CODE_LENGTH })
     await load(true)
     await showDetails(items.value.find(item => item.id === created.id) || created)
     notice.value = 'saved'
@@ -116,9 +124,10 @@ onMounted(() => run(async () => {
         <div class="code-field"><label for="code-input">{{ t('code') }} <span class="code-optional">({{ t('codeOptional') }})</span></label>
           <div class="code-entry">
             <input id="code-input" :value="draft.codigo" autocomplete="off" autocapitalize="characters" spellcheck="false"
-              :maxlength="CODE_LENGTH" :minlength="CODE_LENGTH" pattern="[A-Z0-9]{32}" :placeholder="t('codePlaceholder')"
+              :maxlength="MAX_CODE_LENGTH" :minlength="MIN_CODE_LENGTH" pattern="[A-Z0-9]{6,32}" :placeholder="t('codePlaceholder')"
               @input="draft.codigo = normalizeCode($event.target.value); $event.target.value = draft.codigo">
-            <button class="button button-secondary" type="button" :disabled="busy" @click="draft.codigo = randomCode()">{{ t('randomCode') }}</button>
+            <label class="code-length">{{ t('randomCodeLength') }} <input v-model.number="draft.longitud" type="number" :min="MIN_CODE_LENGTH" :max="MAX_CODE_LENGTH" required></label>
+            <button class="button button-secondary" type="button" :disabled="busy" @click="fillRandomCode">{{ t('randomCode') }}</button>
           </div>
           <small>{{ t('codeFormat') }}</small>
         </div>
@@ -148,8 +157,10 @@ onMounted(() => run(async () => {
         <p>{{ dateTime.format(new Date(item.inicio)) }} · {{ dateTime.format(new Date(item.fin)) }}</p>
         <p>{{ t('codeUses') }} {{ item.usos }}<span v-if="item.limite"> / {{ item.limite }}</span></p>
         <p v-if="item.revocado">{{ t('disabled') }} · {{ dateTime.format(new Date(item.revocado)) }}</p>
-        <button type="button" class="button button-secondary" :disabled="busy" @click="showDetails(item)">{{ t('viewCodeDetails') }}</button>
-        <button v-if="!item.revocado" type="button" class="text-button" :disabled="busy" @click="revoke = item.id; reason = ''">{{ t('revokeCode') }}</button>
+        <div class="code-list-actions">
+          <button type="button" class="button button-secondary" :disabled="busy" @click="showDetails(item)">{{ t('viewCodeDetails') }}</button>
+          <button v-if="!item.revocado" type="button" class="button button-secondary" :disabled="busy" @click="revoke = item.id; reason = ''">{{ t('revokeCode') }}</button>
+        </div>
         <form v-if="revoke === item.id" class="access-card space-y-3" @submit.prevent="revokeCode">
           <label>{{ t('reason') }} <input v-model.trim="reason" maxlength="1000" required></label>
           <button class="button button-primary" type="submit" :disabled="busy">{{ t('revokeCode') }}</button>

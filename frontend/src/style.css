@@ -235,7 +235,10 @@ body { background: #f3f6f7; }
 .code-field small { display: block; margin-top: .4rem; }
 .code-entry { display: flex; align-items: stretch; flex-wrap: wrap; gap: .6rem; margin-top: .3rem; }
 .code-entry input { flex: 1 1 18rem; min-width: 0; font-family: ui-monospace, monospace; letter-spacing: .035em; }
+.code-entry .code-length { flex: 0 0 6rem; font-size: .85rem; }
+.code-entry .code-length input { width: 100%; min-height: 44px; }
 .code-entry .button { flex: 0 0 auto; }
+.code-list-actions { display: flex; flex-wrap: wrap; align-items: center; gap: .75rem; margin-top: .8rem; }
 .code-preview { border-color: var(--brand-secondary); background: linear-gradient(135deg, var(--surface), #edf5f2); }
 .code-preview-heading { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
 .code-preview-heading h2 { margin: 0; }
