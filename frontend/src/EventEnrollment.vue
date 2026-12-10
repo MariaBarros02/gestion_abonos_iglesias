@@ -1,6 +1,7 @@
 <script setup>
 import { nextTick, onMounted, onUnmounted, ref } from 'vue'
 import ActionNotice from './ActionNotice.vue'
+import FormField from './FormField.vue'
 
 const eventId = Number(new URLSearchParams(location.search).get('id'))
 const event = ref(null)
@@ -85,10 +86,10 @@ onUnmounted(() => {
       <p>Inscripciones: {{ new Date(event.inscripcion_inicio).toLocaleString('es-CO') }} – {{ new Date(event.inscripcion_fin).toLocaleString('es-CO') }}</p>
       <p v-if="event.recaudo">Recaudo: {{ event.recaudo }} · Precio: {{ event.precio ?? 'Según modalidad' }}</p>
       <p>Reserva: {{ { inmediata: 'cupo inmediato', minimo: 'por abono mínimo', temporal: 'temporal' }[event.reserva?.modalidad] || 'inmediata' }}<template v-if="event.reserva?.minimo"> · Mínimo {{ event.reserva.minimo }}</template><template v-if="event.reserva?.horas"> · {{ event.reserva.horas }} horas</template></p>
-      <div class="events-grid"><label>Tipo de documento<select v-model="form.tipo_documento_id" required><option value="">Seleccionar</option>
-        <option v-for="type in event.tipos_documento" :key="type.id" :value="type.id">{{ type.nombre }}</option></select></label>
-        <label>Número de documento<input v-model.trim="form.documento" required maxlength="80"></label>
-        <label>Código del evento<input v-model.trim="form.codigo" required minlength="6" maxlength="32" autocomplete="off"></label></div>
+      <div class="events-grid"><FormField label="Tipo de documento" required><select v-model="form.tipo_documento_id" required><option value="">Seleccionar</option>
+        <option v-for="type in event.tipos_documento" :key="type.id" :value="type.id">{{ type.nombre }}</option></select></FormField>
+        <FormField label="Número de documento" required><input v-model.trim="form.documento" required maxlength="80"></FormField>
+        <FormField label="Código del evento" required><input v-model.trim="form.codigo" required minlength="6" maxlength="32" autocomplete="off"></FormField></div>
       <label class="events-consent"><input v-model="form.acepta" type="checkbox" required> Confirmo mi inscripción y las condiciones del evento.</label>
       <div ref="captchaElement"></div>
       <button class="button button-primary" type="submit" :disabled="busy || !captcha">Confirmar inscripción</button>

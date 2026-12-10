@@ -2,6 +2,11 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import ActionNotice from './ActionNotice.vue'
 import DataTable from './DataTable.vue'
+import FormField from './FormField.vue'
+import ImageUpload from './ImageUpload.vue'
+import MoneyInput from './MoneyInput.vue'
+import MultiChoice from './MultiChoice.vue'
+import { formatMoney } from './money.js'
 
 const emit = defineEmits(['session-ended'])
 const events = ref([])
@@ -37,6 +42,13 @@ const columns = [
 ]
 const statuses = { borrador: 'Borrador', activo: 'Activo', finalizado: 'Finalizado', cancelado: 'Cancelado', archivado: 'Archivado' }
 const reservationLabels = { inmediata: 'Inmediata', minimo: 'Por abono mínimo', temporal: 'Temporal' }
+const genderOptions = [{ value: 'F', label: 'Femenino' }, { value: 'M', label: 'Masculino' }, { value: 'NR', label: 'Prefiere no responder' }]
+const eligibleOptions = computed(() => {
+  const choices = members.value.map(member => ({ value: member.id, label: `${member.nombres} ${member.apellidos} · ${member.documento}` }))
+  for (const id of form.value?.elegibles || []) if (!choices.some(choice => choice.value === id)) choices.unshift({ value: id, label: `Integrante #${id} · seleccionado` })
+  return choices
+})
+const currency = value => value == null ? '—' : `$ ${formatMoney(value)} COP`
 const availableFunds = computed(() => [...funds.value, ...events.value.filter(e => e.recaudo_id).map(e => ({ id: e.recaudo_id, nombre: e.recaudo }))]
   .filter((f, index, all) => all.findIndex(x => x.id === f.id) === index))
 const visibleEnrollments = computed(() => detail.value?.inscripciones?.slice(enrollmentPage.value * 10, enrollmentPage.value * 10 + 10) || [])
@@ -131,23 +143,9 @@ function openEvent(event = null) {
   }
   eventDialog.value?.showModal()
 }
-async function fileImage(event, target) {
-  const file = event.target.files?.[0]
-  if (!file) return
-  if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type) || file.size > 1_000_000) {
-    error.value = 'Selecciona una imagen PNG, JPEG o WebP de máximo 1 MB.'
-    event.target.value = ''
-    return
-  }
-  target.imagen = await new Promise((resolve, reject) => {
-    const reader = new FileReader()
-    reader.onload = () => resolve(reader.result)
-    reader.onerror = reject
-    reader.readAsDataURL(file)
-  })
-}
 async function saveEvent() {
   await run(async () => {
+    if (form.value.seleccion_individual && !form.value.elegibles.length) throw new Error('Selecciona al menos un integrante elegible.')
     const data = { ...form.value, inicio: toUtc(form.value.inicio), fin: toUtc(form.value.fin),
       inscripcion_inicio: toUtc(form.value.inscripcion_inicio), inscripcion_fin: toUtc(form.value.inscripcion_fin),
       recaudo_id: form.value.recaudo_id || null, capacidad: form.value.capacidad || null,
@@ -281,7 +279,7 @@ onUnmounted(() => clearTimeout(searchTimer))
         <div class="data-table-scroll"><table class="data-table"><thead><tr><th>Integrante</th><th>Inscripción</th><th>Cupo</th><th>Pago</th><th>Acciones</th></tr></thead>
           <tbody><tr v-for="item in visibleEnrollments" :key="item.id"><td>{{ item.nombre }}<small class="events-muted">{{ item.documento }}</small></td>
             <td>{{ item.estado }}</td><td><span class="events-badge">{{ item.cupo }}</span></td>
-            <td>{{ item.abonado }} / {{ item.compromiso ?? '—' }}</td>
+            <td>{{ currency(item.abonado) }} / {{ currency(item.compromiso) }}</td>
             <td><div v-if="item.estado === 'activa'" class="events-actions">
               <button class="button" type="button" @click="enrollmentChange = { id: item.id, accion: 'cancelar', motivo: '', horas: null }">Cancelar</button>
               <button v-if="item.cupo === 'temporal'" class="button" type="button" @click="enrollmentChange = { id: item.id, accion: 'ampliar', motivo: '', horas: 24 }">Ampliar plazo</button>
@@ -292,8 +290,8 @@ onUnmounted(() => clearTimeout(searchTimer))
           <button class="button" type="button" :disabled="(enrollmentPage + 1) * 10 >= detail.inscripciones.length" @click="enrollmentPage++">Siguiente</button>
         </nav>
         <form v-if="enrollmentChange.id" class="events-inline-action" @submit.prevent="changeEnrollment">
-          <label>Motivo <input v-model="enrollmentChange.motivo" required maxlength="1000"></label>
-          <label v-if="enrollmentChange.accion === 'ampliar'">Horas adicionales <input v-model.number="enrollmentChange.horas" type="number" min="1" max="8760" required></label>
+          <FormField label="Motivo" required><input v-model="enrollmentChange.motivo" required maxlength="1000"></FormField>
+          <FormField v-if="enrollmentChange.accion === 'ampliar'" label="Horas adicionales" required><input v-model.number="enrollmentChange.horas" type="number" min="1" max="8760" required></FormField>
           <button class="button button-primary" type="submit">Confirmar {{ enrollmentChange.accion }}</button>
           <button class="button" type="button" @click="enrollmentChange.id = null">Cerrar</button></form>
       </section>
@@ -301,77 +299,89 @@ onUnmounted(() => clearTimeout(searchTimer))
 
     <dialog ref="eventDialog" class="member-dialog" @close="form = null"><form v-if="form" class="access-card space-y-4" @submit.prevent="saveEvent">
       <div class="member-dialog-heading"><h3>{{ form.id ? 'Editar evento' : 'Crear evento' }}</h3><button class="button" type="button" @click="eventDialog.close()">Cerrar</button></div>
-      <div class="events-grid"><label>Nombre<input v-model="form.nombre" required maxlength="160"></label>
-        <label>Descripción<textarea v-model="form.descripcion" rows="2" maxlength="10000"></textarea></label>
-        <label>Imagen (PNG, JPEG o WebP, hasta 1 MB)<input type="file" accept="image/png,image/jpeg,image/webp" @change="fileImage($event, form)"></label>
-        <label>Tipo de evento<select v-model="form.recaudo_id"><option value="">Gratuito, sin recaudo</option>
-          <option v-for="item in availableFunds" :key="item.id" :value="item.id">De pago · {{ item.nombre }}</option></select></label>
-        <label>Inicio del evento<input v-model="form.inicio" type="datetime-local" required></label>
-        <label>Fin del evento<input v-model="form.fin" type="datetime-local" required></label>
-        <label>Inicio de inscripciones<input v-model="form.inscripcion_inicio" type="datetime-local" required></label>
-        <label>Fin de inscripciones<input v-model="form.inscripcion_fin" type="datetime-local" required></label>
-        <label>Capacidad (opcional)<input v-model.number="form.capacidad" type="number" min="1"></label>
-        <label>Edad mínima<input v-model.number="form.edad_min" type="number" min="0" max="150"></label>
-        <label>Edad máxima<input v-model.number="form.edad_max" type="number" min="0" max="150"></label>
-        <label>Géneros permitidos<select v-model="form.generos" multiple size="3"><option value="F">Femenino</option><option value="M">Masculino</option><option value="NR">Prefiere no responder</option></select></label>
-        <label class="events-check"><input v-model="form.autoinscripcion" type="checkbox"> Permitir autoinscripción</label>
-        <label class="events-check"><input v-model="form.seleccion_individual" type="checkbox"> Selección individual</label>
-        <label v-if="form.seleccion_individual">Integrantes elegibles<input v-model="memberSearch" placeholder="Buscar nombre o documento" @input="findMembers">
-          <select v-model="form.elegibles" multiple size="5">
-          <option v-for="member in members" :key="member.id" :value="member.id">{{ member.nombres }} {{ member.apellidos }} · {{ member.documento }}</option></select></label>
-        <label class="events-check"><input v-model="form.publico" type="checkbox" @change="!form.publico && (form.publicado = false)"> Público</label>
-        <label v-if="form.id" class="events-check"><input v-model="form.publicado" type="checkbox" :disabled="!form.publico || selected?.estado !== 'activo'"> Publicado</label></div>
+      <div class="events-grid">
+        <FormField label="Nombre" required><input v-model="form.nombre" required maxlength="160"></FormField>
+        <FormField label="Descripción"><textarea v-model="form.descripcion" rows="2" maxlength="10000"></textarea></FormField>
+        <FormField label="Imagen"><ImageUpload v-model="form.imagen" /></FormField>
+        <FormField label="Tipo de evento" required><select v-model="form.recaudo_id"><option value="">Gratuito, sin recaudo</option>
+          <option v-for="item in availableFunds" :key="item.id" :value="item.id">De pago · {{ item.nombre }}</option></select></FormField>
+        <FormField label="Inicio del evento" required><input v-model="form.inicio" type="datetime-local" required></FormField>
+        <FormField label="Fin del evento" required><input v-model="form.fin" type="datetime-local" required></FormField>
+        <FormField label="Inicio de inscripciones" required><input v-model="form.inscripcion_inicio" type="datetime-local" required></FormField>
+        <FormField label="Fin de inscripciones" required><input v-model="form.inscripcion_fin" type="datetime-local" required></FormField>
+        <FormField label="Capacidad" hint="Sin límite si se deja vacío."><input v-model.number="form.capacidad" type="number" min="1"></FormField>
+        <FormField label="Edad mínima"><input v-model.number="form.edad_min" type="number" min="0" max="150"></FormField>
+        <FormField label="Edad máxima"><input v-model.number="form.edad_max" type="number" min="0" max="150"></FormField>
+        <FormField label="Géneros permitidos" group hint="Sin selección se admiten todos los géneros.">
+          <MultiChoice v-model="form.generos" :options="genderOptions" /></FormField>
+        <label class="events-toggle"><input v-model="form.autoinscripcion" type="checkbox"><span class="events-toggle-copy"><strong>Permitir autoinscripción</strong><small>Los integrantes podrán registrarse con un código vigente.</small></span></label>
+        <label class="events-toggle"><input v-model="form.seleccion_individual" type="checkbox"><span class="events-toggle-copy"><strong>Selección individual</strong><small>Restringe el evento a los integrantes elegidos.</small></span></label>
+        <div v-if="form.seleccion_individual" class="events-span"><FormField label="Integrantes elegibles" group required hint="Busca y marca todas las personas que pueden inscribirse.">
+          <input v-model="memberSearch" aria-label="Buscar integrantes elegibles" placeholder="Buscar nombre o documento" @input="findMembers">
+          <MultiChoice v-model="form.elegibles" :options="eligibleOptions" empty-text="Busca integrantes activos para seleccionarlos." />
+          <span class="multi-choice-count">{{ form.elegibles.length }} seleccionados</span></FormField></div>
+        <label class="events-toggle"><input v-model="form.publico" type="checkbox" @change="!form.publico && (form.publicado = false)">
+          <span class="events-toggle-copy"><strong>Visible públicamente</strong><small>Permite mostrar el evento en el portal.</small></span></label>
+        <label v-if="form.id" class="events-toggle"><input v-model="form.publicado" type="checkbox" :disabled="!form.publico || selected?.estado !== 'activo'">
+          <span class="events-toggle-copy"><strong>Publicar evento</strong><small>Requiere que esté activo y visible.</small></span></label>
+      </div>
       <div class="member-dialog-actions"><button type="button" class="button" @click="openFund">Crear recaudo asociado</button>
         <button type="button" class="button" @click="eventDialog.close()">Cancelar</button>
         <button type="submit" class="button button-primary" :disabled="busy">Guardar evento</button></div></form></dialog>
 
     <dialog ref="fundDialog" class="member-dialog" @close="fund = null"><form v-if="fund" class="access-card space-y-4" @submit.prevent="saveFund">
       <div class="member-dialog-heading"><h3>Crear recaudo asociado</h3><button type="button" class="button" @click="fundDialog.close()">Cerrar</button></div>
-      <div class="events-grid"><label>Nombre<input v-model="fund.nombre" required maxlength="160"></label>
-        <label>Descripción<textarea v-model="fund.descripcion" rows="2"></textarea></label>
-        <label>Imagen (hasta 1 MB)<input type="file" accept="image/png,image/jpeg,image/webp" @change="fileImage($event, fund)"></label>
-        <label>Categoría<select v-model="fund.categoria_id" required><option value="">Seleccionar</option><option v-for="c in categories" :key="c.id" :value="c.id">{{ c.nombre }}</option></select></label>
-        <label>Modalidad<select v-model="fund.modalidad"><option value="fijo">Fijo único</option><option value="escalonado">Fijo escalonado</option>
-          <option value="variable">Variable individual</option><option value="voluntario">Voluntario</option></select></label>
-        <label v-if="fund.modalidad === 'fijo'">Precio único<input v-model="fund.precio" type="number" min="0.01" step="0.01" required></label>
-        <label>Meta (opcional)<input v-model="fund.meta" type="number" min="0.01" step="0.01"></label>
-        <label>Inicio<input v-model="fund.inicio" type="datetime-local"></label><label>Fin<input v-model="fund.fin" type="datetime-local"></label>
-        <label>Responsable<select v-model="fund.responsable_id"><option value="">Sin asignar</option><option v-for="m in members" :key="m.id" :value="m.id">{{ m.nombres }} {{ m.apellidos }}</option></select></label>
-        <label>Estado<select v-model="fund.estado"><option value="borrador">Borrador</option><option value="activo">Activo</option></select></label>
-        <label class="events-check"><input v-model="fund.publico" type="checkbox"> Visible públicamente</label></div>
+      <div class="events-grid">
+        <FormField label="Nombre" required><input v-model="fund.nombre" required maxlength="160"></FormField>
+        <FormField label="Descripción"><textarea v-model="fund.descripcion" rows="2"></textarea></FormField>
+        <FormField label="Imagen"><ImageUpload v-model="fund.imagen" /></FormField>
+        <FormField label="Categoría" required><select v-model="fund.categoria_id" required><option value="" disabled>Seleccionar categoría</option>
+          <option v-for="c in categories" :key="c.id" :value="c.id">{{ c.nombre }}</option></select></FormField>
+        <FormField label="Modalidad" required><select v-model="fund.modalidad" required><option value="fijo">Fijo único</option><option value="escalonado">Fijo escalonado</option>
+          <option value="variable">Variable individual</option><option value="voluntario">Voluntario</option></select></FormField>
+        <FormField v-if="fund.modalidad === 'fijo'" label="Precio único" required><MoneyInput v-model="fund.precio" required /></FormField>
+        <FormField label="Meta"><MoneyInput v-model="fund.meta" /></FormField>
+        <FormField label="Inicio"><input v-model="fund.inicio" type="datetime-local"></FormField>
+        <FormField label="Fin"><input v-model="fund.fin" type="datetime-local"></FormField>
+        <FormField label="Responsable"><select v-model="fund.responsable_id"><option value="">Sin asignar</option>
+          <option v-for="m in members" :key="m.id" :value="m.id">{{ m.nombres }} {{ m.apellidos }}</option></select></FormField>
+        <FormField label="Estado" required><select v-model="fund.estado" required><option value="borrador">Borrador</option><option value="activo">Activo</option></select></FormField>
+        <label class="events-toggle events-span"><input v-model="fund.publico" type="checkbox">
+          <span class="events-toggle-copy"><strong>Visible públicamente</strong><small>El recaudo aparecerá en el portal cuando se publique.</small></span></label>
+      </div>
       <div class="member-dialog-actions"><button class="button" type="button" @click="fundDialog.close()">Cancelar</button>
         <button class="button button-primary" type="submit" :disabled="busy">Crear recaudo</button></div></form></dialog>
 
     <dialog ref="policyDialog" class="member-dialog events-small-dialog"><form v-if="policy" class="access-card space-y-4" @submit.prevent="savePolicy">
       <div class="member-dialog-heading"><h3>Política de reserva</h3><button class="button" type="button" @click="policyDialog.close()">Cerrar</button></div>
       <p>Los cambios aplican a nuevas inscripciones. Cada reserva conserva su plazo original.</p>
-      <label>Modalidad<select v-model="policy.modalidad"><option value="inmediata">Inmediata</option>
+      <FormField label="Modalidad" required><select v-model="policy.modalidad"><option value="inmediata">Inmediata</option>
         <option v-if="selected?.recaudo_id" value="minimo">Por abono mínimo</option>
-        <option v-if="selected?.recaudo_id" value="temporal">Temporal</option></select></label>
-      <label v-if="policy.modalidad !== 'inmediata'">Abono mínimo<input v-model="policy.minimo" type="number" min="0.01" step="0.01" required></label>
-      <label v-if="policy.modalidad === 'temporal'">Plazo en horas<input v-model="policy.horas" type="number" min="1" max="8760" required></label>
-      <label>Motivo del cambio<input v-model="policy.motivo" required maxlength="1000"></label>
+        <option v-if="selected?.recaudo_id" value="temporal">Temporal</option></select></FormField>
+      <FormField v-if="policy.modalidad !== 'inmediata'" label="Abono mínimo" required><MoneyInput v-model="policy.minimo" required /></FormField>
+      <FormField v-if="policy.modalidad === 'temporal'" label="Plazo en horas" required><input v-model="policy.horas" type="number" min="1" max="8760" required></FormField>
+      <FormField label="Motivo del cambio" required><input v-model="policy.motivo" required maxlength="1000"></FormField>
       <section class="events-simulation"><h4>Simular una inscripción</h4>
-        <div class="events-grid"><label>Compromiso<input v-model.number="simulation.compromiso" type="number" min="0" step="0.01"></label>
-          <label>Abonado<input v-model.number="simulation.abonado" type="number" min="0" step="0.01"></label>
-          <label v-if="policy.modalidad === 'temporal'">Horas transcurridas<input v-model.number="simulation.horas" type="number" min="0"></label></div>
+        <div class="events-grid"><FormField label="Compromiso"><MoneyInput v-model="simulation.compromiso" allow-zero /></FormField>
+          <FormField label="Abonado"><MoneyInput v-model="simulation.abonado" allow-zero /></FormField>
+          <FormField v-if="policy.modalidad === 'temporal'" label="Horas transcurridas"><input v-model.number="simulation.horas" type="number" min="0"></FormField></div>
         <p class="events-preview" role="status">{{ preview }}</p></section>
       <div class="member-dialog-actions"><button class="button" type="button" @click="policyDialog.close()">Cancelar</button>
         <button class="button button-primary" type="submit" :disabled="busy">Guardar política</button></div></form></dialog>
 
     <dialog ref="enrollmentDialog" class="member-dialog events-small-dialog"><form class="access-card space-y-4" @submit.prevent="enroll">
       <div class="member-dialog-heading"><h3>Inscripción manual</h3><button class="button" type="button" @click="enrollmentDialog.close()">Cerrar</button></div>
-      <label>Buscar integrante<input v-model="memberSearch" placeholder="Nombre o documento" @input="findMembers"></label>
-      <label>Integrante<select v-model="enrollment.integrante_id" required><option value="">Seleccionar integrante</option>
-        <option v-for="m in members" :key="m.id" :value="m.id">{{ m.nombres }} {{ m.apellidos }} · {{ m.documento }}</option></select></label>
-      <label>Motivo (obligatorio fuera de plazo)<textarea v-model="enrollment.motivo" maxlength="1000"></textarea></label>
+      <FormField label="Buscar integrante"><input v-model="memberSearch" placeholder="Nombre o documento" @input="findMembers"></FormField>
+      <FormField label="Integrante" required><select v-model="enrollment.integrante_id" required><option value="">Seleccionar integrante</option>
+        <option v-for="m in members" :key="m.id" :value="m.id">{{ m.nombres }} {{ m.apellidos }} · {{ m.documento }}</option></select></FormField>
+      <FormField label="Motivo" hint="Obligatorio si inscribes fuera del plazo."><textarea v-model="enrollment.motivo" maxlength="1000"></textarea></FormField>
       <div class="member-dialog-actions"><button class="button" type="button" @click="enrollmentDialog.close()">Cancelar</button>
         <button class="button button-primary" type="submit" :disabled="busy">Inscribir</button></div></form></dialog>
 
     <dialog ref="actionDialog" class="member-dialog events-small-dialog"><form class="access-card space-y-4" @submit.prevent="changeState">
       <div class="member-dialog-heading"><h3>{{ statuses[transition.estado] }} evento</h3><button class="button" type="button" @click="actionDialog.close()">Cerrar</button></div>
       <p v-if="transition.estado === 'cancelado'">La cancelación revoca códigos, cancela inscripciones y libera los cupos; se conserva el historial de abonos.</p>
-      <label>Motivo<input v-model="transition.motivo" required maxlength="1000"></label>
+      <FormField label="Motivo" required><input v-model="transition.motivo" required maxlength="1000"></FormField>
       <div class="member-dialog-actions"><button class="button" type="button" @click="actionDialog.close()">Volver</button>
         <button class="button button-primary" type="submit" :disabled="busy">Confirmar</button></div></form></dialog>
   </section>
