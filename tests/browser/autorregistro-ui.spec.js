@@ -55,6 +55,9 @@ test('autoregistro: formulario accesible, campos intactos y confirmación adulto
   await expect(page.locator('#registration-telefono')).toBeVisible()
   await expect(page.locator('#registration-correo')).toBeVisible()
   await expect(page.getByText('Servicio comunitario')).toBeVisible()
+  await page.locator('#registration-code').focus()
+  await page.keyboard.press('Tab')
+  await expect(page.locator('#registration-document-type')).toBeFocused()
   await fillIdentity(page)
   await page.locator('#registration-telefono').fill('3201234567')
   await page.locator('#registration-correo').fill('persona@example.test')
@@ -125,4 +128,15 @@ test('autoregistro: bloqueo de menores deshabilitados y pantalla de cierre', asy
   await page.reload()
   await expect(page.getByRole('heading', { name: 'El autoregistro no está disponible' })).toBeVisible()
   await expect(page.locator('#registration-code')).toHaveCount(0)
+})
+
+
+test('autoregistro: estado de carga antes de recibir catálogos', async ({ page }) => {
+  await page.route('**/api/v1/public/registro', async route => {
+    await new Promise(resolve => setTimeout(resolve, 800))
+    await route.fulfill({ status: 200, contentType: 'application/json', body: JSON.stringify(config) })
+  })
+  await page.goto('/?view=registro')
+  await expect(page.getByRole('heading', { name: 'Preparando tu registro…' })).toBeVisible()
+  await expect(page.getByRole('heading', { name: 'Completa tu registro' })).toBeVisible()
 })
