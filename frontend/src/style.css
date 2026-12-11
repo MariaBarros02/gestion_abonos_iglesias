@@ -554,3 +554,32 @@ body { background: #f3f6f7; }
 
 .status-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(9rem, 1fr)); gap: 1rem; }
 .status-grid dt { font-weight: 650; }
+
+
+/* RF-041–047: panel financiero responsivo. */
+.payments-panel { display: grid; gap: 1rem; min-width: 0; }
+.payments-panel > .events-heading h2 { font-size: clamp(1.45rem, 2.5vw, 2rem); font-weight: 760; color: var(--brand-primary); }
+.payments-history, .payments-operation { min-width: 0; }
+.payments-panel h3 { font-size: 1.12rem; font-weight: 750; margin-bottom: .9rem; }
+.payments-table-wrap { width: 100%; overflow-x: auto; }
+.payments-table { width: 100%; min-width: 640px; border-collapse: collapse; font-size: .9rem; }
+.payments-table th { text-align: left; font-size: .78rem; color: var(--muted); background: #eef4f2; }
+.payments-table td, .payments-table th { padding: .75rem .8rem; border-bottom: 1px solid var(--line); }
+.payments-table td small { display: block; color: var(--muted); }
+.payments-type { display: inline-block; padding: .2rem .6rem; border-radius: 99px; font-weight: 600; background: #eaf4ef; color: #1f584c; }
+.payments-tabs { display: flex; flex-wrap: wrap; gap: .45rem; margin-bottom: 1rem; }
+.payments-form { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .95rem 1rem; }
+.payments-form > label { min-width: 0; display: grid; align-content: start; gap: .4rem; font-weight: 650; }
+.payments-form input:not([type="checkbox"]), .payments-form select, .payments-form textarea {
+  width: 100%; min-width: 0; min-height: 44px; border: 1px solid #879da3;
+  border-radius: .5rem; padding: .7rem .75rem; background: var(--surface); color: var(--ink);
+}
+.payments-form textarea { resize: vertical; }
+.payments-form input:focus-visible, .payments-form select:focus-visible, .payments-form textarea:focus-visible { outline: 2px solid var(--brand-secondary); outline-offset: 2px; }
+.payments-form .payments-checkbox { display: flex; align-items: center; gap: .65rem; }
+.payments-checkbox input { width: 1.2rem; height: 1.2rem; flex: none; }
+.payments-actions { grid-column: 1 / -1; display: flex; gap: .75rem; flex-wrap: wrap; }
+.payments-note { color: var(--muted); align-self: end; }
+.payments-success { border-radius: .55rem; padding: .9rem 1rem; background: #e6f5e9; color: #1b5c32; font-weight: 650; }
+.payments-link { font-size: .8rem; padding: .35rem .55rem; }
+@media (max-width: 720px) { .payments-form { grid-template-columns: minmax(0, 1fr); } .payments-panel .access-card { padding: 1rem; } }
