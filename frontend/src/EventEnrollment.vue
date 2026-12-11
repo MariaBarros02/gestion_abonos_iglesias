@@ -79,13 +79,13 @@ onUnmounted(() => {
 <template>
   <main id="contenido" class="enrollment-page" tabindex="-1">
     <div class="page-width">
-      <nav class="enrollment-breadcrumb" aria-label="Ruta de navegación">
-        <a href="/">Portal público</a><span aria-hidden="true">/</span><span>Inscripción a evento</span>
-      </nav>
-      <header class="enrollment-intro">
-        <span class="enrollment-eyebrow">EVENTOS DE LA COMUNIDAD</span>
-        <h1>Un encuentro que vale la pena vivir</h1>
-        <p>Descubre los detalles del evento y confirma tu participación en unos sencillos pasos.</p>
+      <header class="enrollment-intro enrollment-intro-refined">
+        <div class="enrollment-intro-copy">
+          <span class="enrollment-eyebrow"><span aria-hidden="true">✦</span> EVENTOS DE LA COMUNIDAD</span>
+          <h1>Tu próximo encuentro comienza aquí.</h1>
+          <p>Conoce el evento, revisa sus condiciones y completa tu inscripción con tranquilidad.</p>
+        </div>
+        <a class="enrollment-back-link" href="/"><span aria-hidden="true">←</span> Volver a eventos</a>
       </header>
       <div v-if="busy && !event" class="enrollment-status info-panel" role="status" aria-live="polite">
         <span class="enrollment-spinner" aria-hidden="true"></span><h2>Preparando tu inscripción…</h2>
@@ -105,11 +105,12 @@ onUnmounted(() => {
               <div class="enrollment-cover" :class="{ 'enrollment-cover-placeholder': !event.tiene_imagen }">
                 <img v-if="event.tiene_imagen" :src="`/api/v1/public/eventos/${eventId}/imagen`" :alt="`Imagen de ${event.nombre}`">
                 <span v-else class="enrollment-cover-mark" aria-hidden="true">✦</span>
-                <div class="enrollment-cover-label">Inscripción abierta</div>
+                <div class="enrollment-cover-label"><span aria-hidden="true">●</span> Inscripción abierta</div>
               </div>
               <div class="enrollment-card-body">
-                <p class="enrollment-overline">ENCUENTRO Y PARTICIPACIÓN</p>
+                <p class="enrollment-overline">UN ESPACIO PARA CONECTAR</p>
                 <h2>{{ event.nombre }}</h2>
+                <p v-if="event.descripcion?.trim()" class="enrollment-event-excerpt">{{ event.descripcion }}</p>
                 <div class="enrollment-highlights">
                   <div><span class="enrollment-highlight-icon" aria-hidden="true">◷</span><div><strong>Periodo de inscripción</strong>
                     <span>{{ new Date(event.inscripcion_inicio).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) }} al
@@ -134,9 +135,13 @@ onUnmounted(() => {
             </section>
           </div>
           <section class="enrollment-form-card" aria-labelledby="enrollment-form-heading">
-            <div class="enrollment-form-header"><span class="enrollment-step">01 / 01</span><span class="enrollment-step-label">REGISTRO</span></div>
+            <div class="enrollment-form-header">
+              <span class="enrollment-step">INSCRIPCIÓN EN LÍNEA</span>
+              <span class="enrollment-step-label"><span aria-hidden="true">●</span> FORMULARIO SEGURO</span>
+            </div>
             <h2 id="enrollment-form-heading">Reserva tu participación</h2>
-            <p class="enrollment-form-copy">Identifícate como integrante de la comunidad y utiliza el código compartido para este evento.</p>
+            <p class="enrollment-form-copy">Identifícate como integrante y utiliza el código que recibiste para confirmar tu solicitud.</p>
+            <div class="enrollment-form-progress" aria-hidden="true"><span></span><span></span><span></span></div>
             <form class="enrollment-form-fields" @submit.prevent="submit">
               <FormField label="Tipo de documento" required>
                 <select v-model="form.tipo_documento_id" required>
@@ -151,7 +156,7 @@ onUnmounted(() => {
                 <input v-model.trim="form.codigo" required minlength="6" maxlength="32" autocomplete="off" placeholder="Código de inscripción">
               </FormField>
               <div class="enrollment-security">
-                <span aria-hidden="true">◎</span><span>Por seguridad, verificaremos tu información antes de confirmar la solicitud.</span>
+                <span class="enrollment-security-icon" aria-hidden="true">✓</span><span>Tu información se utiliza para validar la inscripción de forma segura.</span>
               </div>
               <label class="enrollment-confirmation"><input v-model="form.acepta" type="checkbox" required>
                 <span>Confirmo mi inscripción y acepto las condiciones del evento y la política de reserva indicada.</span>
