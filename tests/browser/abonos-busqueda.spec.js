@@ -1,0 +1,77 @@
+import { expect, test } from '@playwright/test'
+
+test('abonos: buscador único por columnas, limpieza y paginación en escritorio y móvil', async ({ page }) => {
+  await page.route('**/api/v1/auth/sesion', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ id: 11, rol: 'pastoral', nombre: 'Pastoral de prueba' }),
+  }))
+  await page.route('**/api/v1/admin/abonos/catalogos', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ moneda: 'COP', zona: 'America/Bogota',
+      recaudos: [], participantes: [], integrantes: [], medios: [] }),
+  }))
+  const movements = [
+    { id: 300, beneficiario: 'María José Muñoz', recaudo: 'Retiro de mujeres', recaudo_descripcion: 'Actividad espiritual',
+      monto: '80000', tipo: 'abono', fecha_recepcion: '2020-01-05' },
+    { id: 299, beneficiario: 'Ana Pérez', recaudo: 'Retiro de adultos', recaudo_descripcion: 'Encuentro familiar',
+      monto: '10000', tipo: 'devolucion', fecha_recepcion: '2020-01-06' },
+    ...Array.from({ length: 123 }, (_, index) => ({
+      id: 298 - index, beneficiario: 'Persona de prueba', recaudo: 'Recaudo ordinario',
+      recaudo_descripcion: 'General', monto: '5000', tipo: 'abono', fecha_recepcion: '2020-02-20',
+    })),
+  ].map(item => ({ ...item, moneda: 'COP',
+    registrado: '2026-12-01T12:30:00-05:00', precision_recepcion: 'EXACT', participante_id: 4 }))
+  const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
+  let requests = 0
+  await page.route('**/api/v1/admin/abonos/movimientos?**', route => {
+    requests++
+    const { searchParams } = new URL(route.request().url())
+    const q = normalize(searchParams.get('q') || '').trim()
+    const available = movements.filter(item => {
+      const text = [item.beneficiario, item.recaudo, item.recaudo_descripcion,
+        item.tipo, item.tipo === 'devolucion' ? 'devolución' : '',
+        item.fecha_recepcion, '05/01/2020', '01/12/2026',
+        item.monto === '80000' ? '80.000,00' : '5.000,00'].map(normalize).join(' ')
+      return !q || text.includes(q)
+    })
+    const offset = Number(searchParams.get('offset') || 0)
+    const limit = Number(searchParams.get('limite') || 100)
+    return route.fulfill({ status: 200, contentType: 'application/json',
+      body: JSON.stringify({ total: available.length, items: available.slice(offset, offset + limit) }) })
+  })
+  await page.goto('/admin/abonos')
+  const search = page.getByRole('searchbox', { name: /Buscar movimientos/ })
+  await expect(search).toBeVisible()
+  await expect(page.locator('.payments-result-count')).toContainText('125 movimientos')
+  const area = page.locator('.payments-history ' +
+    (test.info().project.name === 'mobile' ? '.payments-mobile-cards' : '.payments-table-wrap'))
+  await search.fill('maria jose')
+  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(area.getByText('María José Muñoz')).toBeVisible()
+
+  await search.fill('espiritual')
+  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await search.fill('80.000,00')
+  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await search.fill('DEVOLUCION')
+  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(area.locator('.payments-type--refund')).toBeVisible()
+
+  await search.fill('2020-01-06')
+  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await search.fill('no existe ese movimiento')
+  await expect(page.locator('.payments-result-count')).toContainText('0 movimientos')
+  await expect(area.getByText('No se encontraron movimientos que coincidan con la búsqueda')).toBeVisible()
+
+  await page.getByRole('button', { name: 'Limpiar búsqueda' }).click()
+  await expect(search).toHaveValue('')
+  await expect(page.locator('.payments-result-count')).toContainText('125 movimientos')
+  const pagination = page.getByRole('navigation', { name: 'Páginas de movimientos' })
+  await expect(pagination).toContainText('Mostrando 1–100 de 125')
+  await pagination.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(pagination).toContainText('Mostrando 101–125 de 125')
+  await search.fill('maria')
+  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(pagination).toHaveCount(0)
+  expect(requests).toBeLessThan(22)
+})
