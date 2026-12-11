@@ -219,7 +219,7 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
       </div>
       <form class="payments-form" @submit.prevent="save">
         <template v-if="mode === 'registrar'">
-          <label>Recaudo <select v-model="form.recaudo_id" required @change="form.participante_id = ''">
+          <label>Recaudo <select aria-label="Recaudo" v-model="form.recaudo_id" required @change="form.participante_id = ''">
             <option value="">Seleccionar recaudo</option>
             <option v-for="r in catalog.recaudos" :key="r.id" :value="r.id">{{ r.nombre }} ({{ r.modalidad }})</option>
           </select></label>
