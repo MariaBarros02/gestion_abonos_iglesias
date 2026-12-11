@@ -838,3 +838,11 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   .payments-history .payments-table tbody tr:has(td[colspan]) { display: block; }
   .payments-history .payments-table td[colspan]::before { display: none; }
 }
+
+
+/* Evita que el desplazamiento animado desplace controles bajo la navegación del panel
+   cuando se vuelve desde un dialog; el scroll suave se mantiene en el portal. */
+@media (max-width: 800px) {
+  html:has(.workspace-shell) { scroll-behavior: auto; }
+  .payments-history .payments-table .payments-link { scroll-margin-block: 5rem; }
+}
