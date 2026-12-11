@@ -170,10 +170,10 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
           <thead><tr><th>ID</th><th>Beneficiario</th><th>Recaudo</th><th>Monto</th><th>Tipo</th><th>Fecha</th><th>Acciones</th></tr></thead>
           <tbody>
             <tr v-for="item in rows" :key="item.id">
-              <td>#{{ item.id }}</td><td>{{ item.beneficiario || 'Donación general' }}</td><td>{{ item.recaudo }}</td>
-              <td>{{ amount(item.monto) }} {{ item.moneda }}</td><td><span class="payments-type">{{ item.tipo.replaceAll('_', ' ') }}</span></td>
-              <td>{{ item.fecha_recepcion || '—' }}<small v-if="item.precision_recepcion === 'DATE_ONLY'">Hora no conocida</small></td>
-              <td><button v-if="sources.some(s => s.id === item.id)" class="button payments-link" type="button" @click="openManager('devolver', item)">Gestionar</button></td>
+              <td data-label="ID">#{{ item.id }}</td><td data-label="Beneficiario">{{ item.beneficiario || 'Donación general' }}</td><td data-label="Recaudo">{{ item.recaudo }}</td>
+              <td data-label="Monto">{{ amount(item.monto) }} {{ item.moneda }}</td><td data-label="Tipo"><span class="payments-type">{{ item.tipo.replaceAll('_', ' ') }}</span></td>
+              <td data-label="Fecha">{{ item.fecha_recepcion || '—' }}<small v-if="item.precision_recepcion === 'DATE_ONLY'">Hora no conocida</small></td>
+              <td data-label="Acciones"><button v-if="sources.some(s => s.id === item.id)" class="button payments-link" type="button" @click="openManager('devolver', item)">Gestionar</button></td>
             </tr>
             <tr v-if="!rows.length"><td colspan="7">{{ pending ? 'Cargando movimientos…' : 'No existen movimientos registrados.' }}</td></tr>
           </tbody>
