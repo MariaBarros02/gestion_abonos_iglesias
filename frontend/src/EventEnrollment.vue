@@ -77,28 +77,99 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <main id="contenido" class="page-width access-panel access-panel-wide" tabindex="-1">
-    <h1>Inscripción a evento</h1>
-    <ActionNotice v-if="error" code="sessionFailed">{{ error }}</ActionNotice>
-    <section v-if="done" class="info-panel access-card space-y-3" role="status">
-      <h2>Inscripción confirmada</h2><p>Tu inscripción se registró en el sistema.</p>
-      <a href="/" class="button button-primary">Volver al portal</a>
-    </section>
-    <form v-else-if="event" class="info-panel access-card space-y-4" @submit.prevent="submit">
-      <img v-if="event.tiene_imagen" class="event-enrollment-image" :src="`/api/v1/public/eventos/${eventId}/imagen`" :alt="`Imagen de ${event.nombre}`">
-      <h2>{{ event.nombre }}</h2><p>{{ event.descripcion }}</p>
-      <p>Inscripciones: {{ new Date(event.inscripcion_inicio).toLocaleString('es-CO') }} – {{ new Date(event.inscripcion_fin).toLocaleString('es-CO') }}</p>
-      <p v-if="event.recaudo">Recaudo: {{ event.recaudo }} · Precio: {{ event.precio ?? 'Según modalidad' }}</p>
-      <p>Reserva: {{ { inmediata: 'cupo inmediato', minimo: 'por abono mínimo', temporal: 'temporal' }[event.reserva?.modalidad] || 'inmediata' }}<template v-if="event.reserva?.minimo"> · Mínimo {{ event.reserva.minimo }}</template><template v-if="event.reserva?.horas"> · {{ event.reserva.horas }} horas</template></p>
-      <div class="events-grid"><FormField label="Tipo de documento" required><select v-model="form.tipo_documento_id" required><option value="">Seleccionar</option>
-        <option v-for="type in event.tipos_documento" :key="type.id" :value="type.id">{{ type.nombre }}</option></select></FormField>
-        <FormField label="Número de documento" required><input v-model.trim="form.documento" required maxlength="80"></FormField>
-        <FormField label="Código del evento" required><input v-model.trim="form.codigo" required minlength="6" maxlength="32" autocomplete="off"></FormField></div>
-      <label class="events-consent"><input v-model="form.acepta" type="checkbox" required> Confirmo mi inscripción y las condiciones del evento.</label>
-      <div ref="captchaElement"></div>
-      <button class="button button-primary" type="submit" :disabled="busy || !captcha">Confirmar inscripción</button>
-    </form>
-    <p v-else-if="busy" role="status">Cargando evento…</p>
-    <a v-else href="/" class="button">Volver al portal</a>
+  <main id="contenido" class="enrollment-page" tabindex="-1">
+    <div class="page-width">
+      <nav class="enrollment-breadcrumb" aria-label="Ruta de navegación">
+        <a href="/">Portal público</a><span aria-hidden="true">/</span><span>Inscripción a evento</span>
+      </nav>
+      <header class="enrollment-intro">
+        <span class="enrollment-eyebrow">EVENTOS DE LA COMUNIDAD</span>
+        <h1>Un encuentro que vale la pena vivir</h1>
+        <p>Descubre los detalles del evento y confirma tu participación en unos sencillos pasos.</p>
+      </header>
+      <div v-if="busy && !event" class="enrollment-status info-panel" role="status" aria-live="polite">
+        <span class="enrollment-spinner" aria-hidden="true"></span><h2>Preparando tu inscripción…</h2>
+        <p>Estamos consultando los datos y las condiciones del evento.</p>
+      </div>
+      <div v-else-if="done" class="enrollment-status enrollment-complete info-panel" role="status">
+        <span class="enrollment-status-icon" aria-hidden="true">✓</span>
+        <h2>¡Tu inscripción fue registrada!</h2>
+        <p>Hemos guardado tu solicitud correctamente. Recuerda que la confirmación del cupo depende de la política de reserva del evento.</p>
+        <a href="/" class="button button-primary">Volver al portal</a>
+      </div>
+      <template v-else-if="event">
+        <div v-if="error" class="minor-modal-error enrollment-alert" role="alert">{{ error }}</div>
+        <div class="enrollment-layout">
+          <div class="enrollment-information">
+            <section class="enrollment-event-card">
+              <div class="enrollment-cover" :class="{ 'enrollment-cover-placeholder': !event.tiene_imagen }">
+                <img v-if="event.tiene_imagen" :src="`/api/v1/public/eventos/${eventId}/imagen`" :alt="`Imagen de ${event.nombre}`">
+                <span v-else class="enrollment-cover-mark" aria-hidden="true">✦</span>
+                <div class="enrollment-cover-label">Inscripción abierta</div>
+              </div>
+              <div class="enrollment-card-body">
+                <p class="enrollment-overline">ENCUENTRO Y PARTICIPACIÓN</p>
+                <h2>{{ event.nombre }}</h2>
+                <div class="enrollment-highlights">
+                  <div><span class="enrollment-highlight-icon" aria-hidden="true">◷</span><div><strong>Periodo de inscripción</strong>
+                    <span>{{ new Date(event.inscripcion_inicio).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) }} al
+                    {{ new Date(event.inscripcion_fin).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) }}</span></div></div>
+                  <div><span class="enrollment-highlight-icon" aria-hidden="true">▣</span><div><strong>Reserva del cupo</strong>
+                    <span>{{ { inmediata: 'Cupo inmediato', minimo: 'Por abono mínimo', temporal: 'Reserva temporal' }[event.reserva?.modalidad] || 'Inmediata' }}
+                      <template v-if="event.reserva?.minimo"> · Mínimo: {{ event.reserva.minimo }}</template>
+                      <template v-if="event.reserva?.horas"> · {{ event.reserva.horas }} horas</template></span></div></div>
+                  <div v-if="event.recaudo"><span class="enrollment-highlight-icon" aria-hidden="true">◈</span>
+                    <div><strong>Recaudo asociado</strong><span>{{ event.recaudo }} · {{ event.precio ?? 'Precio según modalidad' }}</span></div></div>
+                </div>
+              </div>
+            </section>
+            <section class="enrollment-description-card" aria-labelledby="enrollment-about-heading">
+              <p class="enrollment-overline">CONOCE MÁS</p>
+              <h2 id="enrollment-about-heading">Acerca de este evento</h2>
+              <p class="enrollment-description">{{ event.descripcion?.trim() || 'Próximamente compartiremos más detalles sobre este encuentro. Consulta las condiciones de inscripción y confirma tu participación.' }}</p>
+              <div v-if="event.recaudo" class="enrollment-fund-description">
+                <h3>Sobre el recaudo: {{ event.recaudo }}</h3>
+                <p>{{ event.recaudo_descripcion?.trim() || 'Este evento tiene un recaudo asociado. Consulta el precio y la política de reserva antes de continuar.' }}</p>
+              </div>
+            </section>
+          </div>
+          <section class="enrollment-form-card" aria-labelledby="enrollment-form-heading">
+            <div class="enrollment-form-header"><span class="enrollment-step">01 / 01</span><span class="enrollment-step-label">REGISTRO</span></div>
+            <h2 id="enrollment-form-heading">Reserva tu participación</h2>
+            <p class="enrollment-form-copy">Identifícate como integrante de la comunidad y utiliza el código compartido para este evento.</p>
+            <form class="enrollment-form-fields" @submit.prevent="submit">
+              <FormField label="Tipo de documento" required>
+                <select v-model="form.tipo_documento_id" required>
+                  <option value="">Selecciona tu documento</option>
+                  <option v-for="type in event.tipos_documento" :key="type.id" :value="type.id">{{ type.nombre }}</option>
+                </select>
+              </FormField>
+              <FormField label="Número de documento" required>
+                <input v-model.trim="form.documento" required maxlength="80" autocomplete="off" placeholder="Ingresa tu número de documento">
+              </FormField>
+              <FormField label="Código del evento" required>
+                <input v-model.trim="form.codigo" required minlength="6" maxlength="32" autocomplete="off" placeholder="Código de inscripción">
+              </FormField>
+              <div class="enrollment-security">
+                <span aria-hidden="true">◎</span><span>Por seguridad, verificaremos tu información antes de confirmar la solicitud.</span>
+              </div>
+              <label class="enrollment-confirmation"><input v-model="form.acepta" type="checkbox" required>
+                <span>Confirmo mi inscripción y acepto las condiciones del evento y la política de reserva indicada.</span>
+              </label>
+              <div ref="captchaElement" class="enrollment-captcha" aria-label="Verificación de seguridad"></div>
+              <button class="button button-primary enrollment-submit" type="submit" :disabled="busy || !captcha">
+                {{ busy ? 'Validando inscripción…' : 'Confirmar inscripción' }} <span aria-hidden="true">→</span>
+              </button>
+              <p class="enrollment-footnote">Tu inscripción se confirma en el sistema; la asignación del cupo depende de la disponibilidad y las condiciones aplicables.</p>
+            </form>
+          </section>
+        </div>
+      </template>
+      <div v-else class="enrollment-status info-panel" role="alert">
+        <h2>No pudimos mostrar este evento</h2>
+        <p>{{ error || 'Es posible que la inscripción no esté disponible o que el evento haya finalizado.' }}</p>
+        <a href="/" class="button button-primary">Volver al portal público</a>
+      </div>
+    </div>
   </main>
 </template>
