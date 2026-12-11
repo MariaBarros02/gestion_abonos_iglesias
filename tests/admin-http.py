@@ -198,6 +198,42 @@ assert TEST_PASSWORD not in json.dumps(audit) and pastoral not in json.dumps(aud
 request(path, 200, method="PATCH", cookie=pastoral, csrf=True,
         body={"publico": True, "publicado": False})
 
+# The unified activity form creates standalone funds and paid events atomically.
+category, = [item for item in request("/admin/catalogos/categorias", 200, cookie=pastoral)[0]
+             if item["nombre"] == "Prueba categorias"]
+activity_now = datetime.now(timezone.utc)
+fund_dates = {"inicio": (activity_now - timedelta(minutes=2)).isoformat(),
+              "fin": (activity_now + timedelta(days=4)).isoformat()}
+fund_data = {"nombre": "Recaudo unificado de prueba", "categoria_id": category["id"],
+             "modalidad": "fijo", "precio": "15000.00", "estado": "activo",
+             "publico": True, "publicado": True, **fund_dates}
+standalone, _ = request("/admin/recaudos", 201, method="POST", cookie=pastoral, csrf=True, body=fund_data)
+assert request(f"/admin/recaudos/{standalone['id']}", 200, cookie=pastoral)[0]["nombre"] == fund_data["nombre"]
+request(f"/admin/recaudos/{standalone['id']}", 200, method="PUT", cookie=pastoral, csrf=True,
+        body={**fund_data, "descripcion": "Actualizado desde el formulario único"})
+paid_event = {"nombre": "Evento unificado de prueba", "inicio": (activity_now + timedelta(days=2)).isoformat(),
+              "fin": (activity_now + timedelta(days=3)).isoformat(),
+              "inscripcion_inicio": activity_now.isoformat(),
+              "inscripcion_fin": (activity_now + timedelta(days=2)).isoformat(),
+              "publico": False, "publicado": False,
+              "recaudo_datos": {**fund_data, "nombre": "Recaudo del evento unificado", "publico": False,
+                                "publicado": False}}
+created, _ = request("/admin/eventos", 201, method="POST", cookie=pastoral, csrf=True, body=paid_event)
+unified, _ = request("/admin/eventos/gestion?limite=50", 200, cookie=pastoral)
+event_row, = [item for item in unified["items"] if item["tipo"] == "evento" and item["id"] == created["id"]]
+assert event_row["recaudo_id"] and event_row["estado"] == "activo"
+assert any(item["tipo"] == "recaudo" and item["id"] == standalone["id"] for item in unified["items"])
+assert not any(item["tipo"] == "recaudo" and item["id"] == event_row["recaudo_id"] for item in unified["items"])
+public_activities, _ = request("/public/eventos", 200)
+assert any(item["tipo"] == "recaudo" and item["id"] == standalone["id"] for item in public_activities["items"])
+old = {"inicio": (activity_now - timedelta(days=3)).isoformat(),
+       "fin": (activity_now - timedelta(days=2)).isoformat()}
+request("/admin/eventos", 409, method="POST", cookie=pastoral, csrf=True,
+        body={**paid_event, **old, "nombre": "Evento rechazado", "recaudo_datos": {**fund_data, **old,
+              "nombre": "Recaudo que debe revertirse"}})
+unified, _ = request("/admin/eventos/gestion?limite=50", 200, cookie=pastoral)
+assert not any(item["nombre"] in ("Evento rechazado", "Recaudo que debe revertirse") for item in unified["items"])
+
 assert request("/public/politica-privacidad", 200)[0] is None
 for version in ("v1", "v2"):
     request("/admin/politicas-privacidad", 201, method="POST", cookie=pastoral, csrf=True,

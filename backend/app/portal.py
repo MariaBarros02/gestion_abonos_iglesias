@@ -31,8 +31,9 @@ class Publicacion(BaseModel):
 
 
 class Evento(Publicacion):
-    inicio: AwareDatetime
-    fin: AwareDatetime
+    tipo: str
+    inicio: AwareDatetime | None
+    fin: AwareDatetime | None
     es_de_pago: bool
     precio_publico: Decimal | None
     inscripcion_abierta: bool
@@ -77,8 +78,11 @@ def logo(request: Request):
 def eventos(request: Request, limite: Limite = 20, offset: Offset = 0):
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         rows = connection.execute(
-            "SELECT id, nombre, descripcion, inicio, fin, es_de_pago, precio_publico, inscripcion_abierta, tiene_imagen "
-            "FROM portal.eventos ORDER BY inicio, id LIMIT %s OFFSET %s",
+            "SELECT * FROM (SELECT id, nombre, descripcion, inicio, fin, es_de_pago, precio_publico, inscripcion_abierta, "
+            "tiene_imagen, 'evento'::text AS tipo FROM portal.eventos UNION ALL "
+            "SELECT id, nombre, descripcion, inicio, fin, true AS es_de_pago, precio_publico, false AS inscripcion_abierta, "
+            "tiene_imagen, 'recaudo'::text AS tipo FROM portal.recaudos) actividades "
+            "ORDER BY inicio NULLS LAST, id LIMIT %s OFFSET %s",
             (limite + 1, offset),
         ).fetchall()
     return paginate(rows, limite, offset)

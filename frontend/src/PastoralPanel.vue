@@ -4,7 +4,6 @@ import { ref, watch } from 'vue'
 import AccountManagement from './AccountManagement.vue'
 import AuditPanel from './AuditPanel.vue'
 import EventsPanel from './EventsPanel.vue'
-import FundCreate from './FundCreate.vue'
 import CodesPanel from './CodesPanel.vue'
 import InstitutionSettings from './InstitutionSettings.vue'
 import { t } from './i18n.js'
@@ -112,7 +111,6 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
     <ActionNotice v-else-if="error" :code="error">{{ t(error) }}</ActionNotice>
     <p v-else-if="!['usuarios', 'institucion', 'codigos', 'auditoria', 'eventos'].includes(section) && !items.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
 
-    <FundCreate v-if="section === 'recaudos'" @created="selectSection('recaudos')" @session-ended="emit('session-ended')" />
     <AccountManagement v-if="section === 'usuarios'" :account-id="accountId" @session-ended="emit('session-ended')" />
     <InstitutionSettings v-else-if="section === 'institucion'" @session-ended="emit('session-ended')"
       @institution-changed="emit('institution-changed')" />

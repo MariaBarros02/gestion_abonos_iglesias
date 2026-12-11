@@ -455,6 +455,8 @@ body { background: #f3f6f7; }
 .events-form-details[open] > summary { border-bottom: 1px solid #dce8e5; }
 .events-form-details > .events-grid, .events-form-details > .form-field, .events-form-details > p { margin: .8rem 1rem; }
 .events-form-details > p { color: var(--ink-muted); font-size: .84rem; }
+.events-publication { display: flex; align-items: center; gap: .75rem; padding: .8rem; border: 1px solid #b7ccca; border-radius: .65rem; background: #f9fbfa; cursor: pointer; }
+.events-publication:has(input:checked) { border-color: var(--brand-secondary); background: #eaf6f3; }
 .events-initial-members .multi-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .65rem; max-height: 19rem; padding: .7rem; }
 .events-initial-members .multi-choice-option { display: flex; align-items: center; gap: .7rem; min-width: 0; padding: .7rem .8rem; border: 1px solid #b7ccca; border-radius: .55rem; background: var(--surface); cursor: pointer; font-size: .85rem; font-weight: 600; }
 .events-initial-members .multi-choice-option--selected { border-color: var(--brand-secondary); background: #e7f4f0; }

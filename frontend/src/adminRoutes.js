@@ -10,7 +10,7 @@ export const ADMIN_PAGES = {
     { path: '/admin/integrantes', label: 'members', module: 'members' },
     { path: '/admin/menores', label: 'minorAuthorization', module: 'minors' },
     ...[
-      ['eventos', 'eventsNav'], ['recaudos', 'campaignsAdmin'], ['politicas-privacidad', 'privacy'],
+      ['eventos', 'eventsNav'], ['politicas-privacidad', 'privacy'],
       ['usuarios', 'users'], ['institucion', 'institution'], ['codigos', 'codes'], ['auditoria', 'audit'],
     ].map(([tab, label]) => ({ path: `/admin/pastoral/${tab}`, label, module: 'pastoral', tab })),
   ],

@@ -11,6 +11,7 @@ import { formatMoney } from './money.js'
 const emit = defineEmits(['session-ended'])
 const events = ref([])
 const funds = ref([])
+const categories = ref([])
 const members = ref([])
 const memberSearch = ref('')
 let searchTimer
@@ -38,8 +39,8 @@ const policyDialog = ref(null)
 const actionDialog = ref(null)
 const enrollmentDialog = ref(null)
 const columns = [
-  { key: 'nombre', label: 'Evento' }, { key: 'fecha', label: 'Fecha' },
-  { key: 'estado', label: 'Estado' }, { key: 'cupo', label: 'Cupos' },
+  { key: 'nombre', label: 'Actividad' }, { key: 'tipo', label: 'Tipo' }, { key: 'fecha', label: 'Inicio' },
+  { key: 'estado', label: 'Estado' }, { key: 'cupo', label: 'Participación' },
   { key: 'actions', label: 'Acciones' },
 ]
 const statuses = { borrador: 'Borrador', activo: 'Activo', finalizado: 'Finalizado', cancelado: 'Cancelado', archivado: 'Archivado' }
@@ -51,8 +52,7 @@ const eligibleOptions = computed(() => {
   return choices
 })
 const currency = value => value == null ? '—' : `$ ${formatMoney(value)} COP`
-const availableFunds = computed(() => [...funds.value, ...events.value.filter(e => e.recaudo_id).map(e => ({ id: e.recaudo_id, nombre: e.recaudo }))]
-  .filter((f, index, all) => all.findIndex(x => x.id === f.id) === index))
+const availableFunds = computed(() => funds.value)
 const visibleEnrollments = computed(() => detail.value?.inscripciones?.slice(enrollmentPage.value * 10, enrollmentPage.value * 10 + 10) || [])
 const dateLabel = value => value ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
 const localDate = value => value ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''
@@ -76,6 +76,10 @@ async function api(path, method = 'GET', data) {
       motivo_requerido: 'Ingresa un motivo.', transicion_invalida: 'Este cambio de estado no está permitido.',
       recaudo_o_fecha_invalida: 'El recaudo debe estar activo y la fecha del evento vigente.',
       politica_invalida: 'Revisa los valores de la política de reserva.', evento_no_disponible: 'El evento no está activo.',
+      recaudo_invalido: 'Revisa la categoría y el responsable del recaudo.',
+      catalogo_invalido: 'La categoría o el responsable no están disponibles.',
+      estado_invalido: 'Este cambio de estado no está permitido.',
+      precio_con_participantes: 'No se puede cambiar la modalidad o el precio cuando ya hay participantes.',
     }
     throw new Error(messages[String(detail).split(':')[0]] || (Array.isArray(detail) ? 'Revisa los datos del formulario.' : String(detail)))
   }
@@ -92,20 +96,21 @@ async function run(task) {
 }
 
 async function load(page = 0) {
-  const result = await api(`eventos?limite=10&offset=${page}`)
-  events.value = result.items
+  const result = await api(`eventos/gestion?limite=10&offset=${page}`)
+  events.value = result.items.map(item => ({ ...item, clave: `${item.tipo}:${item.id}` }))
   offset.value = page
   next.value = result.siguiente_offset
-  if (selected.value) {
-    selected.value = events.value.find(e => e.id === selected.value.id) || selected.value
+  if (selected.value?.tipo === 'evento') {
+    selected.value = events.value.find(e => e.tipo === 'evento' && e.id === selected.value.id) || selected.value
     detail.value = await api(`eventos/${selected.value.id}`)
   }
 }
 async function catalogs() {
-  const [fundList, memberPage] = await Promise.all([
-    api('recaudos/disponibles'), api('integrantes?limite=50&offset=0'),
+  const [fundList, memberPage, categoryList] = await Promise.all([
+    api('recaudos/disponibles'), api('integrantes?limite=50&offset=0'), api('catalogos/categorias'),
   ])
   funds.value = fundList
+  categories.value = categoryList.filter(item => item.activo)
   members.value = memberPage.items.filter(x => x.estado === 'activo')
 }
 function findMembers() {
@@ -148,27 +153,74 @@ function keepEventSectionOpen(event) {
   })
 }
 
-function openEvent(event = null) {
-  form.value = event ? {
-    ...event, inicio: localDate(event.inicio), fin: localDate(event.fin),
-    inscripcion_inicio: localDate(event.inscripcion_inicio), inscripcion_fin: localDate(event.inscripcion_fin),
-    elegibles: [...(detail.value?.elegibles || [])], inscritos_iniciales: [], generos: [...(event.generos || [])],
+function fundFields(source = {}) {
+  return { categoria_id: source.categoria_id || '', modalidad: source.modalidad || 'fijo',
+    precio: source.precio ?? '', meta: source.meta ?? '', responsable_id: source.responsable_id || '',
+    permanente: Boolean(source.permanente) }
+}
+async function openEvent(item = null) {
+  error.value = ''
+  let fund = item?.tipo === 'recaudo' ? item : null
+  if (item?.tipo === 'evento' && item.recaudo_id) {
+    try { fund = await api(`recaudos/${item.recaudo_id}`) }
+    catch (e) { error.value = e.message; return }
+  }
+  form.value = item ? {
+    ...item, tipo: item.tipo || 'evento', inicio: localDate(item.inicio), fin: localDate(item.fin),
+    inscripcion_inicio: localDate(item.inscripcion_inicio), inscripcion_fin: localDate(item.inscripcion_fin),
+    elegibles: [...(detail.value?.elegibles || [])], inscritos_iniciales: [], generos: [...(item.generos || [])],
+    financiacion: item.tipo === 'evento' && item.recaudo_id ? 'vinculado' : 'gratis',
+    fondo: fundFields(fund),
   } : {
-    id: null, nombre: '', descripcion: '', imagen: null, inicio: '', fin: '', inscripcion_inicio: localDate(new Date()),
-    inscripcion_fin: '', recaudo_id: '', capacidad: '', edad_min: '', edad_max: '',
-    generos: [], elegibles: [], inscritos_iniciales: [], publicado: false, autoinscripcion: false,
-    seleccion_individual: false,
+    id: null, tipo: 'evento', nombre: '', descripcion: '', imagen: null, inicio: '', fin: '',
+    inscripcion_inicio: localDate(new Date()), inscripcion_fin: '', recaudo_id: null, capacidad: '',
+    edad_min: '', edad_max: '', generos: [], elegibles: [], inscritos_iniciales: [],
+    publicado: false, autoinscripcion: false, seleccion_individual: false, financiacion: 'gratis',
+    fondo: fundFields(),
   }
   eventDialog.value?.showModal()
 }
+function fundPayload() {
+  const source = form.value
+  const isEvent = source.tipo === 'evento'
+  return { nombre: source.nombre, descripcion: source.descripcion, imagen: source.imagen,
+    categoria_id: Number(source.fondo.categoria_id), responsable_id: source.fondo.responsable_id || null,
+    modalidad: source.fondo.modalidad, precio: source.fondo.modalidad === 'fijo' ? source.fondo.precio : null,
+    meta: source.fondo.meta || null,
+    inicio: toUtc(isEvent ? source.inscripcion_inicio : source.inicio),
+    fin: toUtc(isEvent ? source.fin : source.fin),
+    estado: 'activo', publico: Boolean(source.publicado), publicado: Boolean(source.publicado),
+    permanente: !isEvent && source.fondo.permanente }
+}
 async function saveEvent() {
+  const invalid = [...eventDialog.value.querySelectorAll('input, select, textarea')]
+    .find(field => field.willValidate && !field.checkValidity())
+  if (invalid) {
+    invalid.closest('.events-form-details')?.setAttribute('open', '')
+    await nextTick()
+    invalid.focus()
+    invalid.reportValidity()
+    return
+  }
   await run(async () => {
+    if (new Date(form.value.fin) <= new Date(form.value.inicio)) throw new Error('La fecha final debe ser posterior al inicio.')
+    if (form.value.tipo === 'recaudo') {
+      await api(form.value.id ? `recaudos/${form.value.id}` : 'recaudos', form.value.id ? 'PUT' : 'POST', fundPayload())
+      eventDialog.value.close()
+      await load(0)
+      await catalogs()
+      return
+    }
+    if (new Date(form.value.inscripcion_fin || form.value.inicio) <= new Date(form.value.inscripcion_inicio))
+      throw new Error('El fin de las inscripciones debe ser posterior a su inicio.')
     if (form.value.seleccion_individual && !form.value.elegibles.length) throw new Error('Selecciona al menos un integrante elegible.')
     if (form.value.seleccion_individual && form.value.inscritos_iniciales.some(id => !form.value.elegibles.includes(id)))
       throw new Error('Los inscritos iniciales deben pertenecer al público objetivo seleccionado.')
     const data = { ...form.value, inicio: toUtc(form.value.inicio), fin: toUtc(form.value.fin),
       inscripcion_inicio: toUtc(form.value.inscripcion_inicio), inscripcion_fin: toUtc(form.value.inscripcion_fin || form.value.inicio),
-      recaudo_id: form.value.recaudo_id || null, capacidad: form.value.capacidad || null,
+      recaudo_id: ['vinculado', 'existente'].includes(form.value.financiacion) ? form.value.recaudo_id : null,
+      recaudo_datos: ['vinculado', 'nuevo'].includes(form.value.financiacion) ? fundPayload() : null,
+      capacidad: form.value.capacidad || null,
       edad_min: form.value.edad_min === '' ? null : form.value.edad_min,
       edad_max: form.value.edad_max === '' ? null : form.value.edad_max,
       publico: Boolean(form.value.publicado), publicado: Boolean(form.value.publicado),
@@ -251,17 +303,18 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
 
 <template>
   <section class="events-panel space-y-4" :aria-busy="busy">
-    <header class="events-heading"><div><h2>Eventos</h2><p>Organiza inscripciones, cupos y reservas.</p></div>
-      <div class="events-actions"><button class="button button-primary" type="button" @click="openEvent()">Crear evento</button></div></header>
+    <header class="events-heading"><div><h2>Eventos y recaudos</h2><p>Gestiona actividades, inscripciones y pagos desde un solo lugar.</p></div>
+      <div class="events-actions"><button class="button button-primary" type="button" @click="openEvent()">Crear actividad</button></div></header>
     <ActionNotice v-if="notice" code="saved">{{ notice }}</ActionNotice>
     <ActionNotice v-if="error" code="sessionFailed">{{ error }}</ActionNotice>
-    <div class="info-panel access-card"><DataTable :columns="columns" :rows="events" :offset="offset" :next="next" :busy="busy"
-      :page-size="10" empty-label="Todavía no hay eventos. Crea el primero para comenzar." @page="changePage">
+    <div class="info-panel access-card"><DataTable :columns="columns" :rows="events" row-key="clave" :offset="offset" :next="next" :busy="busy"
+      :page-size="10" empty-label="Todavía no hay eventos ni recaudos. Crea la primera actividad." @page="changePage">
       <template #nombre="{ row }"><strong>{{ row.nombre }}</strong><small v-if="row.recaudo" class="events-muted">Recaudo: {{ row.recaudo }}</small></template>
+      <template #tipo="{ row }">{{ row.tipo === 'recaudo' ? 'Recaudo' : 'Evento' }}</template>
       <template #fecha="{ row }">{{ dateLabel(row.inicio) }}</template>
       <template #estado="{ row }"><span class="events-badge">{{ statuses[row.estado] }}</span><small v-if="row.publicado" class="events-muted">Publicado</small></template>
-      <template #cupo="{ row }">{{ row.capacidad == null ? 'Sin límite' : `${row.asegurados + row.temporales} / ${row.capacidad}` }}</template>
-      <template #actions="{ row }"><button type="button" class="button button-secondary" @click="choose(row)">Ver detalles</button></template>
+      <template #cupo="{ row }">{{ row.tipo === 'recaudo' ? `${row.inscritos} participantes` : row.capacidad == null ? `${row.inscritos} inscritos` : `${Number(row.asegurados) + Number(row.temporales)} / ${row.capacidad} cupos` }}</template>
+      <template #actions="{ row }"><button type="button" class="button button-secondary" @click="row.tipo === 'recaudo' ? openEvent(row) : choose(row)">{{ row.tipo === 'recaudo' ? 'Editar' : 'Ver detalles' }}</button></template>
     </DataTable></div>
 
     <dialog ref="detailDialog" class="member-dialog events-detail-dialog" @close="selected = null; detail = null; enrollmentChange.id = null">
@@ -303,27 +356,50 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
       </section>
     </dialog>
 
-    <dialog ref="eventDialog" class="member-dialog" @close="form = null"><form v-if="form" class="access-card space-y-4" @submit.prevent="saveEvent">
-      <div class="member-dialog-heading"><h3>{{ form.id ? 'Editar evento' : 'Crear evento' }}</h3><button class="button" type="button" @click="eventDialog.close()">Cerrar</button></div>
+    <dialog ref="eventDialog" class="member-dialog" @close="form = null"><form v-if="form" class="access-card space-y-4" novalidate @submit.prevent="saveEvent">
+      <div class="member-dialog-heading"><h3>{{ form.id ? `Editar ${form.tipo}` : 'Crear actividad' }}</h3><button class="button" type="button" @click="eventDialog.close()">Cerrar</button></div>
       <p class="events-form-intro">Completa los datos principales. Abre las opciones adicionales solo si las necesitas.</p>
       <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
+      <FormField label="Tipo" required hint="El tipo no se puede cambiar después de crear la actividad."><select v-model="form.tipo" required :disabled="!!form.id">
+        <option value="evento">Evento · inscripción y ejecución</option><option value="recaudo">Recaudo · una ventana de inicio y fin</option></select></FormField>
       <fieldset class="events-form-section"><legend>Datos principales</legend><div class="events-grid">
         <FormField label="Nombre" required><input v-model="form.nombre" required maxlength="160"></FormField>
         <FormField label="Descripción"><textarea v-model="form.descripcion" rows="2" maxlength="10000"></textarea></FormField>
         <FormField label="Imagen"><ImageUpload v-model="form.imagen" /></FormField>
-        <FormField label="Tipo de evento"><select v-model="form.recaudo_id"><option value="">Gratuito, sin recaudo</option>
-          <option v-for="item in availableFunds" :key="item.id" :value="item.id">De pago · {{ item.nombre }}</option></select><small>Para crear un recaudo, usa la pestaña Recaudos.</small></FormField>
-        <FormField label="Inicio del evento" required><input v-model="form.inicio" type="datetime-local" required></FormField>
-        <FormField label="Fin del evento" required><input v-model="form.fin" type="datetime-local" required></FormField>
+        <FormField :label="form.tipo === 'evento' ? 'Inicio del evento' : 'Inicio del recaudo'" required><input v-model="form.inicio" type="datetime-local" required></FormField>
+        <FormField :label="form.tipo === 'evento' ? 'Fin del evento' : 'Fin del recaudo'" required><input v-model="form.fin" type="datetime-local" required></FormField>
       </div></fieldset>
-      <details class="events-form-details" @toggle="keepEventSectionOpen"><summary>Inscripciones y publicación <small>Plazos, cupos y visibilidad</small></summary><div class="events-grid">
+      <details v-if="form.tipo === 'evento'" class="events-form-details" @toggle="keepEventSectionOpen"><summary>Inscripciones <small>Plazos, cupos y registro autónomo</small></summary><div class="events-grid">
         <FormField label="Inicio de inscripciones" required><input v-model="form.inscripcion_inicio" type="datetime-local" required></FormField>
         <FormField label="Fin de inscripciones" hint="Por defecto, al iniciar el evento."><input v-model="form.inscripcion_fin" type="datetime-local"></FormField>
         <FormField label="Capacidad" hint="Sin límite si se deja vacío."><input v-model.number="form.capacidad" type="number" min="1"></FormField>
         <label class="events-toggle"><input v-model="form.autoinscripcion" type="checkbox"><span class="events-toggle-copy"><strong>Permitir autoinscripción</strong><small>Los integrantes podrán registrarse con un código vigente.</small></span></label>
-        <label class="events-toggle"><input v-model="form.publicado" type="checkbox" :disabled="form.id && form.estado !== 'activo'"><span class="events-toggle-copy"><strong>Publicar en el portal</strong><small>El evento aparecerá en el portal público. Los eventos nuevos se crean activos.</small></span></label>
       </div></details>
-      <details class="events-form-details" @toggle="keepEventSectionOpen"><summary>Público objetivo <small>Opcional · edad, género y aspirantes</small></summary><p>Define quiénes pueden inscribirse; seleccionarlos aquí no crea inscripciones.</p><div class="events-grid">
+      <details class="events-form-details" @toggle="keepEventSectionOpen"><summary>Recaudo y publicación <small>Categoría, modalidad, precio y visibilidad</small></summary>
+        <div v-if="form.tipo === 'evento'" class="events-grid"><FormField label="Financiación" required><select v-model="form.financiacion" required>
+          <option value="gratis">Gratuito, sin recaudo</option><option value="nuevo">Crear un recaudo para este evento</option>
+          <option v-if="form.id && form.recaudo_id" value="vinculado">Editar el recaudo asociado</option>
+          <option v-if="!form.id && availableFunds.length" value="existente">Asociar un recaudo existente</option>
+        </select></FormField>
+          <FormField v-if="form.financiacion === 'existente'" label="Recaudo disponible" required><select v-model="form.recaudo_id" required>
+            <option :value="null" disabled>Seleccionar recaudo</option><option v-for="item in availableFunds" :key="item.id" :value="item.id">{{ item.nombre }}</option>
+          </select></FormField></div>
+        <div v-if="form.tipo === 'recaudo' || ['nuevo', 'vinculado'].includes(form.financiacion)" class="events-grid">
+          <FormField label="Categoría" required><select v-model="form.fondo.categoria_id" required><option value="" disabled>Seleccionar categoría</option>
+            <option v-for="item in categories" :key="item.id" :value="item.id">{{ item.nombre }}</option></select></FormField>
+          <FormField label="Modalidad" required><select v-model="form.fondo.modalidad" required><option value="fijo">Fijo único</option>
+            <option value="escalonado">Fijo escalonado</option><option value="variable">Variable individual</option><option value="voluntario">Voluntario</option></select></FormField>
+          <FormField v-if="form.fondo.modalidad === 'fijo'" label="Precio" required><MoneyInput v-model="form.fondo.precio" required /></FormField>
+          <FormField label="Meta"><MoneyInput v-model="form.fondo.meta" /></FormField>
+          <FormField label="Responsable"><select v-model="form.fondo.responsable_id"><option value="">Sin asignar</option>
+            <option v-if="form.fondo.responsable_id && !members.some(member => member.id === form.fondo.responsable_id)" :value="form.fondo.responsable_id">Integrante #{{ form.fondo.responsable_id }}</option>
+            <option v-for="member in members" :key="member.id" :value="member.id">{{ member.nombres }} {{ member.apellidos }}</option></select></FormField>
+          <label v-if="form.tipo === 'recaudo'" class="events-toggle"><input v-model="form.fondo.permanente" type="checkbox"><span class="events-toggle-copy"><strong>Recaudo permanente</strong><small>Permanece en el historial después del cierre.</small></span></label>
+        </div>
+        <label class="events-toggle events-publication"><input v-model="form.publicado" type="checkbox" :disabled="form.id && form.estado !== 'activo'">
+          <span class="events-toggle-copy"><strong>Publicar en el portal</strong><small>La actividad aparecerá en el portal público cuando esté vigente.</small></span></label>
+      </details>
+      <details v-if="form.tipo === 'evento'" class="events-form-details" @toggle="keepEventSectionOpen"><summary>Público objetivo <small>Opcional · edad, género y aspirantes</small></summary><p>Define quiénes pueden inscribirse; seleccionarlos aquí no crea inscripciones.</p><div class="events-grid">
         <FormField label="Edad mínima"><input v-model.number="form.edad_min" type="number" min="0" max="150"></FormField>
         <FormField label="Edad máxima"><input v-model.number="form.edad_max" type="number" min="0" max="150"></FormField>
         <FormField label="Géneros permitidos" group hint="Sin selección se admiten todos los géneros.">
@@ -334,13 +410,13 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
           <MultiChoice v-model="form.elegibles" :options="eligibleOptions" empty-text="Busca integrantes activos para seleccionarlos." />
           <span class="multi-choice-count">{{ form.elegibles.length }} seleccionados</span></FormField></div>
       </div></details>
-      <details v-if="!form.id" class="events-form-details events-initial-members" @toggle="keepEventSectionOpen"><summary>Inscritos iniciales <small>Opcional · inscripción inmediata</small></summary><p>Quedarán inscritos al guardar. Deben cumplir los filtros y la capacidad.</p>
+      <details v-if="form.tipo === 'evento' && !form.id" class="events-form-details events-initial-members" @toggle="keepEventSectionOpen"><summary>Inscritos iniciales <small>Opcional · inscripción inmediata</small></summary><p>Quedarán inscritos al guardar. Deben cumplir los filtros y la capacidad.</p>
         <FormField label="Buscar integrantes"><input v-model="memberSearch" placeholder="Nombre o documento" @input="findMembers"></FormField>
         <FormField label="Inscribir ahora" group><MultiChoice v-model="form.inscritos_iniciales" :options="eligibleOptions" empty-text="Busca integrantes activos." /></FormField>
       </details>
       <div class="member-dialog-actions">
         <button type="button" class="button" @click="eventDialog.close()">Cancelar</button>
-        <button type="submit" class="button button-primary" :disabled="busy">Guardar evento</button></div></form></dialog>
+        <button type="submit" class="button button-primary" :disabled="busy">Guardar {{ form.tipo }}</button></div></form></dialog>
 
     <dialog ref="policyDialog" class="member-dialog events-small-dialog"><form v-if="policy" class="access-card space-y-4" @submit.prevent="savePolicy">
       <div class="member-dialog-heading"><h3>Política de reserva</h3><button class="button" type="button" @click="policyDialog.close()">Cerrar</button></div>

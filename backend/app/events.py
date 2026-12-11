@@ -80,6 +80,7 @@ class EventInput(BaseModel):
     inscripcion_inicio: AwareDatetime
     inscripcion_fin: AwareDatetime
     recaudo_id: Id | None = None
+    recaudo_datos: FundInput | None = None
     publico: bool = False
     publicado: bool = False
     autoinscripcion: bool = False
@@ -104,6 +105,8 @@ class EventInput(BaseModel):
             raise ValueError("inscritos_duplicados")
         if self.seleccion_individual and not set(self.inscritos_iniciales).issubset(self.elegibles):
             raise ValueError("inscrito_fuera_del_publico_objetivo")
+        if self.recaudo_datos and self.recaudo_datos.estado != "activo":
+            raise ValueError("recaudo_evento_debe_estar_activo")
         return self
 
 
@@ -160,6 +163,35 @@ def create_fund(data: FundInput, request: Request):
     return {"id": result["resultado"]}
 
 
+@fund_router.get("/{fund_id}")
+def fund_detail(fund_id: RouteId, request: Request):
+    session = session_for(request)
+    with psycopg.connect(**request.app.state.database) as connection:
+        result = connection.execute("SELECT acceso.detalle_recaudo_gestion(%s,%s)",
+                                    (session.huella, fund_id)).fetchone()[0]
+    if result is None:
+        raise HTTPException(404, detail="recaudo_inexistente")
+    return result
+
+
+@fund_router.put("/{fund_id}")
+def update_fund(fund_id: RouteId, data: FundInput, request: Request):
+    return action(request, "SELECT acceso.editar_recaudo_gestion(%s,%s,%s)",
+                  (fund_id, Jsonb(data.model_dump(mode="json"))),
+                  {"inexistente": 404, "estado_invalido": 409, "catalogo_invalido": 422,
+                   "precio_con_participantes": 409,
+                   "denegado": 403})
+
+
+@router.get("/gestion", response_model=Pagina[dict])
+def list_activities(request: Request, limite: Limite = 10, offset: Offset = 0):
+    session = session_for(request)
+    with psycopg.connect(**request.app.state.database) as connection:
+        rows = connection.execute("SELECT item FROM acceso.listar_actividades(%s,%s,%s)",
+                                  (session.huella, limite + 1, offset)).fetchall()
+    return paginate([row[0] for row in rows], limite, offset)
+
+
 @router.get("", response_model=Pagina[dict])
 def list_events(request: Request, limite: Limite = 10, offset: Offset = 0):
     session = session_for(request)
@@ -196,8 +228,30 @@ def save_event(data: EventInput, request: Request, event_id: int | None = None):
                          "integrante_no_elegible": 422, "ya_inscrito": 409,
                          "politica_invalida": 409, "sin_cupos": 409}
     with psycopg.connect(**request.app.state.database) as connection:
+        fund_id = data.recaudo_id
+        if data.recaudo_datos:
+            fund_payload = Jsonb(data.recaudo_datos.model_dump(mode="json"))
+            if fund_id:
+                if event_id is None:
+                    raise HTTPException(422, detail="recaudo_no_asociado")
+                current = connection.execute("SELECT acceso.detalle_recaudo_gestion(%s,%s)",
+                                             (session.huella, fund_id)).fetchone()[0]
+                if current is None:
+                    raise HTTPException(404, detail="recaudo_inexistente")
+                # The database event function checks the one-to-one association before commit.
+                result = connection.execute("SELECT acceso.editar_recaudo_gestion(%s,%s,%s)",
+                                            (session.huella, fund_id, fund_payload)).fetchone()[0]
+                if result != "ok":
+                    raise HTTPException(422 if result == "catalogo_invalido" else 409, detail=result)
+            else:
+                fund_id = connection.execute("SELECT acceso.crear_recaudo_evento(%s,%s)",
+                                             (session.huella, fund_payload)).fetchone()[0]
+                if fund_id is None or fund_id < 0:
+                    raise HTTPException(422, detail="recaudo_invalido")
+        payload = data.model_dump(mode="json", exclude={"recaudo_datos"})
+        payload["recaudo_id"] = fund_id
         created = connection.execute("SELECT acceso.guardar_evento(%s,%s,%s)",
-                                     (session.huella, event_id, Jsonb(data.model_dump(mode="json")))).fetchone()[0]
+                                     (session.huella, event_id, Jsonb(payload))).fetchone()[0]
         if created in errors:
             raise HTTPException(errors[created], detail=str(created))
         if created is None:
@@ -274,6 +328,22 @@ def public_event(event_id: RouteId, request: Request):
 def public_event_image(event_id: RouteId, request: Request):
     with psycopg.connect(**request.app.state.database) as connection:
         value = connection.execute("SELECT portal.imagen_evento(%s)", (event_id,)).fetchone()[0]
+    if not value:
+        raise HTTPException(404)
+    try:
+        mime, encoded = value.split(";base64,", 1)
+        raw = base64.b64decode(encoded, validate=True)
+    except (ValueError, binascii.Error):
+        raise HTTPException(404) from None
+    if mime not in ("data:image/png", "data:image/jpeg", "data:image/webp") or len(raw) > 1_000_000:
+        raise HTTPException(404)
+    return Response(raw, media_type=mime[5:], headers={"X-Content-Type-Options": "nosniff", "Cache-Control": "private, max-age=300"})
+
+
+@public_router.get("/recaudos/{fund_id}/imagen", response_class=Response)
+def public_fund_image(fund_id: RouteId, request: Request):
+    with psycopg.connect(**request.app.state.database) as connection:
+        value = connection.execute("SELECT portal.imagen_recaudo(%s)", (fund_id,)).fetchone()[0]
     if not value:
         raise HTTPException(404)
     try:

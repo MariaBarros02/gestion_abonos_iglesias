@@ -39,7 +39,7 @@ const navigationGroups = computed(() => {
   const groups = [
     { key: 'people', label: 'navPeople', matches: page => ['members', 'minors'].includes(page.module) || page.tab === 'usuarios' },
     { key: 'institution', label: 'navInstitution', matches: page => ['politicas-privacidad', 'institucion', 'auditoria'].includes(page.tab) },
-    { key: 'activity', label: 'navActivity', matches: page => ['eventos', 'recaudos', 'codigos'].includes(page.tab) },
+    { key: 'activity', label: 'navActivity', matches: page => ['eventos', 'codigos'].includes(page.tab) },
   ]
   return groups.map(group => ({ ...group, pages: pages.value.filter(group.matches) })).filter(group => group.pages.length)
 })
@@ -51,7 +51,9 @@ watch(activePage, page => {
 /** Keep history, side navigation, and the mounted module in sync. */
 function syncRoute() {
   if (!session.value) return
-  const target = pageFor(location.pathname, session.value.rol)?.path || pages.value[0]?.path
+  const oldRecaudos = location.pathname === '/admin/pastoral/recaudos' && session.value.rol === 'pastoral'
+  const target = pageFor(location.pathname, session.value.rol)?.path ||
+    (oldRecaudos ? '/admin/pastoral/eventos' : pages.value[0]?.path)
   if (`${location.pathname}${location.search}` !== `${target}${routeQuery}`) history.replaceState(null, '', `${target}${routeQuery}`)
   route.value = target
 }

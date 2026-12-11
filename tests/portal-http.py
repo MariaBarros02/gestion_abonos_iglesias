@@ -53,12 +53,17 @@ elif stage == "populated":
     assert [event["nombre"] for event in events["items"]] == ["Jornada abierta"], events
     assert events["siguiente_offset"] == 1
     assert events["items"][0]["es_de_pago"] is True
+    assert events["items"][0]["tipo"] == "evento"
     assert events["items"][0]["precio_publico"] == "12500.00"
     assert "meta" not in events["items"][0]
     more = request(f"{public}/eventos?limite=1&offset=1")
     assert [event["nombre"] for event in more["items"]] == ["Encuentro comunitario"], more
-    assert more["siguiente_offset"] is None
+    assert more["siguiente_offset"] == 2
     assert more["items"][0]["precio_publico"] is None
+    collection = request(f"{public}/eventos?limite=1&offset=2")
+    assert [item["nombre"] for item in collection["items"]] == ["Campaña publicada"], collection
+    assert collection["items"][0]["tipo"] == "recaudo"
+    assert collection["siguiente_offset"] is None
     campaigns = request(f"{public}/recaudos")
     assert [campaign["nombre"] for campaign in campaigns["items"]] == ["Campaña publicada"]
     assert set(campaigns["items"][0]) == {"id", "nombre", "descripcion"}

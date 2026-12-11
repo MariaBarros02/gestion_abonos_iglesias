@@ -72,8 +72,8 @@ async function cargarSeccion(seccion) {
   seccion.error = false
   try {
     const pagina = await consultar(`${seccion.ruta}?limite=6&offset=${seccion.siguiente}`)
-    const ids = new Set(seccion.items.map((item) => item.id))
-    seccion.items.push(...pagina.items.filter((item) => !ids.has(item.id)))
+    const ids = new Set(seccion.items.map((item) => `${item.tipo}:${item.id}`))
+    seccion.items.push(...pagina.items.filter((item) => !ids.has(`${item.tipo}:${item.id}`)))
     seccion.siguiente = pagina.siguiente_offset
   } catch {
     seccion.error = true
@@ -162,17 +162,17 @@ onMounted(() => {
         :aria-labelledby="`${seccion.ruta}-titulo`" :aria-busy="seccion.estado === 'cargando'">
         <h2 :id="`${seccion.ruta}-titulo`">{{ t(seccion.titulo) }}</h2>
         <ul v-if="seccion.items.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <li v-for="item in seccion.items" :key="item.id" class="listing-card">
+          <li v-for="item in seccion.items" :key="`${item.tipo}-${item.id}`" class="listing-card">
             <article>
-              <img v-if="item.tiene_imagen" class="event-card-image" :src="`/api/v1/public/eventos/${item.id}/imagen`" :alt="`Imagen de ${item.nombre}`" loading="lazy">
+              <img v-if="item.tiene_imagen" class="event-card-image" :src="item.tipo === 'recaudo' ? `/api/v1/public/eventos/recaudos/${item.id}/imagen` : `/api/v1/public/eventos/${item.id}/imagen`" :alt="`Imagen de ${item.nombre}`" loading="lazy">
               <p v-if="item.inicio" class="event-time">
                 <time :datetime="item.inicio">{{ dateTime.format(new Date(item.inicio)) }}</time>
               </p>
               <h3>{{ item.nombre }}</h3>
-              <p v-if="item.inicio" class="event-kind">{{ t(item.es_de_pago ? 'paid' : 'free') }}</p>
+              <p class="event-kind">{{ item.tipo === 'recaudo' ? 'Recaudo' : t(item.es_de_pago ? 'paid' : 'free') }}</p>
               <p v-if="item.precio_publico && currency">{{ currency.format(item.precio_publico) }}</p>
               <p v-if="item.descripcion">{{ item.descripcion }}</p>
-              <a v-if="seccion.ruta === 'eventos' && item.inscripcion_abierta" class="button button-primary mt-3"
+              <a v-if="item.tipo === 'evento' && item.inscripcion_abierta" class="button button-primary mt-3"
                 :href="`/?view=inscripcion-evento&id=${item.id}&lang=${language}`">Inscribirme</a>
             </article>
           </li>
