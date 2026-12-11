@@ -3,6 +3,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import MinorAuthorization from './MinorAuthorization.vue'
 import MembersPanel from './MembersPanel.vue'
+import PaymentsPanel from './PaymentsPanel.vue'
 import PastoralPanel from './PastoralPanel.vue'
 import TechnicalPanel from './TechnicalPanel.vue'
 import { ADMIN_PAGES, pageFor } from './adminRoutes.js'
@@ -39,7 +40,7 @@ const navigationGroups = computed(() => {
   const groups = [
     { key: 'people', label: 'navPeople', matches: page => ['members', 'minors'].includes(page.module) || page.tab === 'usuarios' },
     { key: 'institution', label: 'navInstitution', matches: page => ['politicas-privacidad', 'institucion', 'auditoria'].includes(page.tab) },
-    { key: 'activity', label: 'navActivity', matches: page => ['eventos', 'codigos'].includes(page.tab) },
+    { key: 'activity', label: 'navActivity', matches: page => ['eventos', 'codigos'].includes(page.tab) || page.module === 'payments' },
   ]
   return groups.map(group => ({ ...group, pages: pages.value.filter(group.matches) })).filter(group => group.pages.length)
 })
@@ -212,7 +213,7 @@ defineExpose({ signOut })
             <div class="workspace-nav-links">
               <a v-for="page in group.pages" :key="page.path" :href="`${page.path}${routeQuery}`"
                 :aria-current="activePage.path === page.path ? 'page' : undefined"
-                @click.prevent="navigate(page.path)">{{ t(page.label) }}</a>
+                @click.prevent="navigate(page.path)">{{ page.module === 'payments' ? 'Abonos' : t(page.label) }}</a>
             </div>
           </div>
         </section>
@@ -242,7 +243,7 @@ defineExpose({ signOut })
       </form>
     </dialog>
     <h1 v-if="!session">{{ t('admin') }}</h1>
-    <h1 v-else class="sr-only">{{ t(activePage.label) }}</h1>
+    <h1 v-else class="sr-only">{{ activePage.module === 'payments' ? 'Abonos' : t(activePage.label) }}</h1>
     <ActionNotice v-if="changeComplete" code="passwordSaved">{{ t('passwordSaved') }}</ActionNotice>
     <ActionNotice v-if="error" :code="error">{{ t(error) }}</ActionNotice>
     <div v-if="!session" class="info-panel access-card">
@@ -268,6 +269,9 @@ defineExpose({ signOut })
     </div>
     <section v-if="session && activePage.module === 'members'" class="workspace-section">
       <MembersPanel :pastoral="session.rol === 'pastoral'" @session-ended="endSession" />
+    </section>
+    <section v-else-if="session && activePage.module === 'payments'" class="workspace-section">
+      <PaymentsPanel :pastoral="session.rol === 'pastoral'" @session-ended="endSession" />
     </section>
     <section v-else-if="session && activePage.module === 'minors'" class="workspace-section">
       <MinorAuthorization :date-time="dateTime" @session-ended="endSession" />
