@@ -262,13 +262,16 @@ onBeforeUnmount(() => {
         <span class="payments-result-count" role="status" aria-live="polite">{{ total }} {{ total === 1 ? 'movimiento' : 'movimientos' }}</span>
       </div>
       <div class="payments-search-control">
-        <span class="payments-search-icon" aria-hidden="true">⌕</span>
+        <svg class="payments-search-icon" aria-hidden="true" viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
+          <circle cx="10.5" cy="10.5" r="6.5"></circle><path d="m16 16 5 5"></path>
+        </svg>
         <input id="payments-search" v-model="search" type="search" autocomplete="off"
           aria-label="Buscar movimientos por beneficiario, recaudo, monto, tipo o fecha"
           placeholder="Buscar por beneficiario, recaudo, monto, tipo o fecha...">
         <button v-if="search" type="button" class="payments-search-clear" aria-label="Limpiar búsqueda" @click="clearSearch">×</button>
       </div>
-      <div class="payments-table-wrap">
+      <p v-if="loadingMovements" class="payments-search-loading" role="status">Buscando movimientos…</p>
+      <div class="payments-table-wrap" :aria-busy="loadingMovements">
         <table class="payments-table">
           <thead><tr><th>ID</th><th>Beneficiario</th><th>Recaudo</th><th>Monto</th><th>Tipo</th><th>Fecha</th><th>Acciones</th></tr></thead>
           <tbody>
