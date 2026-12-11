@@ -47,6 +47,8 @@ const navigationGroups = computed(() => {
 watch(activePage, page => {
   const group = navigationGroups.value.find(item => item.pages.some(link => link.path === page?.path))
   if (group) expandedGroup.value = group.key
+  // En la gestión de abonos móvil, el panel de navegación no debe tapar las acciones.
+  if (page?.module === 'payments' && window.matchMedia('(max-width: 800px)').matches) sidebarOpen.value = false
 }, { immediate: true })
 
 /** Keep history, side navigation, and the mounted module in sync. */
