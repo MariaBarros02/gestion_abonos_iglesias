@@ -24,7 +24,7 @@ CREATE OR REPLACE FUNCTION acceso.validar_fila_importacion(
  p_tipo text, p_datos jsonb, p_edad int DEFAULT 18)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE d jsonb:=p_datos; errores jsonb:='[]'::jsonb; avisos jsonb:='[]'::jsonb;
- doc bigint; persona bigint; participante bigint; i iglesia.inscripcion%ROWTYPE;
+ doc bigint; persona bigint; participante bigint;
  evento iglesia.evento%ROWTYPE; fecha date; monto numeric; edad int; pol bigint;
  ministerios bigint[]:='{}'; nombre_m text; id_m bigint; fecha_ingreso date;
 BEGIN
