@@ -84,6 +84,12 @@ BEGIN
      id_movimiento:=(importe->>'id')::bigint;
      IF evento_actual_id IS NOT NULL AND NOT coalesce((datos->>'sin_cupo')::boolean,false)
         AND inscripcion.cupo IN ('sin_asegurar','liberado') THEN
+       -- Un abono puede asegurar el cupo mediante las reglas ya implementadas.
+       -- No crear un segundo asiento ni auditar dos veces la misma transición.
+       IF EXISTS (SELECT 1 FROM iglesia.inscripcion actual
+         WHERE actual.id=inscripcion.id AND actual.cupo='asegurado') THEN
+         asignados:=asignados+1;
+       ELSE
        SELECT CASE WHEN pr.modalidad='inmediata' THEN 0
          ELSE least(pr.minimo,coalesce(p.compromiso,pr.minimo)) END
          INTO minimo FROM iglesia.politica_reserva pr
@@ -105,6 +111,7 @@ BEGIN
            jsonb_build_object('cupo',inscripcion.cupo),
            jsonb_build_object('cupo','asegurado','lote_id',p_lote,'fila',fila.numero),
            'excel','exito',gen_random_uuid());
+       END IF;
        END IF;
      END IF;
      IF coalesce((datos->>'sin_cupo')::boolean,false) THEN excepciones:=excepciones+1; END IF;
