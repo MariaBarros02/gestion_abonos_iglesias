@@ -236,7 +236,10 @@ onUnmounted(() => {
                 <label class="registration-field registration-field-full" for="registration-code">
                   <span class="registration-field-heading">{{ t('code') }} <span aria-hidden="true" class="registration-required">*</span></span>
                   <input id="registration-code" v-model.trim="fields.codigo" required minlength="6" maxlength="32"
-                    autocomplete="off" aria-describedby="registration-code-hint" spellcheck="false">
+                    autocomplete="off" :aria-invalid="notice === 'codeInvalid' ? 'true' : undefined"
+                    :aria-describedby="notice === 'codeInvalid' ? 'registration-code-hint registration-code-error' : 'registration-code-hint'"
+                    spellcheck="false">
+                  <small v-if="notice === 'codeInvalid'" id="registration-code-error" class="registration-field-error" role="alert">{{ t('codeInvalid') }}</small>
                   <small id="registration-code-hint" class="registration-field-hint">{{ t('registrationCodeHint') }}</small>
                 </label>
               </div>
@@ -316,6 +319,7 @@ onUnmounted(() => {
               <legend class="registration-fieldset-legend"><span class="registration-section-number" aria-hidden="true">+</span>
                 {{ t('registrationSectionRepresentative') }}</legend>
               <p class="registration-representative-guide">{{ t('minorRepresentativeGuidance') }}</p>
+              <p v-if="notice === 'needRepresentative'" class="registration-field-error" role="alert">{{ t('needRepresentative') }}</p>
               <div class="registration-fields">
                 <label class="registration-field" for="registration-representative-name">
                   <span class="registration-field-heading">{{ t('catalogName') }} <span aria-hidden="true" class="registration-required">*</span></span>
@@ -359,7 +363,9 @@ onUnmounted(() => {
               </div>
               <div class="registration-consent-box">
                 <label for="registration-privacy">
-                  <input id="registration-privacy" v-model="fields.acepta" type="checkbox" required>
+                  <input id="registration-privacy" v-model="fields.acepta" type="checkbox" required
+                    :aria-invalid="notice === 'currentPolicyRequired' ? 'true' : undefined"
+                    :aria-describedby="notice === 'currentPolicyRequired' ? 'registration-privacy-error' : undefined">
                   <span>{{ t('acceptPrivacy') }}
                     <a class="registration-policy-link" :href="privacyUrl" target="_blank" rel="noopener noreferrer">
                       {{ t('privacy') }} {{ config.politica.version }} <span aria-hidden="true">↗</span>
@@ -367,10 +373,13 @@ onUnmounted(() => {
                   </span>
                 </label>
               </div>
+              <p v-if="notice === 'currentPolicyRequired'" id="registration-privacy-error"
+                class="registration-field-error registration-consent-error" role="alert">{{ t('currentPolicyRequired') }}</p>
               <div class="registration-security-verification">
                 <div ref="container" class="registration-captcha" aria-label="Verificación de seguridad"></div>
                 <button v-if="captchaError" class="button button-secondary registration-retry-captcha" type="button" @click="initCaptcha">{{ t('retryCaptcha') }}</button>
                 <p v-if="!captcha" class="registration-captcha-hint" role="status">{{ t('completeCaptcha') }}</p>
+                <p v-if="notice === 'captchaFailed'" class="registration-field-error" role="alert">{{ t('captchaFailed') }}</p>
               </div>
               <div class="registration-submit-area">
                 <button class="button button-primary registration-submit-button" type="submit"
