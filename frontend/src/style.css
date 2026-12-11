@@ -823,22 +823,23 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
 }
 
 
-/* El historial se presenta como tarjetas en móvil: no hay acciones escondidas tras la barra lateral. */
+/* Lista de historial móvil dedicada: evita superposiciones en layouts de tabla. */
+.payments-mobile-cards { display: none; }
 @media (max-width: 720px) {
-  .payments-history .payments-table-wrap { overflow: visible; }
-  .payments-history .payments-table { width: 100%; min-width: 0; display: block; border-collapse: separate; }
-  .payments-history .payments-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
-  .payments-history .payments-table tbody { display: grid; gap: .8rem; }
-  .payments-history .payments-table tbody tr { display: grid; gap: 0; min-width: 0; padding: .6rem .8rem; border: 1px solid #dce8e4; border-radius: .75rem; background: #fbfdfc; box-shadow: 0 3px 12px #0a302412; }
-  .payments-history .payments-table td { display: flex; justify-content: space-between; align-items: center; gap: .7rem; min-width: 0; padding: .5rem .2rem; border-bottom: 1px solid #e3ece9; font-size: .86rem; overflow-wrap: anywhere; }
-  .payments-history .payments-table td::before { content: attr(data-label); flex: 0 0 33%; color: var(--muted); font-weight: 660; font-size: .78rem; }
-  .payments-history .payments-table td:last-child { justify-content: flex-end; border: 0; padding-top: .75rem; }
-  .payments-history .payments-table td:last-child::before { display: none; }
-  .payments-history .payments-table .payments-link { min-height: 2.6rem; padding-inline: 1.1rem; font-weight: 750; border: 1px solid var(--brand-secondary); border-radius: .65rem; background: var(--surface); color: var(--brand-primary); }
-  .payments-history .payments-table tbody tr:has(td[colspan]) { display: block; }
-  .payments-history .payments-table td[colspan]::before { display: none; }
+  .payments-history .payments-table-wrap { display: none; }
+  .payments-mobile-cards { display: grid; gap: .85rem; }
+  .payments-mobile-card { min-width: 0; padding: 1rem; border: 1px solid #d9e7e2; border-radius: .85rem; background: #fbfdfc; box-shadow: 0 3px 14px #102b2d0d; }
+  .payments-mobile-card-top { display: flex; align-items: center; justify-content: space-between; gap: .6rem; }
+  .payments-mobile-id { font-size: .76rem; font-weight: 730; color: var(--brand-secondary); }
+  .payments-mobile-card h4 { margin: .8rem 0 .15rem; color: var(--brand-primary); font-size: 1rem; line-height: 1.35; font-weight: 780; }
+  .payments-mobile-fund { color: var(--muted); font-size: .86rem; overflow-wrap: anywhere; }
+  .payments-mobile-card-bottom { display: flex; gap: .75rem; justify-content: space-between; align-items: center; flex-wrap: wrap; border-top: 1px solid #e0eae7; margin-top: .95rem; padding-top: .85rem; }
+  .payments-mobile-card-bottom strong { display: block; color: var(--brand-primary); font-size: 1rem; font-variant-numeric: tabular-nums; }
+  .payments-mobile-card-bottom small { display: block; color: var(--muted); font-size: .75rem; margin-top: .2rem; }
+  .payments-mobile-card .payments-link { min-height: 2.75rem; padding-inline: 1.1rem; font-weight: 750; border: 1px solid var(--brand-secondary); border-radius: .65rem; background: var(--surface); color: var(--brand-primary); }
+  .payments-mobile-card .payments-link:hover { background: #e8f5f0; }
+  .payments-mobile-card .payments-link:focus-visible { outline: 3px solid var(--brand-secondary); outline-offset: 2px; }
 }
-
 
 /* Evita que el desplazamiento animado desplace controles bajo la navegación del panel
    cuando se vuelve desde un dialog; el scroll suave se mantiene en el portal. */
