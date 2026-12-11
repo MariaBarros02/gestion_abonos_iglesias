@@ -87,12 +87,22 @@ test('Pastoral genera un enlace y un QR que abren el autorregistro', async ({ pa
   await wizard.getByLabel(/^Fin del recaudo/).fill(nextDay)
   await wizard.getByRole('button', { name: 'Siguiente' }).click()
   await wizard.getByRole('combobox', { name: /^Categoría/ }).selectOption({ label: 'Campañas' })
-  await wizard.getByRole('textbox', { name: /^Precio Obligatorio/ }).fill('10.000,00')
+  await wizard.getByRole('combobox', { name: /^Modalidad/ }).selectOption('variable')
   await wizard.getByRole('button', { name: 'Siguiente' }).click()
   await expect(wizard.getByRole('heading', { name: 'Público objetivo' })).toBeVisible()
   await wizard.getByRole('button', { name: 'Siguiente' }).click()
   await expect(wizard.getByRole('heading', { name: 'Participantes' })).toBeVisible()
-  await expect(wizard.getByRole('searchbox', { name: 'Inscribir integrantes' })).toBeVisible()
+  await page.route('**/api/v1/admin/integrantes?limite=20&offset=0&q=*', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ items: [{ id: 98765, nombres: 'Integrante', apellidos: 'Ficticio',
+      documento: 'prueba-98765', estado: 'activo' }], siguiente_offset: null }),
+  }))
+  await wizard.getByRole('searchbox', { name: 'Inscribir integrantes' }).fill('Ficticio')
+  await wizard.getByRole('checkbox', { name: /Integrante Ficticio/ }).check()
+  await expect(wizard.locator('.member-picker-chips').getByText('Integrante Ficticio · prueba-98765')).toBeVisible()
+  await wizard.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(wizard.getByRole('heading', { name: 'Participantes' })).toBeVisible()
+  await wizard.getByRole('textbox', { name: /^Precio individual Obligatorio/ }).fill('10.000,00')
   await wizard.getByRole('button', { name: 'Siguiente' }).click()
   await expect(wizard.getByRole('heading', { name: 'Revisar actividad' })).toBeVisible()
   await expect(wizard.getByText('Actividad de prueba visual · recaudo')).toBeVisible()
