@@ -118,7 +118,7 @@ BEGIN
    jsonb_build_object('filas',filas_confirmadas,'cupos_asignados',asignados,'excepciones_sin_cupo',excepciones),
    'excel','exito',gen_random_uuid());
  RETURN jsonb_build_object('id',p_lote,'estado','confirmado','tipo',lote.tipo,
-   'filas',numero,'cupos_asignados',asignados,'excepciones_sin_cupo',excepciones);
+   'filas',filas_confirmadas,'cupos_asignados',asignados,'excepciones_sin_cupo',excepciones);
 END $$;
 
 REVOKE ALL ON FUNCTION acceso.confirmar_lote_importacion(text,bigint,jsonb,int,text) FROM PUBLIC;
