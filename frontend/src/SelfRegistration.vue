@@ -2,7 +2,6 @@
 import { computed, nextTick, onMounted, onUnmounted, reactive, ref } from 'vue'
 
 import { language, t } from './i18n.js'
-import ActionNotice from './ActionNotice.vue'
 import { ageOnDate } from './registrationAge.js'
 
 defineProps({ privacyUrl: { type: String, required: true } })
@@ -179,8 +178,9 @@ onUnmounted(() => {
         </aside>
 
         <div class="registration-main-column">
-          <div v-if="notice" class="registration-notice">
-            <ActionNotice :code="notice" inline>{{ t(notice) }}</ActionNotice>
+          <div v-if="notice" class="registration-notice registration-inline-alert" role="alert">
+            <span aria-hidden="true" class="registration-inline-alert-icon">!</span>
+            <p>{{ t(notice) }}</p>
           </div>
 
           <section v-if="state" class="registration-state-card registration-state-success" role="status">
