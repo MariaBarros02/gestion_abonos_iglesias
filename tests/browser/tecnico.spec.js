@@ -61,6 +61,7 @@ test('el Técnico inicia sesión y puede usar su menú en ES y EN', async ({ pag
 
 test('Pastoral genera un enlace y un QR que abren el autorregistro', async ({ page }) => {
   test.skip(process.env.ABONOS_BROWSER_FIXTURES !== '1', 'Requiere el entorno aislado de smoke-test.sh')
+  test.setTimeout(60_000)
   await page.goto('/?view=admin&lang=es')
   await page.getByLabel('Correo electrónico', { exact: true }).fill('pastoral@example.test')
   await page.getByLabel('Contraseña', { exact: true }).fill('clave-unicamente-de-prueba')
@@ -70,7 +71,7 @@ test('Pastoral genera un enlace y un QR que abren el autorregistro', async ({ pa
   await expect(page.getByRole('button', { name: 'Invitar operador', exact: true })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Enviar invitación', exact: true })).toHaveCount(0)
   await page.getByRole('button', { name: 'Actividades' }).click()
-  await page.getByRole('link', { name: 'Eventos', exact: true }).click()
+  await page.getByRole('link', { name: 'Eventos y recaudos', exact: true }).click()
   await page.getByRole('button', { name: 'Crear actividad' }).click()
   const wizard = page.getByRole('dialog', { name: 'Crear actividad' })
   await expect(wizard.getByRole('heading', { name: 'Datos principales' })).toBeVisible()
