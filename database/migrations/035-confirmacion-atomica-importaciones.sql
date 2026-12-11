@@ -10,7 +10,7 @@ DECLARE actor record; lote iglesia.lote%ROWTYPE; fila record; validacion jsonb;
  datos jsonb; errores jsonb; advertencias jsonb; motivo text; confirma boolean;
  importe jsonb; id_integrante bigint; id_movimiento bigint; evento_id bigint;
  inscripcion iglesia.inscripcion%ROWTYPE; minimo numeric; abonado numeric;
- ocupados bigint; capacidad int; numero int:=0; asignados int:=0; excepciones int:=0;
+ ocupados bigint; capacidad int; filas_confirmadas int:=0; asignados int:=0; excepciones int:=0;
 BEGIN
  SELECT * INTO actor FROM acceso.actor_operativo(p_sesion,ARRAY['pastoral','operador']);
  IF NOT FOUND THEN RAISE EXCEPTION 'No autorizado' USING ERRCODE='42501'; END IF;
@@ -109,13 +109,13 @@ BEGIN
      END IF;
      IF coalesce((datos->>'sin_cupo')::boolean,false) THEN excepciones:=excepciones+1; END IF;
    END IF;
-   numero:=numero+1;
+   filas_confirmadas:=filas_confirmadas+1;
  END LOOP;
  UPDATE iglesia.lote SET estado='confirmado',confirmado=clock_timestamp() WHERE id=p_lote;
  INSERT INTO iglesia.auditoria(actor_id,rol,modulo,accion,entidad,entidad_id,
    despues,origen,resultado,correlacion)
  VALUES(actor.id,actor.rol,'importaciones','confirmar_'||lote.tipo,'lote',p_lote::text,
-   jsonb_build_object('filas',numero,'cupos_asignados',asignados,'excepciones_sin_cupo',excepciones),
+   jsonb_build_object('filas',filas_confirmadas,'cupos_asignados',asignados,'excepciones_sin_cupo',excepciones),
    'excel','exito',gen_random_uuid());
  RETURN jsonb_build_object('id',p_lote,'estado','confirmado','tipo',lote.tipo,
    'filas',numero,'cupos_asignados',asignados,'excepciones_sin_cupo',excepciones);
