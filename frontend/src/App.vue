@@ -124,15 +124,24 @@ onMounted(() => {
   <EventEnrollment v-else-if="isEventEnrollment" />
   <main v-else id="contenido" tabindex="-1">
     <section class="hero">
-      <div class="page-width hero-content">
-        <h1>{{ t('welcome') }}</h1>
-        <p>{{ t('introduction') }}</p>
-        <a class="button button-light" href="#eventos">{{ t('viewEvents') }} <span aria-hidden="true">↓</span></a>
+      <div class="page-width hero-content portal-hero-layout">
+        <div class="portal-hero-copy">
+          <span class="portal-hero-eyebrow"><span aria-hidden="true">✦</span> {{ language === 'es' ? 'UNA COMUNIDAD PARA COMPARTIR' : 'A COMMUNITY TO BELONG TO' }}</span>
+          <h1>{{ t('welcome') }}</h1>
+          <p>{{ t('introduction') }}</p>
+          <a class="button button-light portal-hero-cta" href="#eventos">{{ t('viewEvents') }} <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="portal-hero-art" aria-hidden="true">
+          <span class="portal-art-halo portal-art-halo-one"></span>
+          <span class="portal-art-halo portal-art-halo-two"></span>
+          <div class="portal-art-center"><span>✦</span></div>
+          <div class="portal-art-note"><span class="portal-art-note-icon">✧</span><span>{{ language === 'es' ? 'Encuentros que nos unen' : 'Moments that bring us together' }}</span></div>
+        </div>
       </div>
     </section>
 
     <div class="page-width content">
-      <div class="info-panel grid gap-8 sm:grid-cols-2" :aria-busy="cargaIglesia === 'cargando'">
+      <div class="info-panel grid gap-8 sm:grid-cols-2 portal-essentials" :aria-busy="cargaIglesia === 'cargando'">
         <section aria-labelledby="horarios-titulo">
           <h2 id="horarios-titulo">{{ t('hours') }}</h2>
           <p v-if="cargaIglesia === 'cargando'" role="status">{{ t('loadingHours') }}</p>
@@ -160,20 +169,37 @@ onMounted(() => {
 
       <section v-for="seccion in secciones" :id="seccion.ruta" :key="seccion.ruta" class="listing"
         :aria-labelledby="`${seccion.ruta}-titulo`" :aria-busy="seccion.estado === 'cargando'">
-        <h2 :id="`${seccion.ruta}-titulo`">{{ t(seccion.titulo) }}</h2>
-        <ul v-if="seccion.items.length" class="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-          <li v-for="item in seccion.items" :key="`${item.tipo}-${item.id}`" class="listing-card">
+        <div class="portal-listing-heading">
+          <div>
+            <span class="portal-section-eyebrow">{{ language === 'es' ? 'PARTICIPA Y CONECTA' : 'PARTICIPATE AND CONNECT' }}</span>
+            <h2 :id="`${seccion.ruta}-titulo`">{{ t(seccion.titulo) }}</h2>
+            <p>{{ language === 'es' ? 'Encuentra tu próximo encuentro y conoce las iniciativas de nuestra comunidad.' : 'Discover your next gathering and explore our community initiatives.' }}</p>
+          </div>
+          <span class="portal-listing-ornament" aria-hidden="true">✦</span>
+        </div>
+        <ul v-if="seccion.items.length" class="portal-event-grid">
+          <li v-for="item in seccion.items" :key="`${item.tipo}-${item.id}`" class="listing-card portal-event-card">
             <article>
-              <img v-if="item.tiene_imagen" class="event-card-image" :src="item.tipo === 'recaudo' ? `/api/v1/public/eventos/recaudos/${item.id}/imagen` : `/api/v1/public/eventos/${item.id}/imagen`" :alt="`Imagen de ${item.nombre}`" loading="lazy">
-              <p v-if="item.inicio" class="event-time">
-                <time :datetime="item.inicio">{{ dateTime.format(new Date(item.inicio)) }}</time>
-              </p>
-              <h3>{{ item.nombre }}</h3>
-              <p class="event-kind">{{ item.tipo === 'recaudo' ? 'Recaudo' : t(item.es_de_pago ? 'paid' : 'free') }}</p>
-              <p v-if="item.precio_publico && currency">{{ currency.format(item.precio_publico) }}</p>
-              <p v-if="item.descripcion">{{ item.descripcion }}</p>
-              <a v-if="item.tipo === 'evento' && item.inscripcion_abierta" class="button button-primary mt-3"
-                :href="`/?view=inscripcion-evento&id=${item.id}&lang=${language}`">Inscribirme</a>
+              <div class="portal-card-media">
+                <img v-if="item.tiene_imagen" class="event-card-image" :src="item.tipo === 'recaudo' ? `/api/v1/public/eventos/recaudos/${item.id}/imagen` : `/api/v1/public/eventos/${item.id}/imagen`" :alt="`Imagen de ${item.nombre}`" loading="lazy">
+                <div v-else class="portal-card-placeholder" aria-hidden="true"><span>✦</span></div>
+                <span class="portal-card-badge">{{ item.tipo === 'recaudo' ? (language === 'es' ? 'Recaudo' : 'Fundraiser') : t(item.es_de_pago ? 'paid' : 'free') }}</span>
+              </div>
+              <div class="portal-card-body">
+                <p v-if="item.inicio" class="event-time portal-card-date">
+                  <span aria-hidden="true">◷</span><time :datetime="item.inicio">{{ dateTime.format(new Date(item.inicio)) }}</time>
+                </p>
+                <h3>{{ item.nombre }}</h3>
+                <p v-if="item.descripcion" class="portal-card-description">{{ item.descripcion }}</p>
+                <p v-else class="portal-card-description">{{ language === 'es' ? 'Conoce las actividades y participa con nuestra comunidad.' : 'Discover the activities and join our community.' }}</p>
+                <div class="portal-card-footer">
+                  <span v-if="item.precio_publico && currency" class="portal-card-price">{{ currency.format(item.precio_publico) }}</span>
+                  <span v-else class="portal-card-price">{{ item.tipo === 'evento' && !item.es_de_pago ? t('free') : '' }}</span>
+                  <a v-if="item.tipo === 'evento' && item.inscripcion_abierta" class="button button-primary portal-card-action"
+                    :href="`/?view=inscripcion-evento&id=${item.id}&lang=${language}`">{{ language === 'es' ? 'Inscribirme' : 'Register' }} <span aria-hidden="true">↗</span></a>
+                  <span v-else class="portal-card-unavailable">{{ item.tipo === 'recaudo' ? (language === 'es' ? 'Iniciativa comunitaria' : 'Community initiative') : (language === 'es' ? 'Inscripción no disponible' : 'Registration unavailable') }}</span>
+                </div>
+              </div>
             </article>
           </li>
         </ul>
