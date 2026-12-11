@@ -67,9 +67,15 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
   await expect(search).toHaveValue('')
   await expect(page.locator('.payments-result-count')).toContainText('125 movimientos')
   const pagination = page.getByRole('navigation', { name: 'Páginas de movimientos' })
-  await expect(pagination).toContainText('Mostrando 1–100 de 125')
-  await pagination.getByRole('button', { name: 'Siguiente' }).click()
-  await expect(pagination).toContainText('Mostrando 101–125 de 125')
+  await expect(pagination).toContainText('Mostrando 1–20 de 125')
+  // Cada página contiene como máximo 20 movimientos, no 100.
+  await expect(area.locator(test.info().project.name === 'mobile' ? '.payments-mobile-card' : 'tbody tr')).toHaveCount(20)
+  for (let nextPage = 1; nextPage <= 6; nextPage++) {
+    await pagination.getByRole('button', { name: 'Siguiente' }).click()
+    await expect(pagination).toContainText(`Página ${nextPage + 1} de 7`)
+  }
+  await expect(pagination).toContainText('Mostrando 121–125 de 125')
+  await expect(pagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   // Un movimiento fuera de la primera página mantiene su acción de gestión.
   const manage = area.getByRole('button', { name: 'Gestionar', exact: true }).first()
   await expect(manage).toBeVisible()
