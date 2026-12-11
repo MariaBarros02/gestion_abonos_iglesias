@@ -26,13 +26,15 @@ RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalo
 DECLARE d jsonb:=p_datos; errores jsonb:='[]'::jsonb; avisos jsonb:='[]'::jsonb;
  doc bigint; persona bigint; participante bigint; i iglesia.inscripcion%ROWTYPE;
  evento iglesia.evento%ROWTYPE; fecha date; monto numeric; edad int; pol bigint;
- ministerios bigint[]:='{}'; nombre_m text; id_m bigint;
+ ministerios bigint[]:='{}'; nombre_m text; id_m bigint; fecha_ingreso date;
 BEGIN
  SELECT id INTO doc FROM iglesia.tipo_documento
  WHERE lower(nombre)=lower(btrim(d->>'tipo_documento')) AND activo ORDER BY id LIMIT 1;
  IF doc IS NULL THEN errores:=errores||'"Tipo de documento no disponible"'::jsonb; END IF;
  IF nullif(btrim(coalesce(d->>'documento','')),'') IS NULL THEN
    errores:=errores||'"Documento obligatorio"'::jsonb;
+ ELSIF length(d->>'documento')>80 THEN
+   errores:=errores||'"Documento demasiado largo (máximo 80 caracteres)"'::jsonb;
  END IF;
  IF p_tipo='integrantes' THEN
    SELECT id INTO pol FROM iglesia.politica_privacidad WHERE publicada<=clock_timestamp()
@@ -45,8 +47,13 @@ BEGIN
       nullif(btrim(coalesce(d->>'apellidos','')),'') IS NULL THEN
       errores:=errores||'"Nombres y apellidos obligatorios"'::jsonb;
    END IF;
-   fecha:=(d->>'nacimiento')::date;
-   edad:=extract(year FROM age(current_date,fecha))::int;
+   IF length(coalesce(d->>'nombres',''))>80 OR length(coalesce(d->>'apellidos',''))>80
+     OR length(coalesce(d->>'telefono',''))>80 OR length(coalesce(d->>'correo',''))>254 THEN
+       errores:=errores||'"Campo de texto excede la longitud permitida"'::jsonb;
+   END IF;
+   BEGIN fecha:=nullif(d->>'nacimiento','')::date;
+   EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN fecha:=NULL; END;
+   edad:=CASE WHEN fecha IS NULL THEN NULL ELSE extract(year FROM age(current_date,fecha))::int END;
    IF fecha IS NULL OR fecha>current_date THEN
       errores:=errores||'"Fecha de nacimiento inválida"'::jsonb;
    ELSIF edad<p_edad THEN
@@ -61,12 +68,14 @@ BEGIN
    IF nullif(d->>'correo','') IS NOT NULL AND d->>'correo' !~ '^[^@[:space:]]+@[^@[:space:]]+\.[^@[:space:]]+$' THEN
      errores:=errores||'"Correo electrónico no válido"'::jsonb;
    END IF;
-   IF nullif(d->>'ingreso','') IS NOT NULL AND (d->>'ingreso')::date > current_date THEN
-      errores:=errores||'"Fecha de ingreso futura"'::jsonb;
-   END IF;
-   IF fecha IS NOT NULL AND nullif(d->>'ingreso','') IS NOT NULL AND
-      (d->>'ingreso')::date<fecha THEN
-      errores:=errores||'"Ingreso anterior al nacimiento"'::jsonb;
+   BEGIN fecha_ingreso:=nullif(d->>'ingreso','')::date;
+   EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN
+     fecha_ingreso:=NULL;
+     errores:=errores||'"Fecha de ingreso inválida"'::jsonb;
+   END;
+   IF fecha_ingreso>current_date THEN errores:=errores||'"Fecha de ingreso futura"'::jsonb; END IF;
+   IF fecha IS NOT NULL AND fecha_ingreso IS NOT NULL AND fecha_ingreso<fecha THEN
+     errores:=errores||'"Ingreso anterior al nacimiento"'::jsonb;
    END IF;
    FOR nombre_m IN SELECT btrim(x) FROM regexp_split_to_table(coalesce(d->>'ministerios',''),',') x
    LOOP
@@ -100,10 +109,17 @@ BEGIN
    IF NOT EXISTS(SELECT 1 FROM iglesia.medio_pago WHERE id=(d->>'medio_id')::bigint AND activo) THEN
      errores:=errores||'"Medio de pago no disponible"'::jsonb;
    END IF;
-   fecha:=(d->>'fecha_recepcion')::date; monto:=(d->>'monto')::numeric;
+   BEGIN fecha:=nullif(d->>'fecha_recepcion','')::date;
+   EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN fecha:=NULL; END;
+   BEGIN monto:=nullif(d->>'monto','')::numeric;
+   EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN monto:=NULL; END;
    IF fecha IS NULL OR fecha>current_date THEN errores:=errores||'"Fecha de recepción inválida o futura"'::jsonb; END IF;
    IF monto IS NULL OR monto<=0 OR monto>9999999999999999.99 OR scale(monto)>2 THEN
      errores:=errores||'"Monto positivo con máximo dos decimales requerido"'::jsonb;
+   END IF;
+   IF length(coalesce(d->>'referencia',''))>200 OR length(coalesce(d->>'notas',''))>2000
+     OR length(coalesce(d->>'justificacion',''))>1000 THEN
+     errores:=errores||'"Referencia, notas o justificación demasiado extensas"'::jsonb;
    END IF;
    IF coalesce((d->>'sin_cupo')::boolean,false) AND nullif(btrim(coalesce(d->>'justificacion','')),'') IS NULL THEN
      errores:=errores||'"La excepción sin cupo requiere justificación"'::jsonb;
