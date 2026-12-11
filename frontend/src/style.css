@@ -1032,6 +1032,7 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
 .registration-eyebrow-symbol { font-size: 1.3rem; color: #d7e9b6; line-height: 1; }
 .registration-hero h1 { color: #fff; font-size: clamp(2rem, 4.2vw, 3.3rem); font-weight: 830; letter-spacing: -.045em; line-height: 1.12; margin: .85rem 0 .8rem; }
 .registration-hero p { max-width: 42rem; line-height: 1.65; font-size: clamp(.97rem, 1.4vw, 1.08rem); color: #e1f3f0; }
+.registration-hero p.registration-hero-lede { font-size: clamp(1.08rem, 2vw, 1.33rem); font-weight: 760; color: #e9fff2; letter-spacing: -.012em; margin: .1rem 0 .35rem; }
 .registration-hero-back {
   display: inline-flex; align-items: center; gap: .6rem; min-height: 2.6rem;
   margin-top: 1.25rem; padding: .52rem .9rem; border: 1px solid #ffffff71;
