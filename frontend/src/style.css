@@ -851,3 +851,57 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   html:has(.workspace-shell) { scroll-behavior: auto; }
   .payments-history .payments-table .payments-link { scroll-margin-block: 5rem; }
 }
+
+
+/* Ajuste específico del modal de abonos: separación compacta sin alterar otros diálogos. */
+.payments-manage-trigger {
+  appearance: none;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: .65rem;
+  min-height: 48px;
+  padding: .75rem 1.4rem;
+  background: var(--brand-secondary);
+  color: var(--on-secondary);
+  border: 1px solid var(--brand-secondary);
+  border-radius: .75rem;
+  box-shadow: 0 7px 18px #102f3b23;
+  font-size: .92rem;
+  font-weight: 780;
+  cursor: pointer;
+  text-decoration: none;
+  transition: background-color .15s, transform .15s, box-shadow .15s, opacity .15s;
+}
+.payments-manage-trigger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--brand-secondary) 82%, #000);
+  box-shadow: 0 10px 24px #102f3b32;
+  transform: translateY(-1px);
+}
+.payments-manage-trigger:active:not(:disabled) { transform: translateY(1px); box-shadow: 0 3px 10px #102f3b25; }
+.payments-manage-trigger:focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 3px; }
+.payments-manage-trigger:disabled { opacity: .55; box-shadow: none; cursor: not-allowed; }
+.payments-dialog-header { padding: 1.35rem 1.7rem; }
+.payments-dialog-body { padding: 1.4rem 1.7rem 1.65rem; }
+.payments-selected-amount {
+  display: grid;
+  gap: .28rem;
+  align-content: center;
+  padding: .9rem 1.05rem;
+  border: 1px solid #c7dfd7;
+  border-radius: .7rem;
+  background: #eef8f3;
+  min-width: 0;
+}
+.payments-selected-amount span { color: #275c4c; font-weight: 690; font-size: .82rem; }
+.payments-selected-amount strong { color: var(--brand-primary); font-size: clamp(1.15rem, 2vw, 1.45rem); font-weight: 810; font-variant-numeric: tabular-nums; }
+.payments-selected-amount small { color: #48695f; font-size: .75rem; line-height: 1.4; }
+@media (max-width: 720px) {
+  .payments-dialog-header { padding: 1.1rem 1.15rem; }
+  .payments-dialog-body { padding: 1.1rem 1.15rem 1.3rem; }
+  .payments-manage-trigger { min-height: 48px; width: 100%; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .payments-manage-trigger { transition: none; }
+  .payments-manage-trigger:hover:not(:disabled), .payments-manage-trigger:active:not(:disabled) { transform: none; }
+}
