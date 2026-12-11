@@ -1,0 +1,190 @@
+<script setup>
+import { computed, onMounted, reactive, ref } from 'vue'
+import { formatMoney, parseMoney } from './money.js'
+
+const props = defineProps({ pastoral: { type: Boolean, default: false } })
+const emit = defineEmits(['session-ended'])
+const catalog = ref({ recaudos: [], participantes: [], integrantes: [], medios: [], moneda: 'COP', zona: 'America/Bogota' })
+const rows = ref([])
+const pending = ref(false)
+const error = ref('')
+const notice = ref('')
+const mode = ref('registrar')
+const selected = ref(null)
+const query = ref('')
+const reset = () => ({
+  recaudo_id: '', participante_id: '', tipo_pagador: 'integrante', pagador_id: '',
+  pagador_externo: '', monto: '', nuevo_monto: '', medio_id: '',
+  precision_recepcion: 'EXACT', recepcion_original: '', fecha_recepcion: '',
+  referencia: '', notas: '', sin_cupo: false, motivo: '', destino_id: '',
+})
+const form = reactive(reset())
+const accounts = computed(() => catalog.value.participantes.filter(p => String(p.recaudo_id) === String(form.recaudo_id)))
+const sources = computed(() => rows.value.filter(p => p.tipo === 'abono' || p.tipo === 'traslado_entrada'))
+const destination = computed(() => catalog.value.participantes.filter(p => p.id !== selected.value?.participante_id))
+const needsReason = computed(() => mode.value !== 'registrar' || form.sin_cupo)
+const amount = value => formatMoney(value) || '0,00'
+const canSubmit = computed(() => !pending.value)
+function setMode(next, row = null) {
+  mode.value = next
+  selected.value = row
+  Object.assign(form, reset())
+  if (row) {
+    form.monto = String(row.monto)
+    form.medio_id = catalog.value.medios[0]?.id || ''
+  }
+  error.value = ''
+  notice.value = ''
+}
+async function api(path, options = {}) {
+  const response = await fetch('/api/v1/admin/abonos/' + path, { ...options, headers: { 'X-Abonos-Request': '1', ...(options.headers || {}) } })
+  if (response.status === 401) emit('session-ended')
+  if (!response.ok) {
+    let body = {}
+    try { body = await response.json() } catch { /* sin cuerpo JSON */ }
+    throw new Error(typeof body.detail === 'string' ? body.detail : 'No fue posible completar la solicitud.')
+  }
+  return response.json()
+}
+async function load() {
+  pending.value = true
+  error.value = ''
+  try {
+    const [c, movements] = await Promise.all([api('catalogos'), api('movimientos?limite=100')])
+    catalog.value = c
+    rows.value = movements
+  } catch (e) { error.value = e.message }
+  finally { pending.value = false }
+}
+function localIso(value) {
+  if (!value) return null
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+}
+async function save() {
+  if (pending.value) return
+  const parsed = parseMoney(form.monto)
+  if (!parsed) { error.value = 'Ingresa un monto válido mayor que cero.'; return }
+  const extra = form.nuevo_monto ? parseMoney(form.nuevo_monto) : null
+  if (form.nuevo_monto && !extra) { error.value = 'El nuevo monto no es válido.'; return }
+  const payload = {
+    accion: mode.value, monto: parsed, medio_id: Number(form.medio_id),
+    referencia: form.referencia.trim() || null, notas: form.notas.trim() || null,
+    motivo: form.motivo.trim() || null,
+  }
+  if (mode.value === 'registrar') {
+    Object.assign(payload, {
+      recaudo_id: Number(form.recaudo_id), participante_id: form.participante_id ? Number(form.participante_id) : null,
+      tipo_pagador: form.tipo_pagador, pagador_id: form.tipo_pagador === 'integrante' ? Number(form.pagador_id) : null,
+      pagador_externo: form.tipo_pagador === 'externo' ? form.pagador_externo.trim() : null,
+      precision_recepcion: form.precision_recepcion,
+      recepcion_original: form.precision_recepcion === 'EXACT' ? localIso(form.recepcion_original) : null,
+      fecha_recepcion: form.precision_recepcion === 'DATE_ONLY' ? form.fecha_recepcion : null,
+      sin_cupo: form.sin_cupo,
+    })
+  } else {
+    payload.origen_id = selected.value?.id
+    if (mode.value === 'corregir') payload.nuevo_monto = extra || selected.value?.monto
+    if (mode.value === 'trasladar') payload.destino_id = Number(form.destino_id)
+  }
+  pending.value = true
+  error.value = ''
+  notice.value = ''
+  try {
+    const result = await api('operaciones', {
+      method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload),
+    })
+    notice.value = 'Operación registrada correctamente. Movimiento #' + result.id
+    mode.value = 'registrar'
+    selected.value = null
+    Object.assign(form, reset())
+    const [c, movements] = await Promise.all([api('catalogos'), api('movimientos?limite=100')])
+    catalog.value = c
+    rows.value = movements
+  } catch (e) { error.value = e.message }
+  finally { pending.value = false }
+}
+onMounted(load)
+</script>
+
+<template>
+  <div class="payments-panel">
+    <header class="events-heading">
+      <div><p class="events-muted">Gestión financiera / RF-041 a RF-047</p><h2>Abonos y movimientos</h2>
+        <p class="events-muted">Cada movimiento conserva su registro y trazabilidad. Los importes históricos sin hora quedan pendientes de aplicación.</p></div>
+      <button type="button" class="button" :disabled="pending" @click="load">Actualizar</button>
+    </header>
+    <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
+    <p v-if="notice" class="payments-success" role="status">{{ notice }}</p>
+    <section class="info-panel access-card payments-history">
+      <h3>Últimos movimientos</h3>
+      <div class="payments-table-wrap">
+        <table class="payments-table">
+          <thead><tr><th>ID</th><th>Beneficiario</th><th>Recaudo</th><th>Monto</th><th>Tipo</th><th>Fecha</th><th>Acciones</th></tr></thead>
+          <tbody>
+            <tr v-for="item in rows" :key="item.id">
+              <td>#{{ item.id }}</td><td>{{ item.beneficiario || 'Donación general' }}</td><td>{{ item.recaudo }}</td>
+              <td>{{ amount(item.monto) }} {{ item.moneda }}</td><td><span class="payments-type">{{ item.tipo.replaceAll('_', ' ') }}</span></td>
+              <td>{{ item.fecha_recepcion || '—' }}<small v-if="item.precision_recepcion === 'DATE_ONLY'">Hora no conocida</small></td>
+              <td><button v-if="sources.some(s => s.id === item.id)" class="button payments-link" type="button" @click="setMode('devolver', item)">Gestionar</button></td>
+            </tr>
+            <tr v-if="!rows.length"><td colspan="7">{{ pending ? 'Cargando movimientos…' : 'No existen movimientos registrados.' }}</td></tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
+    <section class="info-panel access-card payments-operation">
+      <h3>Operación</h3>
+      <div class="payments-tabs" role="group" aria-label="Tipo de operación">
+        <button v-for="item in [{ id:'registrar', label:'Registrar abono' }, { id:'corregir', label:'Corregir' },
+          { id:'anular', label:'Anular' }, { id:'devolver', label:'Devolver' }, { id:'trasladar', label:'Trasladar' }]"
+          :key="item.id" type="button" class="button" :class="{ 'button-primary': mode === item.id }" @click="setMode(item.id)">{{ item.label }}</button>
+      </div>
+      <form class="payments-form" @submit.prevent="save">
+        <template v-if="mode === 'registrar'">
+          <label>Recaudo <select v-model="form.recaudo_id" required @change="form.participante_id = ''">
+            <option value="">Seleccionar recaudo</option>
+            <option v-for="r in catalog.recaudos" :key="r.id" :value="r.id">{{ r.nombre }} ({{ r.modalidad }})</option>
+          </select></label>
+          <label>Beneficiario / compromiso <select v-model="form.participante_id" :required="catalog.recaudos.find(r => r.id == form.recaudo_id)?.modalidad !== 'voluntario'">
+            <option value="">Sin beneficiario (solo donación voluntaria)</option>
+            <option v-for="p in accounts" :key="p.id" :value="p.id">{{ p.nombre }} · {{ p.documento }} · Saldo {{ amount(p.pendiente) }}</option>
+          </select></label>
+          <label>Tipo de pagador <select v-model="form.tipo_pagador"><option value="integrante">Integrante</option>
+            <option value="externo">Externo</option><option value="anonimo">Anónimo</option></select></label>
+          <label v-if="form.tipo_pagador === 'integrante'">Pagador <select v-model="form.pagador_id" required>
+            <option value="">Seleccionar integrante</option><option v-for="p in catalog.integrantes" :key="p.id" :value="p.id">{{ p.nombre }} · {{ p.documento }}</option>
+          </select></label>
+          <label v-else-if="form.tipo_pagador === 'externo'">Nombre del pagador externo<input v-model.trim="form.pagador_externo" required maxlength="200"></label>
+          <div v-else class="payments-note">El movimiento quedará registrado con pagador anónimo.</div>
+        </template>
+        <template v-else>
+          <label>Movimiento original <select :value="selected?.id || ''" required @change="selected = sources.find(s => s.id == $event.target.value) || null; form.monto = selected?.monto || ''">
+            <option value="">Seleccionar movimiento</option>
+            <option v-for="s in sources" :key="s.id" :value="s.id">#{{ s.id }} · {{ s.recaudo }} · {{ amount(s.monto) }}</option>
+          </select></label>
+          <label v-if="mode === 'trasladar'">Compromiso destino <select v-model="form.destino_id" required>
+            <option value="">Seleccionar destino</option><option v-for="p in destination" :key="p.id" :value="p.id">{{ p.nombre }} · {{ p.documento }}</option>
+          </select></label>
+        </template>
+        <label>Monto {{ catalog.moneda }} <input v-model.trim="form.monto" inputmode="decimal" placeholder="80.000,00" required></label>
+        <label v-if="mode === 'corregir'">Monto corregido <input v-model.trim="form.nuevo_monto" inputmode="decimal" placeholder="Nuevo monto"></label>
+        <template v-if="mode === 'registrar'">
+          <label>Precisión de recepción <select v-model="form.precision_recepcion"><option value="EXACT">Fecha y hora conocidas</option>
+            <option value="DATE_ONLY">Solo fecha histórica (hora desconocida)</option></select></label>
+          <label v-if="form.precision_recepcion === 'EXACT'">Fecha y hora real de recepción <input v-model="form.recepcion_original" type="datetime-local" required></label>
+          <label v-else>Fecha real de recepción <input v-model="form.fecha_recepcion" type="date" required></label>
+          <label class="payments-checkbox"><input v-model="form.sin_cupo" type="checkbox"> Dinero recibido sin cupo disponible (excepción justificada)</label>
+        </template>
+        <label>Medio de pago <select v-model="form.medio_id" required><option value="">Seleccionar</option>
+          <option v-for="m in catalog.medios" :key="m.id" :value="m.id">{{ m.nombre }}</option></select></label>
+        <label>Referencia (opcional)<input v-model="form.referencia" maxlength="200"></label>
+        <label>Notas (opcional)<textarea v-model="form.notas" rows="2" maxlength="2000"></textarea></label>
+        <label v-if="needsReason">Justificación <textarea v-model="form.motivo" rows="2" maxlength="1000" required></textarea></label>
+        <div class="payments-actions"><button class="button button-primary" type="submit" :disabled="!canSubmit">{{ pending ? 'Procesando…' : 'Validar y confirmar' }}</button>
+          <button type="button" class="button" :disabled="pending" @click="setMode('registrar')">Limpiar</button></div>
+      </form>
+      <p class="events-muted">Devoluciones y traslados requieren motivo. La gestión administrativa de excedentes permanece reservada a Pastoral.</p>
+    </section>
+  </div>
+</template>
