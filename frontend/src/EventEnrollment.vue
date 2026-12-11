@@ -110,7 +110,6 @@ onUnmounted(() => {
               <div class="enrollment-card-body">
                 <p class="enrollment-overline">UN ESPACIO PARA CONECTAR</p>
                 <h2>{{ event.nombre }}</h2>
-                <p v-if="event.descripcion?.trim()" class="enrollment-event-excerpt">{{ event.descripcion }}</p>
                 <div class="enrollment-highlights">
                   <div><span class="enrollment-highlight-icon" aria-hidden="true">◷</span><div><strong>Periodo de inscripción</strong>
                     <span>{{ new Date(event.inscripcion_inicio).toLocaleString('es-CO', { dateStyle: 'medium', timeStyle: 'short' }) }} al
