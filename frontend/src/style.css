@@ -1177,3 +1177,8 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   .registration-field select, .registration-submit-button { transition: none; }
   .registration-submit-button:hover:not(:disabled), .registration-submit-button:active:not(:disabled) { transform: none; }
 }
+
+
+.registration-consent-error { margin-top: .7rem; }
+.registration-consent-box input[aria-invalid="true"] { outline: 2px solid #a3332e; outline-offset: 3px; }
+.registration-field input[aria-invalid="true"]:focus-visible { outline-color: #a3332e; }
