@@ -112,6 +112,9 @@ def workbook_template(tipo: str, catalog: dict) -> bytes:
         ("Importante", "No mezcle filas de integrantes y abonos. La operación es solo inserción."),
         ("Duplicados", "No puede subir dos veces el mismo archivo."),
     ]
+    example_document = (catalog.get("documentos") or [{"nombre": "Tipo de documento del catálogo"}])[0]["nombre"]
+    example_method = (catalog.get("medios") or [{"nombre": "Medio del catálogo"}])[0]["nombre"]
+    example_fund = (catalog.get("recaudos") or [{"id": "ID de recaudo del catálogo"}])[0]["id"]
     if tipo == "integrantes":
         rows.extend([
             ("nacimiento e ingreso", "Fecha AAAA-MM-DD; ingreso puede quedar vacío."),
@@ -121,7 +124,7 @@ def workbook_template(tipo: str, catalog: dict) -> bytes:
             ("aceptacion", "SI: confirma el consentimiento efectivamente obtenido bajo la política vigente."),
             ("menores", "La autorización de menores se realiza en su módulo, no mediante esta plantilla."),
         ])
-        example = ("Cédula de ciudadanía", "DOC-EJEMPLO-001", "Nombre", "Apellido",
+        example = (example_document, "DOC-EJEMPLO-001", "Nombre", "Apellido",
                    "1990-01-01", "NR", "", "ficticio@example.test", "", "", "presencial", "SI")
     else:
         rows.extend([
@@ -134,8 +137,8 @@ def workbook_template(tipo: str, catalog: dict) -> bytes:
             ("coincidencias", "Persona, fecha e importe repetidos generan una advertencia que exige revisión."),
             ("orden", "El orden de las filas determina la prioridad al asignar el último cupo disponible."),
         ])
-        example = ("Cédula de ciudadanía", "DOC-EJEMPLO-001", 1, "2020-01-05", "", 50000,
-                   "Efectivo", "REF-EJEMPLO", "", "NO", "")
+        example = (example_document, "DOC-EJEMPLO-001", example_fund, "2020-01-05", "", 50000,
+                   example_method, "REF-EJEMPLO", "", "NO", "")
     for row in rows:
         guide.append(row)
     guide.column_dimensions["A"].width = 26
