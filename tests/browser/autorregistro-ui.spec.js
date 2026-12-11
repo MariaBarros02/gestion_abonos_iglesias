@@ -13,9 +13,12 @@ const config = {
 
 async function setUp(page, { settings = {}, response = { estado: 'activo' } } = {}) {
   await page.addInitScript(() => {
+    let complete
     window.turnstile = {
-      render: (_element, opts) => { opts.callback('captcha-test'); return 9 },
-      reset: () => {}, remove: () => {},
+      render: (_element, opts) => { complete = opts.callback; complete('captcha-test'); return 9 },
+      // Simula que la persona completa de nuevo el CAPTCHA después de un error.
+      reset: () => { complete?.('captcha-test') },
+      remove: () => {},
     }
   })
   const posted = []
