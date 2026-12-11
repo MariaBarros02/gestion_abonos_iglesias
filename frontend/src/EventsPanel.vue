@@ -6,14 +6,14 @@ import FormField from './FormField.vue'
 import ImageUpload from './ImageUpload.vue'
 import MoneyInput from './MoneyInput.vue'
 import MultiChoice from './MultiChoice.vue'
+import MemberPicker from './MemberPicker.vue'
 import { formatMoney } from './money.js'
 
 const emit = defineEmits(['session-ended'])
 const events = ref([])
 const categories = ref([])
 const members = ref([])
-const memberSearch = ref('')
-let searchTimer
+const memberNames = ref({})
 const enrollmentSearch = ref('')
 const enrollmentMatches = ref([])
 const enrollmentSearching = ref(false)
@@ -34,6 +34,10 @@ const notice = ref('')
 const error = ref('')
 const busy = ref(false)
 const eventDialog = ref(null)
+const wizardStep = ref(0)
+const furthestStep = ref(0)
+const wizardError = ref('')
+const wizardHeading = ref(null)
 const detailDialog = ref(null)
 const policyDialog = ref(null)
 const actionDialog = ref(null)
@@ -46,11 +50,25 @@ const columns = [
 const statuses = { borrador: 'Borrador', activo: 'Activo', finalizado: 'Finalizado', cancelado: 'Cancelado', archivado: 'Archivado' }
 const reservationLabels = { inmediata: 'Inmediata', minimo: 'Por abono mínimo', temporal: 'Temporal' }
 const genderOptions = [{ value: 'F', label: 'Femenino' }, { value: 'M', label: 'Masculino' }, { value: 'NR', label: 'Prefiere no responder' }]
-const eligibleOptions = computed(() => {
-  const choices = members.value.map(member => ({ value: member.id, label: `${member.nombres} ${member.apellidos} · ${member.documento}` }))
-  for (const id of [...(form.value?.elegibles || []), ...(form.value?.inscritos_iniciales || [])]) if (!choices.some(choice => choice.value === id)) choices.unshift({ value: id, label: `Integrante #${id} · seleccionado` })
-  return choices
-})
+const memberOptions = computed(() => members.value.map(member => ({ id: member.id,
+  label: `${member.nombres} ${member.apellidos} · ${member.documento}` })))
+const pickerOptions = computed(() => Object.entries(memberNames.value).map(([id, label]) => ({ id: Number(id), label })))
+const memberLabel = id => memberNames.value[id] || memberOptions.value.find(item => item.id === id)?.label || `Integrante #${id}`
+const hasFund = computed(() => form.value?.tipo === 'recaudo' || ['nuevo', 'vinculado'].includes(form.value?.financiacion))
+const wizardSteps = computed(() => [
+  { id: 'datos', title: 'Datos', caption: 'Nombre e imagen' },
+  { id: 'fechas', title: 'Fechas', caption: 'Vigencia e inscripción' },
+  { id: 'precio', title: 'Precio', caption: 'Modalidad y publicación' },
+  { id: 'publico', title: 'Público', caption: 'Personas elegibles' },
+  ...(form.value?.tipo === 'recaudo' || !form.value?.id ||
+    (hasFund.value && form.value?.fondo?.modalidad === 'variable' && form.value?.fondo?.participantes?.length)
+    ? [{ id: 'participantes', title: 'Participantes', caption: 'Inscripción y precios individuales' }] : []),
+  { id: 'revision', title: 'Revisar', caption: 'Confirmar datos' },
+])
+const currentStep = computed(() => wizardSteps.value[wizardStep.value]?.id || 'datos')
+function rememberMembers(options) {
+  memberNames.value = { ...memberNames.value, ...Object.fromEntries(options.map(item => [item.id, item.label])) }
+}
 const currency = value => value == null ? '—' : `$ ${formatMoney(value)} COP`
 const visibleEnrollments = computed(() => detail.value?.inscripciones?.slice(enrollmentPage.value * 10, enrollmentPage.value * 10 + 10) || [])
 const dateLabel = value => value ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
@@ -120,16 +138,7 @@ async function catalogs() {
   ])
   categories.value = categoryList.filter(item => item.activo)
   members.value = memberPage.items.filter(x => x.estado === 'activo')
-}
-function findMembers() {
-  clearTimeout(searchTimer)
-  searchTimer = setTimeout(async () => {
-    const term = memberSearch.value
-    try {
-      const page = await api(`integrantes?limite=50&offset=0&q=${encodeURIComponent(term)}`)
-      if (memberSearch.value === term) members.value = page.items.filter(x => x.estado === 'activo')
-    } catch (e) { error.value = e.message }
-  }, 220)
+  rememberMembers(memberOptions.value)
 }
 function findEnrollmentMembers() {
   enrollment.value.integrante_id = ''
@@ -154,13 +163,6 @@ function chooseEnrollmentMember(member) {
   enrollmentMatches.value = []
   enrollmentResultsOpen.value = false
 }
-function keepEventSectionOpen(event) {
-  if (!event.target.open) return
-  eventDialog.value?.querySelectorAll('.events-form-details').forEach(section => {
-    if (section !== event.target) section.open = false
-  })
-}
-
 function fundFields(source = {}) {
   return { categoria_id: source.categoria_id || '', modalidad: source.modalidad || 'fijo',
     precio: source.precio ?? '', meta: source.meta ?? '', responsable_id: source.responsable_id || '',
@@ -173,6 +175,9 @@ function addStage() {
 }
 async function openEvent(item = null) {
   error.value = ''
+  wizardError.value = ''
+  wizardStep.value = 0
+  furthestStep.value = 0
   let fund = null
   if (item?.tipo === 'recaudo') {
     try { fund = await api(`recaudos/${item.id}`) }
@@ -182,6 +187,7 @@ async function openEvent(item = null) {
     try { fund = await api(`recaudos/${item.recaudo_id}`) }
     catch (e) { error.value = e.message; return }
   }
+  if (fund?.participantes?.length) rememberMembers(fund.participantes.map(person => ({ id: person.integrante_id, label: person.nombre })))
   form.value = item ? {
     ...item, tipo: item.tipo || 'evento', inicio: localDate(item.inicio), fin: localDate(item.fin),
     inscripcion_inicio: localDate(item.inscripcion_inicio), inscripcion_fin: localDate(item.inscripcion_fin),
@@ -200,6 +206,64 @@ async function openEvent(item = null) {
     fondo: fundFields(),
   }
   eventDialog.value?.showModal()
+  await nextTick()
+  wizardHeading.value?.focus()
+}
+
+function validateWizardStep() {
+  wizardError.value = ''
+  const active = eventDialog.value?.querySelector('.activity-wizard-panel')
+  const invalid = [...(active?.querySelectorAll('input, select, textarea') || [])]
+    .find(field => field.willValidate && !field.checkValidity())
+  if (invalid) {
+    wizardError.value = 'Completa los campos obligatorios de este paso.'
+    const folded = invalid.closest('details')
+    if (folded) folded.open = true
+    invalid.focus()
+    invalid.reportValidity()
+    return false
+  }
+  const source = form.value
+  const fail = message => { wizardError.value = message; wizardHeading.value?.focus(); return false }
+  if (currentStep.value === 'fechas') {
+    if (new Date(source.fin) <= new Date(source.inicio)) return fail('La fecha final debe ser posterior al inicio.')
+    if (source.tipo === 'evento' && new Date(source.inscripcion_fin || source.inicio) <= new Date(source.inscripcion_inicio))
+      return fail('El fin de las inscripciones debe ser posterior a su inicio.')
+  }
+  if (currentStep.value === 'precio' && hasFund.value) {
+    if (source.fondo.modalidad === 'escalonado') {
+      const stages = source.fondo.etapas
+      if (!stages.length && !source.id) return fail('Agrega al menos una etapa de precio.')
+      if (stages.some(stage => new Date(stage.fin) <= new Date(stage.inicio))) return fail('Revisa las fechas de las etapas.')
+      const ordered = [...stages].sort((a, b) => new Date(a.inicio) - new Date(b.inicio))
+      if (ordered.some((stage, index) => index && new Date(stage.inicio) < new Date(ordered[index - 1].fin)))
+        return fail('Las etapas no pueden solaparse.')
+    }
+    if (source.tipo === 'evento' && source.fondo.modalidad === 'variable' && source.autoinscripcion)
+      return fail('El precio individual requiere inscripción manual.')
+  }
+  if (currentStep.value === 'publico') {
+    if (source.edad_min !== '' && source.edad_max !== '' && Number(source.edad_min) > Number(source.edad_max))
+      return fail('La edad mínima no puede superar la máxima.')
+    if (source.seleccion_individual && !source.elegibles.length) return fail('Selecciona al menos un integrante elegible.')
+  }
+  if (currentStep.value === 'participantes') {
+    if (source.seleccion_individual && source.inscritos_iniciales.some(id => !source.elegibles.includes(id)))
+      return fail('Los inscritos deben pertenecer al público objetivo seleccionado.')
+    if (hasFund.value && source.fondo.modalidad === 'variable' && source.inscritos_iniciales.some(id => !source.precios[id]))
+      return fail('Asigna el precio de cada integrante inscrito.')
+  }
+  return true
+}
+
+async function moveWizard(target, validate = false) {
+  if (validate && !validateWizardStep()) return
+  wizardStep.value = target
+  furthestStep.value = Math.max(furthestStep.value, target)
+  wizardError.value = ''
+  await nextTick()
+  eventDialog.value?.scrollTo({ top: 0, behavior: 'smooth' })
+  wizardHeading.value?.focus()
 }
 function fundPayload() {
   const source = form.value
@@ -225,15 +289,13 @@ function fundPayload() {
         precio: item.precio, motivo: item.motivo || null })) : [] }
 }
 async function saveEvent() {
-  const invalid = [...eventDialog.value.querySelectorAll('input, select, textarea')]
-    .find(field => field.willValidate && !field.checkValidity())
-  if (invalid) {
-    invalid.closest('.events-form-details')?.setAttribute('open', '')
+  for (let index = 0; index < wizardSteps.value.length - 1; index += 1) {
+    wizardStep.value = index
     await nextTick()
-    invalid.focus()
-    invalid.reportValidity()
-    return
+    if (!validateWizardStep()) return
   }
+  wizardStep.value = wizardSteps.value.length - 1
+  await nextTick()
   await run(async () => {
     if (new Date(form.value.fin) <= new Date(form.value.inicio)) throw new Error('La fecha final debe ser posterior al inicio.')
     if (form.value.seleccion_individual && !form.value.elegibles.length) throw new Error('Selecciona al menos un integrante elegible.')
@@ -342,7 +404,7 @@ onMounted(async () => {
   catch (e) { error.value = e.message }
   finally { busy.value = false }
 })
-onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
+onUnmounted(() => clearTimeout(enrollmentTimer))
 </script>
 
 <template>
@@ -350,7 +412,7 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
     <header class="events-heading"><div><h2>Eventos y recaudos</h2><p>Gestiona actividades, inscripciones y pagos desde un solo lugar.</p></div>
       <div class="events-actions"><button class="button button-primary" type="button" @click="openEvent()">Crear actividad</button></div></header>
     <ActionNotice v-if="notice" code="saved">{{ notice }}</ActionNotice>
-    <ActionNotice v-if="error" code="sessionFailed">{{ error }}</ActionNotice>
+    <ActionNotice v-if="error && !form" code="sessionFailed">{{ error }}</ActionNotice>
     <div class="info-panel access-card"><DataTable :columns="columns" :rows="events" row-key="clave" :offset="offset" :next="next" :busy="busy"
       :page-size="10" empty-label="Todavía no hay eventos ni recaudos. Crea la primera actividad." @page="changePage">
       <template #nombre="{ row }"><strong>{{ row.nombre }}</strong><small v-if="row.recaudo" class="events-muted">Recaudo: {{ row.recaudo }}</small></template>
@@ -400,28 +462,54 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
       </section>
     </dialog>
 
-    <dialog ref="eventDialog" class="member-dialog" @close="form = null"><form v-if="form" class="access-card space-y-4" novalidate @submit.prevent="saveEvent">
-      <div class="member-dialog-heading"><h3>{{ form.id ? `Editar ${form.tipo}` : 'Crear actividad' }}</h3><button class="button" type="button" @click="eventDialog.close()">Cerrar</button></div>
-      <p class="events-form-intro">Completa los datos principales. Abre las opciones adicionales solo si las necesitas.</p>
+    <dialog ref="eventDialog" class="member-dialog activity-wizard-dialog" aria-labelledby="activity-wizard-title"
+      @close="form = null; wizardStep = 0; furthestStep = 0; wizardError = ''"><form v-if="form" class="access-card activity-wizard" novalidate @submit.prevent="saveEvent">
+      <header class="activity-wizard-header">
+        <div><h3 id="activity-wizard-title">{{ form.id ? `Editar ${form.tipo}` : 'Crear actividad' }}</h3>
+          <p>Completa un paso a la vez. Podrás revisar todo antes de guardar.</p></div>
+        <button class="button" type="button" aria-label="Cerrar formulario de actividad" @click="eventDialog.close()">Cerrar</button>
+      </header>
+      <nav class="activity-wizard-steps" aria-label="Pasos del formulario">
+        <button v-for="(step, index) in wizardSteps" :key="step.id" type="button"
+          :class="{ 'is-current': wizardStep === index, 'is-complete': wizardStep > index }"
+          :aria-current="wizardStep === index ? 'step' : undefined"
+          :disabled="index > furthestStep" @click="moveWizard(index, index > wizardStep)">
+          <span class="activity-wizard-number">{{ index + 1 }}</span><span>{{ step.title }}</span>
+        </button>
+      </nav>
+      <p class="activity-wizard-progress" role="status">Paso {{ wizardStep + 1 }} de {{ wizardSteps.length }} · {{ wizardSteps[wizardStep]?.caption }}</p>
+      <p v-if="wizardError" class="minor-modal-error" role="alert">{{ wizardError }}</p>
       <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
-      <FormField label="Tipo" required hint="El tipo no se puede cambiar después de crear la actividad."><select v-model="form.tipo" required :disabled="!!form.id">
-        <option value="evento">Evento · inscripción y ejecución</option><option value="recaudo">Recaudo · una ventana de inicio y fin</option></select></FormField>
-      <fieldset class="events-form-section"><legend>Datos principales</legend><div class="events-grid">
-        <FormField label="Nombre" required><input v-model="form.nombre" required maxlength="160"></FormField>
-        <FormField label="Descripción"><textarea v-model="form.descripcion" rows="2" maxlength="10000"></textarea></FormField>
-        <FormField label="Imagen"><ImageUpload v-model="form.imagen" /></FormField>
-        <FormField :label="form.tipo === 'evento' ? 'Inicio del evento' : 'Inicio del recaudo'" required><input v-model="form.inicio" type="datetime-local" required></FormField>
-        <FormField :label="form.tipo === 'evento' ? 'Fin del evento' : 'Fin del recaudo'" required><input v-model="form.fin" type="datetime-local" required></FormField>
-      </div></fieldset>
-      <details v-if="form.tipo === 'evento'" class="events-form-details" @toggle="keepEventSectionOpen"><summary>Inscripciones <small>Plazos, cupos y registro autónomo</small></summary><div class="events-grid">
+      <section v-if="currentStep === 'datos'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
+        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Datos principales</h4>
+        <p>Identifica la actividad y agrega una imagen si deseas mostrarla en el portal.</p>
+        <div class="events-grid">
+          <FormField label="Tipo" required hint="El tipo no se puede cambiar después de crear la actividad."><select v-model="form.tipo" required :disabled="!!form.id">
+            <option value="evento">Evento · inscripción y ejecución</option><option value="recaudo">Recaudo · una ventana de inicio y fin</option></select></FormField>
+          <FormField label="Nombre" required><input v-model="form.nombre" required maxlength="160"></FormField>
+          <FormField label="Descripción"><textarea v-model="form.descripcion" rows="2" maxlength="10000"></textarea></FormField>
+          <FormField label="Imagen"><ImageUpload v-model="form.imagen" /></FormField>
+        </div>
+      </section>
+      <section v-if="currentStep === 'fechas'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
+        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Fechas y participación</h4>
+        <p>{{ form.tipo === 'evento' ? 'Define cuándo se reciben inscripciones y cuándo se realiza el evento.' : 'Define el inicio y el fin del recaudo.' }}</p>
+        <div class="events-grid">
+          <FormField :label="form.tipo === 'evento' ? 'Inicio del evento' : 'Inicio del recaudo'" required><input v-model="form.inicio" type="datetime-local" required></FormField>
+          <FormField :label="form.tipo === 'evento' ? 'Fin del evento' : 'Fin del recaudo'" required><input v-model="form.fin" type="datetime-local" required></FormField>
+        </div>
+        <div v-if="form.tipo === 'evento'" class="events-grid activity-wizard-subsection">
         <FormField label="Inicio de inscripciones" required><input v-model="form.inscripcion_inicio" type="datetime-local" required></FormField>
         <FormField label="Fin de inscripciones" hint="Por defecto, al iniciar el evento."><input v-model="form.inscripcion_fin" type="datetime-local"></FormField>
         <FormField label="Capacidad" hint="Sin límite si se deja vacío."><input v-model.number="form.capacidad" type="number" min="1"></FormField>
         <label class="events-toggle"><input v-model="form.autoinscripcion" type="checkbox"
           :disabled="form.financiacion !== 'gratis' && form.fondo.modalidad === 'variable'"><span class="events-toggle-copy"><strong>Permitir autoinscripción</strong>
           <small>{{ form.financiacion !== 'gratis' && form.fondo.modalidad === 'variable' ? 'El precio individual requiere inscripción manual.' : 'Los integrantes podrán registrarse con un código vigente.' }}</small></span></label>
-      </div></details>
-      <details class="events-form-details" @toggle="keepEventSectionOpen"><summary>Recaudo y publicación <small>Categoría, modalidad, precio y visibilidad</small></summary>
+        </div>
+      </section>
+      <section v-if="currentStep === 'precio'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
+        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Precio y publicación</h4>
+        <p>{{ form.tipo === 'evento' ? 'Elige si el evento es gratuito o crea su recaudo de pago.' : 'Configura cómo aportan los participantes.' }}</p>
         <div v-if="form.tipo === 'evento'" class="events-grid"><FormField label="Financiación" required><select v-model="form.financiacion" required>
           <option value="gratis">Gratuito, sin recaudo</option><option value="nuevo">Evento de pago · crear recaudo nuevo</option>
           <option v-if="form.id && form.recaudo_id" value="vinculado">Editar el recaudo asociado</option>
@@ -435,7 +523,11 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
           <div v-if="form.fondo.modalidad === 'escalonado'" class="events-span space-y-3">
             <div class="events-heading"><div><h4>Etapas de precio</h4><p>Los periodos no pueden solaparse. Los cambios conservan versiones anteriores.</p></div>
               <button class="button button-secondary" type="button" @click="addStage">Agregar etapa</button></div>
-            <div v-for="(stage, index) in form.fondo.etapas" :key="stage.id || `nueva-${index}`" class="events-stage-card">
+            <div class="activity-stage-list">
+            <details v-for="(stage, index) in form.fondo.etapas" :key="stage.id || `nueva-${index}`"
+              class="events-stage-card activity-stage-entry" :open="!stage.id">
+              <summary>{{ stage.nombre || `Nueva etapa ${index + 1}` }} · {{ currency(stage.precio) }}
+                <small>{{ stage.inicio && stage.fin ? `${dateLabel(stage.inicio)} – ${dateLabel(stage.fin)}` : 'Completa las fechas' }}</small></summary>
               <div class="events-grid">
                 <FormField label="Nombre de etapa" required><input v-model.trim="stage.nombre" required maxlength="160" @input="stage.dirty = true"></FormField>
                 <FormField label="Precio de etapa" required><MoneyInput v-model="stage.precio" required @update:model-value="stage.dirty = true" /></FormField>
@@ -444,7 +536,7 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
                 <FormField v-if="stage.id && stage.dirty" label="Justificación del cambio" required><textarea v-model.trim="stage.motivo" required maxlength="1000"></textarea></FormField>
               </div>
               <button v-if="!stage.id" class="button button-secondary" type="button" @click="form.fondo.etapas.splice(index, 1)">Quitar etapa nueva</button>
-            </div>
+            </details></div>
             <p v-if="!form.fondo.etapas.length" class="events-muted">Agrega al menos una etapa con sus fechas y precio.</p>
           </div>
           <FormField label="Meta"><MoneyInput v-model="form.fondo.meta" /></FormField>
@@ -452,41 +544,79 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
             <option v-if="form.fondo.responsable_id && !members.some(member => member.id === form.fondo.responsable_id)" :value="form.fondo.responsable_id">Integrante #{{ form.fondo.responsable_id }}</option>
             <option v-for="member in members" :key="member.id" :value="member.id">{{ member.nombres }} {{ member.apellidos }}</option></select></FormField>
           <label v-if="form.tipo === 'recaudo'" class="events-toggle"><input v-model="form.fondo.permanente" type="checkbox"><span class="events-toggle-copy"><strong>Recaudo permanente</strong><small>Permanece en el historial después del cierre.</small></span></label>
-          <div v-if="form.fondo.modalidad === 'variable' && form.fondo.participantes.length" class="events-span space-y-3">
-            <h4>Precio por integrante</h4>
-            <div v-for="participant in form.fondo.participantes" :key="participant.id" class="events-stage-card events-grid">
-              <FormField :label="participant.nombre" required><MoneyInput v-model="participant.precio" required
-                :disabled="!!participant.precio_adquirido" @update:model-value="participant.dirty = true" /></FormField>
-              <FormField v-if="participant.dirty" label="Motivo del cambio" required><input v-model.trim="participant.motivo" required maxlength="1000"></FormField>
-              <small v-if="participant.precio_adquirido">Precio adquirido: {{ currency(participant.precio_adquirido) }}</small>
-            </div>
-          </div>
         </div>
         <label class="events-toggle events-publication"><input v-model="form.publicado" type="checkbox" :disabled="form.id && form.estado !== 'activo'">
           <span class="events-toggle-copy"><strong>Publicar en el portal</strong><small>La actividad aparecerá en el portal público cuando esté vigente.</small></span></label>
-      </details>
-      <details class="events-form-details" @toggle="keepEventSectionOpen"><summary>Público objetivo <small>Opcional · edad, género y aspirantes</small></summary><p>Define quiénes pueden inscribirse; seleccionarlos aquí no crea inscripciones.</p><div class="events-grid">
+      </section>
+      <section v-if="currentStep === 'publico'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
+        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Público objetivo</h4>
+        <p>Estos criterios determinan quién puede inscribirse. Elegir aspirantes no los inscribe.</p>
+        <div class="events-grid">
         <FormField label="Edad mínima"><input v-model.number="form.edad_min" type="number" min="0" max="150"></FormField>
         <FormField label="Edad máxima"><input v-model.number="form.edad_max" type="number" min="0" max="150"></FormField>
         <FormField label="Géneros permitidos" group hint="Sin selección se admiten todos los géneros.">
           <MultiChoice v-model="form.generos" :options="genderOptions" /></FormField>
         <label class="events-toggle"><input v-model="form.seleccion_individual" type="checkbox"><span class="events-toggle-copy"><strong>Selección individual</strong><small>Restringe la actividad a los integrantes elegidos.</small></span></label>
-        <div v-if="form.seleccion_individual" class="events-span"><FormField label="Integrantes elegibles" group required hint="Busca y marca todas las personas que pueden inscribirse.">
-          <input v-model="memberSearch" aria-label="Buscar integrantes elegibles" placeholder="Buscar nombre o documento" @input="findMembers">
-          <MultiChoice v-model="form.elegibles" :options="eligibleOptions" empty-text="Busca integrantes activos para seleccionarlos." />
-          <span class="multi-choice-count">{{ form.elegibles.length }} seleccionados</span></FormField></div>
-      </div></details>
-      <details v-if="form.tipo === 'recaudo' || !form.id" class="events-form-details events-initial-members" @toggle="keepEventSectionOpen"><summary>Participantes <small>Opcional · inscripción inmediata</small></summary><p>Quedarán inscritos al guardar. Deben cumplir los filtros del público objetivo.</p>
-        <FormField label="Buscar integrantes"><input v-model="memberSearch" placeholder="Nombre o documento" @input="findMembers"></FormField>
-        <FormField label="Inscribir ahora" group><MultiChoice v-model="form.inscritos_iniciales" :options="eligibleOptions" empty-text="Busca integrantes activos." /></FormField>
-        <div v-if="form.fondo.modalidad === 'variable' && (form.tipo === 'recaudo' || form.financiacion !== 'gratis')" class="events-span space-y-3">
-          <FormField v-for="id in form.inscritos_iniciales" :key="id" :label="`Precio de ${eligibleOptions.find(item => item.value === id)?.label || `Integrante #${id}`}`" required>
-            <MoneyInput v-model="form.precios[id]" required /></FormField>
+        <div v-if="form.seleccion_individual" class="events-span">
+          <MemberPicker id="activity-audience-search" v-model="form.elegibles" label="Integrantes elegibles"
+            :initial-options="pickerOptions" @found="rememberMembers" @session-ended="emit('session-ended')" />
         </div>
-      </details>
-      <div class="member-dialog-actions">
+        </div>
+      </section>
+      <section v-if="currentStep === 'participantes'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
+        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Participantes</h4>
+        <p>Selecciona a quienes se inscribirán al guardar. Los aspirantes del paso anterior solo definen quiénes son elegibles.</p>
+        <MemberPicker v-if="form.tipo === 'recaudo' || !form.id" id="activity-participant-search"
+          v-model="form.inscritos_iniciales" label="Inscribir integrantes"
+          :initial-options="pickerOptions" @found="rememberMembers" @session-ended="emit('session-ended')" />
+        <div v-if="hasFund && form.fondo.modalidad === 'variable' && form.inscritos_iniciales.length" class="activity-price-section">
+          <h5>Precio de cada nuevo integrante</h5>
+          <p>Define el compromiso individual antes de guardar.</p>
+          <div class="activity-price-list">
+            <div v-for="id in form.inscritos_iniciales" :key="id" class="activity-price-row">
+              <strong>{{ memberLabel(id) }}</strong>
+              <FormField label="Precio individual" required><MoneyInput v-model="form.precios[id]" required /></FormField>
+            </div>
+          </div>
+        </div>
+        <div v-if="hasFund && form.fondo.modalidad === 'variable' && form.fondo.participantes.length" class="activity-price-section">
+          <h5>Precios existentes</h5><p>Justifica cada cambio. Los precios adquiridos se conservan.</p>
+          <div class="activity-price-list">
+            <div v-for="participant in form.fondo.participantes" :key="participant.id" class="activity-price-row">
+              <strong>{{ participant.nombre }}</strong>
+              <FormField label="Precio individual" required><MoneyInput v-model="participant.precio" required
+                :disabled="!!participant.precio_adquirido" @update:model-value="participant.dirty = true" /></FormField>
+              <FormField v-if="participant.dirty" label="Motivo del cambio" required>
+                <input v-model.trim="participant.motivo" required maxlength="1000"></FormField>
+              <small v-if="participant.precio_adquirido" class="events-muted">Adquirido: {{ currency(participant.precio_adquirido) }}</small>
+            </div>
+          </div>
+        </div>
+      </section>
+      <section v-if="currentStep === 'revision'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
+        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Revisar actividad</h4>
+        <p>Confirma los datos. Puedes volver a cualquier paso para corregirlos.</p>
+        <dl class="activity-review">
+          <div><dt>Actividad</dt><dd>{{ form.nombre || 'Sin nombre' }} · {{ form.tipo }}</dd></div>
+          <div><dt>Vigencia</dt><dd>{{ dateLabel(form.inicio) }} – {{ dateLabel(form.fin) }}</dd></div>
+          <div v-if="form.tipo === 'evento'"><dt>Inscripciones</dt><dd>{{ dateLabel(form.inscripcion_inicio) }} – {{ dateLabel(form.inscripcion_fin || form.inicio) }}</dd></div>
+          <div><dt>Precio</dt><dd>{{ hasFund ? ({ fijo: currency(form.fondo.precio), escalonado: `${form.fondo.etapas.length} etapas`, variable: 'Individual por integrante', voluntario: 'Voluntario' }[form.fondo.modalidad]) : 'Gratuito' }}</dd></div>
+          <div><dt>Público objetivo</dt><dd>{{ form.seleccion_individual ? `${form.elegibles.length} integrantes elegibles` : 'Según edad y género configurados' }}</dd></div>
+          <div><dt>Nuevos inscritos</dt><dd>{{ form.inscritos_iniciales.length }}</dd></div>
+          <div><dt>Portal público</dt><dd>{{ form.publicado ? 'Publicado' : 'Sin publicar' }}</dd></div>
+        </dl>
+        <p class="activity-review-hint">Al guardar se aplicarán los cambios y las inscripciones seleccionadas.</p>
+      </section>
+      <footer class="activity-wizard-actions">
         <button type="button" class="button" @click="eventDialog.close()">Cancelar</button>
-        <button type="submit" class="button button-primary" :disabled="busy">Guardar {{ form.tipo }}</button></div></form></dialog>
+        <div>
+          <button v-if="wizardStep > 0" type="button" class="button button-secondary" @click="moveWizard(wizardStep - 1)">Anterior</button>
+          <button v-if="wizardStep < wizardSteps.length - 1" type="button" class="button button-primary"
+            @click="moveWizard(wizardStep + 1, true)">Siguiente</button>
+          <button v-else type="submit" class="button button-primary" :disabled="busy">Guardar {{ form.tipo }}</button>
+        </div>
+      </footer>
+    </form></dialog>
 
     <dialog ref="policyDialog" class="member-dialog events-small-dialog"><form v-if="policy" class="access-card space-y-4" @submit.prevent="savePolicy">
       <div class="member-dialog-heading"><h3>Política de reserva</h3><button class="button" type="button" @click="policyDialog.close()">Cerrar</button></div>
