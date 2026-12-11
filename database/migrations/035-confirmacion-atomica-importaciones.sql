@@ -8,7 +8,7 @@ CREATE OR REPLACE FUNCTION acceso.confirmar_lote_importacion(
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE actor record; lote iglesia.lote%ROWTYPE; fila record; validacion jsonb;
  datos jsonb; errores jsonb; avisos_validacion jsonb; motivo text; confirma boolean;
- importe jsonb; id_integrante bigint; id_movimiento bigint; evento_id bigint;
+ importe jsonb; id_integrante bigint; id_movimiento bigint; evento_actual_id bigint;
  inscripcion iglesia.inscripcion%ROWTYPE; minimo numeric; abonado numeric;
  ocupados bigint; capacidad int; filas_confirmadas int:=0; asignados int:=0; excepciones int:=0;
 BEGIN
@@ -64,9 +64,9 @@ BEGIN
    ELSE
      -- Bloquear primero el evento (convención existente de cupos), para que
      -- el orden confirmado del Excel sea el orden efectivo de las filas.
-     SELECT e.id INTO evento_id FROM iglesia.evento e WHERE e.recaudo_id=(datos->>'recaudo_id')::bigint;
-     IF evento_id IS NOT NULL THEN
-       PERFORM 1 FROM iglesia.evento WHERE id=evento_id FOR UPDATE;
+     SELECT e.id INTO evento_actual_id FROM iglesia.evento e WHERE e.recaudo_id=(datos->>'recaudo_id')::bigint;
+     IF evento_actual_id IS NOT NULL THEN
+       PERFORM 1 FROM iglesia.evento WHERE id=evento_actual_id FOR UPDATE;
        SELECT i.* INTO inscripcion FROM iglesia.inscripcion i
        JOIN iglesia.participante p ON p.inscripcion_id=i.id
        WHERE p.id=(datos->>'participante_id')::bigint FOR UPDATE OF i;
@@ -82,7 +82,7 @@ BEGIN
        RAISE EXCEPTION 'No se pudo registrar abono en fila %: %',fila.numero,importe USING ERRCODE='22023';
      END IF;
      id_movimiento:=(importe->>'id')::bigint;
-     IF evento_id IS NOT NULL AND NOT coalesce((datos->>'sin_cupo')::boolean,false)
+     IF evento_actual_id IS NOT NULL AND NOT coalesce((datos->>'sin_cupo')::boolean,false)
         AND inscripcion.cupo IN ('sin_asegurar','liberado') THEN
        SELECT CASE WHEN pr.modalidad='inmediata' THEN 0
          ELSE least(pr.minimo,coalesce(p.compromiso,pr.minimo)) END
@@ -91,8 +91,8 @@ BEGIN
          WHERE pr.id=inscripcion.politica_id;
        SELECT sp.abonado INTO abonado FROM iglesia.saldo_participante sp
        WHERE sp.id=(datos->>'participante_id')::bigint;
-       SELECT e.capacidad INTO capacidad FROM iglesia.evento e WHERE e.id=evento_id;
-       SELECT count(*) INTO ocupados FROM iglesia.inscripcion x WHERE x.evento_id=evento_id
+       SELECT e.capacidad INTO capacidad FROM iglesia.evento e WHERE e.id=evento_actual_id;
+       SELECT count(*) INTO ocupados FROM iglesia.inscripcion x WHERE x.evento_id=evento_actual_id
          AND x.estado='activa' AND
          (x.cupo='asegurado' OR (x.cupo='temporal' AND x.vence>clock_timestamp()));
        IF abonado>=coalesce(minimo,0) AND (capacidad IS NULL OR ocupados<capacidad) THEN
