@@ -9,6 +9,7 @@ export const ADMIN_PAGES = {
   pastoral: [
     { path: '/admin/integrantes', label: 'members', module: 'members' },
     { path: '/admin/abonos', label: 'Abonos', module: 'payments' },
+    { path: '/admin/importaciones', label: 'Importaciones', module: 'imports' },
     { path: '/admin/menores', label: 'minorAuthorization', module: 'minors' },
     ...[
       ['eventos', 'eventsNav'], ['politicas-privacidad', 'privacy'],
@@ -18,6 +19,7 @@ export const ADMIN_PAGES = {
   operador: [
     { path: '/admin/integrantes', label: 'members', module: 'members' },
     { path: '/admin/abonos', label: 'Abonos', module: 'payments' },
+    { path: '/admin/importaciones', label: 'Importaciones', module: 'imports' },
     { path: '/admin/menores', label: 'minorAuthorization', module: 'minors' },
   ],
 }
