@@ -254,26 +254,41 @@ def parse_excel(content: bytes, tipo: str, context: dict) -> list[dict]:
                     data[name] = str(value)
                 else:
                     data[name] = str(value).strip()
+            if isinstance(row[heading_names.index("documento")], (int, float)):
+                # Excel convierte a veces 00123 en 123: no inventar ceros.
+                data["documento_numerico"] = True
             if tipo == "integrantes":
                 for date_key in ("nacimiento", "ingreso"):
-                    data[date_key] = as_date(row[heading_names.index(date_key)])
+                    raw_date = row[heading_names.index(date_key)]
+                    try:
+                        data[date_key] = as_date(raw_date)
+                    except HTTPException:
+                        # La base de datos registra el error junto a la fila.
+                        data[date_key] = str(raw_date or "").strip()
                 data["genero"] = data["genero"].upper()
                 data["aceptacion"] = data["aceptacion"].upper()
                 data["medio"] = data["medio"].lower()
             else:
-                data["fecha_recepcion"] = as_date(row[3])
-                clock = as_clock(row[4])
-                data["sin_cupo"] = str(data["sin_cupo"] or "NO").upper()
-                if data["sin_cupo"] not in ("SI", "NO"):
-                    raise HTTPException(422, detail=f"Fila {index}: sin_cupo debe ser SI o NO")
-                data["sin_cupo"] = data["sin_cupo"] == "SI"
+                try:
+                    data["fecha_recepcion"] = as_date(row[3])
+                except HTTPException:
+                    data["fecha_recepcion"] = str(row[3] or "").strip()
+                try:
+                    clock = as_clock(row[4])
+                except HTTPException:
+                    clock = ""
+                    data["hora_recepcion_invalida"] = True
+                value_sin_cupo = str(data["sin_cupo"] or "NO").upper()
+                if value_sin_cupo not in ("SI", "NO"):
+                    data["sin_cupo_invalido"] = True
+                data["sin_cupo"] = value_sin_cupo == "SI"
                 try:
                     value = Decimal(str(data["monto"]))
                     if not value.is_finite():
                         raise InvalidOperation()
                     data["monto"] = str(value)
-                except (InvalidOperation, ValueError) as exc:
-                    raise HTTPException(422, detail=f"Fila {index}: monto no válido") from exc
+                except (InvalidOperation, ValueError):
+                    data["monto"] = str(row[5] or "").strip()
                 method = next((item for item in context["medios"] if
                                item["nombre"].casefold() == data["medio_pago"].casefold()), None)
                 data["medio_id"] = method["id"] if method else None
