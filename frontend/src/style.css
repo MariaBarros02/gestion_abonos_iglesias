@@ -821,3 +821,20 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   .portal-event-card, .portal-event-card .event-card-image, .enrollment-submit { transition: none; }
   .portal-event-card:hover, .portal-event-card:hover .event-card-image, .enrollment-submit:hover:not(:disabled) { transform: none; }
 }
+
+
+/* El historial se presenta como tarjetas en móvil: no hay acciones escondidas tras la barra lateral. */
+@media (max-width: 720px) {
+  .payments-history .payments-table-wrap { overflow: visible; }
+  .payments-history .payments-table { width: 100%; min-width: 0; display: block; border-collapse: separate; }
+  .payments-history .payments-table thead { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  .payments-history .payments-table tbody { display: grid; gap: .8rem; }
+  .payments-history .payments-table tbody tr { display: grid; gap: 0; min-width: 0; padding: .6rem .8rem; border: 1px solid #dce8e4; border-radius: .75rem; background: #fbfdfc; box-shadow: 0 3px 12px #0a302412; }
+  .payments-history .payments-table td { display: flex; justify-content: space-between; align-items: center; gap: .7rem; min-width: 0; padding: .5rem .2rem; border-bottom: 1px solid #e3ece9; font-size: .86rem; overflow-wrap: anywhere; }
+  .payments-history .payments-table td::before { content: attr(data-label); flex: 0 0 33%; color: var(--muted); font-weight: 660; font-size: .78rem; }
+  .payments-history .payments-table td:last-child { justify-content: flex-end; border: 0; padding-top: .75rem; }
+  .payments-history .payments-table td:last-child::before { display: none; }
+  .payments-history .payments-table .payments-link { min-height: 2.6rem; padding-inline: 1.1rem; font-weight: 750; border: 1px solid var(--brand-secondary); border-radius: .65rem; background: var(--surface); color: var(--brand-primary); }
+  .payments-history .payments-table tbody tr:has(td[colspan]) { display: block; }
+  .payments-history .payments-table td[colspan]::before { display: none; }
+}
