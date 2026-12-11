@@ -42,7 +42,30 @@ async function api(path, options = {}) {
   if (!response.ok) {
     let body = {}
     try { body = await response.json() } catch { /* sin cuerpo JSON */ }
-    throw new Error(typeof body.detail === 'string' ? body.detail : 'No fue posible completar la solicitud.')
+    const messages = {
+      denegado: 'No tienes permisos para esta operación.',
+      monto_invalido: 'El monto debe ser positivo y tener como máximo dos decimales.',
+      medio_invalido: 'Selecciona un medio de pago válido.',
+      recaudo_no_disponible: 'Este recaudo no está activo o su vigencia terminó.',
+      participante_invalido: 'El participante no pertenece al recaudo seleccionado.',
+      participante_requerido: 'Selecciona un beneficiario inscrito en el recaudo.',
+      inscripcion_requerida: 'Para abonar a este evento se requiere una inscripción activa.',
+      destino_invalido: 'Selecciona un compromiso de destino válido.',
+      inscripcion_destino_requerida: 'El destinatario debe estar inscrito en el evento correspondiente.',
+      pagador_invalido: 'Selecciona un pagador válido o indica los datos del externo.',
+      recepcion_invalida: 'Ingresa la fecha y hora reales o elige la opción de hora desconocida.',
+      recepcion_futura: 'La fecha de recepción no puede ser futura.',
+      excede_disponible: 'El importe supera el saldo disponible del movimiento original.',
+      movimiento_ya_ajustado: 'Este movimiento ya fue ajustado y no puede anularse de nuevo.',
+      movimiento_historico_pendiente: 'Este movimiento de hora desconocida requiere revisión pastoral.',
+      sin_cupo_requiere_excepcion: 'No hay cupo disponible: activa la excepción y escribe la justificación.',
+      justificacion_sin_cupo_requerida: 'La excepción sin cupo exige una justificación y una inscripción.',
+      motivo_requerido: 'Escribe la justificación del ajuste.',
+      origen_y_motivo_requeridos: 'Selecciona el movimiento original y explica el motivo.',
+      destino_requerido: 'Selecciona un destino para el traslado.',
+      sesion_requerida: 'Tu sesión terminó. Ingresa nuevamente.',
+    }
+    throw new Error(messages[body.detail] || (typeof body.detail === 'string' ? body.detail : 'No fue posible completar la solicitud.'))
   }
   return response.json()
 }
