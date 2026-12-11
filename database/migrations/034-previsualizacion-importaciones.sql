@@ -36,6 +36,9 @@ BEGIN
  ELSIF length(d->>'documento')>80 THEN
    errores:=errores||'"Documento demasiado largo (máximo 80 caracteres)"'::jsonb;
  END IF;
+ IF coalesce((d->>'documento_numerico')::boolean,false) THEN
+   errores:=errores||'"El documento debe escribirse como texto para conservar ceros iniciales"'::jsonb;
+ END IF;
  IF p_tipo='integrantes' THEN
    SELECT id INTO pol FROM iglesia.politica_privacidad WHERE publicada<=clock_timestamp()
    ORDER BY publicada DESC,id DESC LIMIT 1;
@@ -120,6 +123,16 @@ BEGIN
    IF length(coalesce(d->>'referencia',''))>200 OR length(coalesce(d->>'notas',''))>2000
      OR length(coalesce(d->>'justificacion',''))>1000 THEN
      errores:=errores||'"Referencia, notas o justificación demasiado extensas"'::jsonb;
+   END IF;
+   IF coalesce((d->>'sin_cupo_invalido')::boolean,false) THEN
+     errores:=errores||'"sin_cupo debe ser SI o NO"'::jsonb;
+   END IF;
+   IF coalesce((d->>'hora_recepcion_invalida')::boolean,false) THEN
+     errores:=errores||'"Hora de recepción inválida; utilice HH:MM"'::jsonb;
+   END IF;
+   IF d->>'precision_recepcion'='EXACT' AND
+     (d->>'recepcion_original')::timestamptz>clock_timestamp() THEN
+     errores:=errores||'"La recepción no puede ser futura"'::jsonb;
    END IF;
    IF coalesce((d->>'sin_cupo')::boolean,false) AND nullif(btrim(coalesce(d->>'justificacion','')),'') IS NULL THEN
      errores:=errores||'"La excepción sin cupo requiere justificación"'::jsonb;
