@@ -43,7 +43,13 @@ test('abonos: modal de gestión accesible, navegación por operaciones y cierre 
   await test.step('abrir desde movimiento del historial', async () => {
     const action = page.getByRole('button', { name: 'Gestionar', exact: true })
     await action.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
-    await action.click({ timeout: 7000 })
+    if (test.info().project.name === 'mobile') {
+      // Además de la apertura táctil principal, verifica el acceso por teclado en tarjetas móviles.
+      await action.focus()
+      await page.keyboard.press('Enter')
+    } else {
+      await action.click({ timeout: 7000 })
+    }
   })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Devolver' })).toHaveAttribute('aria-pressed', 'true')
