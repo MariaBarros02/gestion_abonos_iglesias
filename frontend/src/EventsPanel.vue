@@ -141,6 +141,12 @@ function chooseEnrollmentMember(member) {
   enrollmentMatches.value = []
   enrollmentResultsOpen.value = false
 }
+function keepEventSectionOpen(event) {
+  if (!event.target.open) return
+  eventDialog.value?.querySelectorAll('.events-form-details').forEach(section => {
+    if (section !== event.target) section.open = false
+  })
+}
 
 function openEvent(event = null) {
   form.value = event ? {
@@ -150,7 +156,7 @@ function openEvent(event = null) {
   } : {
     id: null, nombre: '', descripcion: '', imagen: null, inicio: '', fin: '', inscripcion_inicio: localDate(new Date()),
     inscripcion_fin: '', recaudo_id: '', capacidad: '', edad_min: '', edad_max: '',
-    generos: [], elegibles: [], inscritos_iniciales: [], publico: false, publicado: false, autoinscripcion: false,
+    generos: [], elegibles: [], inscritos_iniciales: [], publicado: false, autoinscripcion: false,
     seleccion_individual: false,
   }
   eventDialog.value?.showModal()
@@ -165,7 +171,7 @@ async function saveEvent() {
       recaudo_id: form.value.recaudo_id || null, capacidad: form.value.capacidad || null,
       edad_min: form.value.edad_min === '' ? null : form.value.edad_min,
       edad_max: form.value.edad_max === '' ? null : form.value.edad_max,
-      publicado: form.value.publico && form.value.publicado,
+      publico: Boolean(form.value.publicado), publicado: Boolean(form.value.publicado),
     }
     const id = form.value.id
     await api(id ? `eventos/${id}` : 'eventos', id ? 'PUT' : 'POST', data)
@@ -310,15 +316,14 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
         <FormField label="Inicio del evento" required><input v-model="form.inicio" type="datetime-local" required></FormField>
         <FormField label="Fin del evento" required><input v-model="form.fin" type="datetime-local" required></FormField>
       </div></fieldset>
-      <details class="events-form-details"><summary>Inscripciones y publicación <small>Plazos, cupos y visibilidad</small></summary><div class="events-grid">
+      <details class="events-form-details" @toggle="keepEventSectionOpen"><summary>Inscripciones y publicación <small>Plazos, cupos y visibilidad</small></summary><div class="events-grid">
         <FormField label="Inicio de inscripciones" required><input v-model="form.inscripcion_inicio" type="datetime-local" required></FormField>
         <FormField label="Fin de inscripciones" hint="Por defecto, al iniciar el evento."><input v-model="form.inscripcion_fin" type="datetime-local"></FormField>
         <FormField label="Capacidad" hint="Sin límite si se deja vacío."><input v-model.number="form.capacidad" type="number" min="1"></FormField>
         <label class="events-toggle"><input v-model="form.autoinscripcion" type="checkbox"><span class="events-toggle-copy"><strong>Permitir autoinscripción</strong><small>Los integrantes podrán registrarse con un código vigente.</small></span></label>
-        <label class="events-toggle"><input v-model="form.publico" type="checkbox" @change="!form.publico && (form.publicado = false)"><span class="events-toggle-copy"><strong>Visible públicamente</strong><small>Muestra el evento en el portal.</small></span></label>
-        <label class="events-toggle"><input v-model="form.publicado" type="checkbox" :disabled="!form.publico"><span class="events-toggle-copy"><strong>Publicar evento</strong><small>Los eventos nuevos se crean activos.</small></span></label>
+        <label class="events-toggle"><input v-model="form.publicado" type="checkbox" :disabled="form.id && form.estado !== 'activo'"><span class="events-toggle-copy"><strong>Publicar en el portal</strong><small>El evento aparecerá en el portal público. Los eventos nuevos se crean activos.</small></span></label>
       </div></details>
-      <details class="events-form-details"><summary>Público objetivo <small>Opcional · edad, género y aspirantes</small></summary><p>Define quiénes pueden inscribirse; seleccionarlos aquí no crea inscripciones.</p><div class="events-grid">
+      <details class="events-form-details" @toggle="keepEventSectionOpen"><summary>Público objetivo <small>Opcional · edad, género y aspirantes</small></summary><p>Define quiénes pueden inscribirse; seleccionarlos aquí no crea inscripciones.</p><div class="events-grid">
         <FormField label="Edad mínima"><input v-model.number="form.edad_min" type="number" min="0" max="150"></FormField>
         <FormField label="Edad máxima"><input v-model.number="form.edad_max" type="number" min="0" max="150"></FormField>
         <FormField label="Géneros permitidos" group hint="Sin selección se admiten todos los géneros.">
@@ -329,7 +334,7 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
           <MultiChoice v-model="form.elegibles" :options="eligibleOptions" empty-text="Busca integrantes activos para seleccionarlos." />
           <span class="multi-choice-count">{{ form.elegibles.length }} seleccionados</span></FormField></div>
       </div></details>
-      <details v-if="!form.id" class="events-form-details"><summary>Inscritos iniciales <small>Opcional · inscripción inmediata</small></summary><p>Quedarán inscritos al guardar. Deben cumplir los filtros y la capacidad.</p>
+      <details v-if="!form.id" class="events-form-details events-initial-members" @toggle="keepEventSectionOpen"><summary>Inscritos iniciales <small>Opcional · inscripción inmediata</small></summary><p>Quedarán inscritos al guardar. Deben cumplir los filtros y la capacidad.</p>
         <FormField label="Buscar integrantes"><input v-model="memberSearch" placeholder="Nombre o documento" @input="findMembers"></FormField>
         <FormField label="Inscribir ahora" group><MultiChoice v-model="form.inscritos_iniciales" :options="eligibleOptions" empty-text="Busca integrantes activos." /></FormField>
       </details>
