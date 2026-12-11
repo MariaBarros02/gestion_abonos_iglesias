@@ -6,6 +6,7 @@ const props = defineProps({ pastoral: { type: Boolean, default: false } })
 const emit = defineEmits(['session-ended'])
 const catalog = ref({ recaudos: [], participantes: [], integrantes: [], medios: [], moneda: 'COP', zona: 'America/Bogota' })
 const rows = ref([])
+const sourceRows = ref([])
 const search = ref('')
 const page = ref(0)
 const pageSize = 100
@@ -37,7 +38,11 @@ const reset = () => ({
 })
 const form = reactive(reset())
 const accounts = computed(() => catalog.value.participantes.filter(p => String(p.recaudo_id) === String(form.recaudo_id)))
-const sources = computed(() => rows.value.filter(p => p.tipo === 'abono' || p.tipo === 'traslado_entrada'))
+const sources = computed(() => {
+  const options = sourceRows.value.filter(p => p.tipo === 'abono' || p.tipo === 'traslado_entrada')
+  if (selected.value && !options.some(item => item.id === selected.value.id)) options.push(selected.value)
+  return options
+})
 const destination = computed(() => catalog.value.participantes.filter(p => p.id !== selected.value?.participante_id))
 const needsReason = computed(() => mode.value !== 'registrar' || form.sin_cupo)
 // Nombres y colores basados en los tipos reales de iglesia.movimiento.
@@ -129,6 +134,7 @@ async function loadMovements() {
     rows.value = Array.isArray(response) ? response : response.items
     total.value = Array.isArray(response) ? response.length : Number(response.total)
     if (!Array.isArray(rows.value)) rows.value = []
+    if (!search.value.trim() && page.value === 0) sourceRows.value = rows.value
     if (!Number.isFinite(total.value)) total.value = 0
     if (total.value && page.value >= totalPages.value) {
       page.value = totalPages.value - 1
@@ -160,6 +166,7 @@ watch(search, () => {
   page.value = 0
   clearTimeout(searchTimer)
   loadingMovements.value = true
+  ++searchRequest
   movementsController?.abort()
   searchTimer = setTimeout(() => { loadMovements() }, 300)
 })
@@ -218,6 +225,10 @@ async function save() {
     Object.assign(form, reset())
     catalog.value = await api('catalogos')
     await loadMovements()
+    if (search.value.trim() || page.value !== 0) {
+      const response = await api('movimientos?limite=100&offset=0&q=')
+      sourceRows.value = Array.isArray(response) ? response : response.items || []
+    }
     dialog.value?.close()
   } catch (e) { error.value = e.message }
   finally { pending.value = false }
