@@ -52,6 +52,7 @@ test('el Técnico inicia sesión y puede usar su menú en ES y EN', async ({ pag
   await page.getByRole('combobox', { name: 'Idioma', exact: true }).selectOption('en')
   await expect(page.getByRole('link', { name: 'Pastoral access' })).toHaveAttribute('aria-current', 'page')
   await expect(page.getByRole('heading', { name: 'Create pastoral administrator' })).toBeVisible()
+  await page.getByRole('button', { name: 'Manage', exact: true }).first().click()
   await expect(page.getByRole('button', { name: 'Send recovery link' })).toBeVisible()
   await expect(page.getByRole('button', { name: 'Audit' })).toHaveCount(0)
   await page.getByRole('button', { name: 'Sign out', exact: true }).click()

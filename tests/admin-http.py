@@ -313,7 +313,8 @@ request("/admin/codigos", 409, method="POST", csrf=True, cookie=pastoral,
         body={**dates, "codigo": manual_code})
 event_code, _ = request("/admin/codigos", 201, method="POST", csrf=True, cookie=pastoral,
                         body={**dates, "evento_id": event["id"]})
-assert register_code["codigo"] in register_code["enlace"] and event_code["enlace"] is None
+assert register_code["enlace"].endswith(f"/?view=registro#codigo={register_code['codigo']}")
+assert event_code["enlace"].endswith(f"/?view=inscripcion-evento&id={event['id']}#codigo={event_code['codigo']}")
 assert register_code["codigo"] == manual_code
 assert 6 <= len(event_code["codigo"]) <= 32 and event_code["codigo"].isalnum() and event_code["codigo"].isupper()
 listed, _ = request("/admin/codigos", 200, cookie=pastoral)
