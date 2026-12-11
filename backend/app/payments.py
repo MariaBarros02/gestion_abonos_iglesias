@@ -1,12 +1,13 @@
 """Operaciones RF-041–RF-047; la autorización y atomicidad residen en PostgreSQL."""
-from datetime import date
+from datetime import date, datetime
+from zoneinfo import ZoneInfo
 from decimal import Decimal
 from typing import Literal
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Request
 from psycopg.types.json import Jsonb
-from pydantic import AwareDatetime, BaseModel, Field, model_validator
+from pydantic import BaseModel, Field, model_validator
 
 from app.auth import require_roles, require_same_origin
 
@@ -26,7 +27,7 @@ class MovimientoInput(BaseModel):
     pagador_id: int | None = Field(default=None, gt=0)
     pagador_externo: str | None = Field(default=None, max_length=200)
     precision_recepcion: Literal["EXACT", "DATE_ONLY"] = "EXACT"
-    recepcion_original: AwareDatetime | None = None
+    recepcion_original: datetime | None = None
     fecha_recepcion: date | None = None
     referencia: str | None = Field(default=None, max_length=200)
     notas: str | None = Field(default=None, max_length=2000)
@@ -84,9 +85,17 @@ def operar(data: MovimientoInput, request: Request):
     require_same_origin(request)
     session = require_roles(request, "pastoral", "operador")
     with psycopg.connect(**request.app.state.database) as connection:
+        payload = data.model_dump(mode="json", exclude_none=True)
+        if data.recepcion_original is not None and data.recepcion_original.tzinfo is None:
+            # El datetime-local representa la hora de la instancia, no la zona del navegador.
+            catalogs = connection.execute(
+                "SELECT acceso.catalogos_abonos(%s)", (session.huella,)
+            ).fetchone()[0]
+            zone = ZoneInfo(catalogs["zona"])
+            payload["recepcion_original"] = data.recepcion_original.replace(tzinfo=zone).isoformat()
         result = connection.execute(
             "SELECT acceso.operar_abono(%s,%s,%s)",
-            (session.huella, data.accion, Jsonb(data.model_dump(mode="json", exclude_none=True))),
+            (session.huella, data.accion, Jsonb(payload)),
         ).fetchone()[0]
         if result.get("error"):
             raise HTTPException(403 if result["error"] == "denegado" else 409, detail=result["error"])
