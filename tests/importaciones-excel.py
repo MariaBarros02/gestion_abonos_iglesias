@@ -24,7 +24,10 @@ for tipo in HEADERS:
     sheet = book["Datos"]
     assert tuple(cell.value for cell in sheet[1]) == HEADERS[tipo]
     assert all(cell.value in ("", None) for cell in sheet[2])
-    assert book["Ejemplo"]["A2"].value == "Cédula de ciudadanía"
+    assert book["Ejemplo"]["A2"].value == "Documento de prueba"
+    if tipo == "abonos":
+        assert book["Ejemplo"]["C2"].value == 5
+        assert book["Ejemplo"]["G2"].value == "Medio de prueba"
     assert any(row[0] == "Tipo de documento" for row in book["Catálogos"].values)
     if tipo == "integrantes":
         sample = {
