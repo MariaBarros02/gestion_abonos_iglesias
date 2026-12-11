@@ -917,3 +917,53 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   .payments-surplus .payments-table { min-width: 640px; }
   .payments-history .payments-table-wrap { display: none; }
 }
+
+
+/* Eventos: los importes recibidos y las obligaciones se muestran por separado. */
+.events-payment-breakdown { display: grid; grid-template-columns: minmax(0, 1fr); gap: .35rem; min-width: 10rem; }
+.events-payment-breakdown > div { display: flex; justify-content: space-between; align-items: baseline; gap: 1.1rem; font-size: .8rem; line-height: 1.4; }
+.events-payment-breakdown > div > span { color: var(--muted); white-space: nowrap; }
+.events-payment-breakdown > div > strong { color: var(--brand-primary); font-weight: 760; white-space: nowrap; font-variant-numeric: tabular-nums; }
+.events-payment-breakdown > div:first-child > strong { color: #15684e; }
+.events-payment-breakdown > div:last-of-type { padding-top: .3rem; border-top: 1px solid var(--line); }
+.events-payment-pending-review { display: block; color: #89570c; max-width: 14rem; line-height: 1.5; }
+
+/* Abonos: tipos reales identificados por texto y color, sin depender solo del color. */
+.payments-type { display: inline-flex; align-items: center; justify-content: center; gap: .35rem; max-width: 100%;
+  padding: .3rem .7rem; border: 1px solid transparent; border-radius: 999px;
+  font-size: .76rem; font-weight: 760; line-height: 1.25; text-align: center; }
+.payments-type::before { content: ""; width: .45rem; height: .45rem; flex: none; border-radius: 50%; background: currentColor; opacity: .83; }
+.payments-type--income { color: #176548; background: #e5f4eb; border-color: #b7dfc6; }
+.payments-type--void { color: #982e38; background: #fcecef; border-color: #f3c7ce; }
+.payments-type--refund { color: #93540b; background: #fff2df; border-color: #f0d3a1; }
+.payments-type--transfer { color: #255ba0; background: #eaf2ff; border-color: #bcd4f3; }
+.payments-type--adjustment { color: #704495; background: #f1eafb; border-color: #d8c6eb; }
+.payments-type--neutral { color: #4a5862; background: #edf0f2; border-color: #d6dde0; }
+
+/* Mismo lenguaje de acción que el botón principal, en tamaño compacto. */
+.payments-history .payments-link,
+.payments-mobile-card .payments-link {
+  appearance: none; position: relative; z-index: 1; display: inline-flex; align-items: center; justify-content: center;
+  gap: .4rem; padding: .5rem .95rem; min-height: 40px; min-width: 6.7rem; border: 1px solid var(--brand-secondary);
+  border-radius: .65rem; background: var(--brand-secondary); color: var(--on-secondary);
+  font-size: .83rem; font-weight: 760; line-height: 1.25; text-decoration: none; cursor: pointer;
+  transition: background-color .15s, box-shadow .15s, transform .15s;
+}
+.payments-history .payments-link:hover:not(:disabled),
+.payments-mobile-card .payments-link:hover:not(:disabled) { background: color-mix(in srgb,var(--brand-secondary) 82%,#000); box-shadow: 0 4px 12px #102e361f; }
+.payments-history .payments-link:active:not(:disabled),
+.payments-mobile-card .payments-link:active:not(:disabled) { transform: translateY(1px); box-shadow: none; }
+.payments-history .payments-link:focus-visible,
+.payments-mobile-card .payments-link:focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 3px; }
+.payments-history .payments-link:disabled,
+.payments-mobile-card .payments-link:disabled { opacity: .55; cursor: not-allowed; box-shadow: none; }
+@media (max-width: 720px) {
+  .payments-mobile-card-top .payments-type { flex-shrink: 0; }
+  .payments-mobile-card .payments-link { min-height: 44px; }
+  .events-payment-breakdown { min-width: 9rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .payments-history .payments-link,.payments-mobile-card .payments-link { transition: none; }
+  .payments-history .payments-link:active:not(:disabled),
+  .payments-mobile-card .payments-link:active:not(:disabled) { transform: none; }
+}
