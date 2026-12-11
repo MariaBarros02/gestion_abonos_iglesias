@@ -84,7 +84,7 @@ test('autoregistro: representante de menor y estado pendiente', async ({ page })
   await page.getByRole('button', { name: /Registrar/i, exact: true }).click()
   await expect(page.getByRole('heading', { name: 'Tu solicitud está en revisión' })).toBeVisible()
   expect(posted[0].representante).toEqual({
-    nombre: 'Representante de prueba', tipo_documento_id: '1', documento: '123456',
+    nombre: 'Representante de prueba', tipo_documento_id: 1, documento: '123456',
     relacion: 'madre', telefono: '3201234567',
   })
 })
@@ -99,7 +99,7 @@ test('autoregistro: validación de nacimiento y conservación de datos tras erro
   await expect(page.getByRole('button', { name: /Registrar/i, exact: true })).toBeDisabled()
   await page.locator('#registration-nacimiento').fill('1990-03-08')
   await page.getByRole('button', { name: /Registrar/i, exact: true }).click()
-  await expect(page.getByText(/código/i).first()).toBeVisible()
+  await expect(page.locator('.registration-notice')).toBeVisible()
   await expect(page.locator('#registration-nombres')).toHaveValue('María')
   await expect(page.locator('#registration-document')).toHaveValue('100200300')
   await expect(page.locator('#registration-privacy')).toBeChecked()
