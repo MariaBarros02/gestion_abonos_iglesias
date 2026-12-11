@@ -905,3 +905,15 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   .payments-manage-trigger { transition: none; }
   .payments-manage-trigger:hover:not(:disabled), .payments-manage-trigger:active:not(:disabled) { transform: none; }
 }
+
+
+/* Las tablas de excedentes nunca imponen su ancho mínimo a la cuadrícula móvil. */
+.payments-panel { grid-template-columns: minmax(0, 1fr); width: 100%; max-width: 100%; }
+.payments-panel > .payments-history,
+.payments-panel > .payments-surplus { min-width: 0; max-width: 100%; }
+.payments-panel .payments-table-wrap { width: 100%; min-width: 0; max-width: 100%; overflow-x: auto; overscroll-behavior-x: contain; }
+.payments-panel .payments-table { width: 100%; }
+@media (max-width: 720px) {
+  .payments-surplus .payments-table { min-width: 640px; }
+  .payments-history .payments-table-wrap { display: none; }
+}
