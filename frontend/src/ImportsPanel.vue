@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 
 const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/admin/importaciones'
@@ -158,6 +158,14 @@ function changeTab(next) {
   active.value = next
   clearMessage()
 }
+function onTabKeydown(event, index) {
+  if (busy.value || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return
+  event.preventDefault()
+  const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1
+    : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length
+  changeTab(tabs[next].id)
+  nextTick(() => document.getElementById('imports-tab-' + tabs[next].id)?.focus())
+}
 function rowSummary(row) {
   const data = row.datos || {}
   return active.value === 'integrantes'
@@ -188,11 +196,11 @@ onMounted(loadCatalogs)
     </div>
 
     <div class="imports-tabs" role="tablist" aria-label="Tipo de importación">
-      <button v-for="tab in tabs" :id="'imports-tab-' + tab.id" :key="tab.id"
+      <button v-for="(tab, index) in tabs" :id="'imports-tab-' + tab.id" :key="tab.id"
         type="button" role="tab" :aria-selected="active === tab.id"
         :aria-controls="'imports-section-' + tab.id" :tabindex="active === tab.id ? 0 : -1"
         :disabled="busy" :class="{ 'imports-tab--selected': active === tab.id }"
-        @click="changeTab(tab.id)">
+        @click="changeTab(tab.id)" @keydown="onTabKeydown($event, index)">
         <small>{{ tab.rf }}</small><strong>{{ tab.title }}</strong>
       </button>
     </div>
