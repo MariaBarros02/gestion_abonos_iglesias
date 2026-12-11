@@ -664,14 +664,18 @@ body { background: #f3f6f7; }
 .payments-dialog { position: fixed; inset: 0; margin: auto; padding: 0; width: min(58rem, calc(100vw - 1.5rem)); max-width: none; max-height: min(92dvh, 58rem); overflow: hidden; background: var(--surface); color: var(--ink); border: 1px solid var(--line); border-radius: 1.1rem; box-shadow: 0 25px 85px #071e2d50; }
 .payments-dialog::backdrop { background: #0e2838a8; backdrop-filter: blur(4px); }
 .payments-dialog-shell { display: flex; flex-direction: column; max-height: min(92dvh, 58rem); min-width: 0; }
-.payments-dialog-header { flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.5rem; border-bottom: 1px solid var(--line); background: linear-gradient(120deg, #f4faf8, var(--surface)); }
+.payments-dialog-header { position: relative; flex: none; display: flex; align-items: flex-start; justify-content: space-between; gap: 1rem; padding: 1.15rem 1.5rem; border-bottom: 1px solid var(--line); background: linear-gradient(120deg, #f4faf8, var(--surface)); }
 .payments-dialog-heading { min-width: 0; }
 .payments-dialog-overline { color: var(--brand-secondary); font-size: .7rem; font-weight: 800; letter-spacing: .12em; }
 .payments-dialog-heading h2 { font-size: clamp(1.25rem, 3vw, 1.65rem); color: var(--brand-primary); font-weight: 800; letter-spacing: -.025em; line-height: 1.25; margin: .18rem 0 .3rem; }
 .payments-dialog-heading p { color: var(--muted); font-size: .86rem; line-height: 1.45; }
 .payments-dialog-heading h2:focus { outline: none; }
-.payments-close { display: grid; place-items: center; flex: 0 0 2.4rem; width: 2.4rem; height: 2.4rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); font-size: 1.5rem; line-height: 1; color: var(--brand-primary); cursor: pointer; }
+.payments-close { position: relative; z-index: 5; display: grid; place-items: center; flex: 0 0 2.4rem; width: 2.4rem; height: 2.4rem; border: 1px solid var(--line); border-radius: .65rem; background: var(--surface); font-size: 1.5rem; line-height: 1; color: var(--brand-primary); cursor: pointer; }
 .payments-close:hover { background: #e6f3f0; }
+@media (max-width: 720px) {
+  .payments-dialog-header { padding-right: 4.4rem; }
+  .payments-dialog .payments-close { position: absolute; top: .85rem; right: 1rem; z-index: 5; }
+}
 .payments-dialog-body { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; padding: 1.15rem 1.5rem 1.4rem; }
 .payments-dialog .payments-operation { padding: 0; margin: 0; min-width: 0; }
 .payments-dialog .payments-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; padding: .4rem; background: #eef5f3; border: 1px solid #d5e5df; border-radius: .8rem; margin-bottom: 1.2rem; }
