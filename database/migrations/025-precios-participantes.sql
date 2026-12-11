@@ -173,10 +173,11 @@ BEGIN
   IF nullif(btrim(p_nombre),'') IS NULL OR length(p_nombre)>160 OR p_precio IS NULL OR p_precio<=0
     OR p_inicio IS NULL OR p_fin IS NULL OR p_fin<=p_inicio THEN RETURN -3; END IF;
   IF p_etapa IS NOT NULL THEN
-    SELECT e.nombre,v INTO old_name,old FROM iglesia.etapa e JOIN iglesia.etapa_version v
+    SELECT v.* INTO old FROM iglesia.etapa e JOIN iglesia.etapa_version v
       ON v.etapa_id=e.id WHERE e.id=p_etapa AND e.recaudo_id=p_recaudo
       AND v.version_vigencia @> instante FOR UPDATE OF e,v;
     IF NOT FOUND OR upper(old.periodo)<=instante THEN RETURN -2; END IF;
+    SELECT nombre INTO old_name FROM iglesia.etapa WHERE id=p_etapa;
     IF lower(old.periodo)<=instante AND (lower(old.periodo)<>p_inicio OR upper(old.periodo)<>p_fin OR old_name<>p_nombre)
       THEN RETURN -4; END IF;
     IF nullif(btrim(p_motivo),'') IS NULL THEN RETURN -5; END IF;
