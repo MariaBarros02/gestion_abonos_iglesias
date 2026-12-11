@@ -223,6 +223,7 @@ body { background: #f3f6f7; }
 .action-notice-icon::after { content: '✓'; color: white; font-size: .9rem; line-height: 1; }
 .action-notice--warning .action-notice-icon::after { content: '!'; }
 .action-notice--error .action-notice-icon::after { content: '×'; }
+.events-stage-card { border: 1px solid #c9d8dc; border-radius: 10px; padding: 1rem; background: #f7faf9; }
 .workspace-shell .access-panel { width: min(100% - 2rem, 96rem); max-width: 30rem; padding-block: 1rem 3rem; margin-inline: auto; }
 .workspace-shell .access-panel-wide { max-width: 90rem; }
 .workspace-shell .access-panel h1 { font-size: 1.85rem; font-weight: 700; }

@@ -276,6 +276,57 @@ request(member_path + "/estado", 403, method="PATCH", cookie=operator, csrf=True
         body={"estado": "activo", "motivo": "Prueba"})
 request(member_path + "/estado", 204, method="PATCH", cookie=pastoral, csrf=True,
         body={"estado": "activo", "motivo": "Prueba"})
+
+# Standalone collections manage a target audience, initial participants and individual prices.
+target = {"edad_min": 18, "edad_max": 70, "generos": ["NR"],
+          "seleccion_individual": True, "elegibles": [record["id"]]}
+variable_data = {**fund_data, "nombre": "Aporte individual de prueba", "modalidad": "variable",
+                 "precio": None, "objetivo": target,
+                 "participantes": [{"integrante_id": record["id"], "precio": "12000.00"}]}
+variable, _ = request("/admin/recaudos", 201, method="POST", cookie=pastoral, csrf=True, body=variable_data)
+variable_detail, _ = request(f"/admin/recaudos/{variable['id']}", 200, cookie=pastoral)
+assert variable_detail["objetivo"]["elegibles"] == [record["id"]]
+participant, = variable_detail["participantes"]
+assert participant["compromiso"] == 12000
+request(f"/admin/recaudos/{variable['id']}", 200, method="PUT", cookie=pastoral, csrf=True,
+        body={**variable_data, "participantes": [], "precios_actualizados": [
+            {"id": participant["id"], "precio": "14500.00", "motivo": "Ajuste acordado"}]})
+assert request(f"/admin/recaudos/{variable['id']}", 200, cookie=pastoral)[0]["participantes"][0]["compromiso"] == 14500
+request(f"/admin/recaudos/{variable['id']}/participantes", 409, method="POST", cookie=pastoral, csrf=True,
+        body={"integrante_id": record["id"], "precio": "15000.00"})
+
+stage_start = (activity_now - timedelta(hours=1)).isoformat()
+stage_boundary = (activity_now + timedelta(days=1)).isoformat()
+stage_end = (activity_now + timedelta(days=3)).isoformat()
+staged_data = {**fund_data, "nombre": "Etapas de prueba", "modalidad": "escalonado", "precio": None,
+               "etapas": [{"nombre": "Temprana", "inicio": stage_start, "fin": stage_boundary,
+                           "precio": "30000.00"},
+                          {"nombre": "General", "inicio": stage_boundary, "fin": stage_end,
+                           "precio": "40000.00"}]}
+staged, _ = request("/admin/recaudos", 201, method="POST", cookie=pastoral, csrf=True, body=staged_data)
+stages = request(f"/admin/recaudos/{staged['id']}", 200, cookie=pastoral)[0]["etapas"]
+assert [row["nombre"] for row in stages] == ["Temprana", "General"]
+request(f"/admin/recaudos/{staged['id']}", 422, method="PUT", cookie=pastoral, csrf=True,
+        body={**staged_data, "etapas": [{"nombre": "Solapada", "inicio": stage_start,
+             "fin": stage_end, "precio": "50000.00"}]})
+request(f"/admin/recaudos/{staged['id']}", 200, method="PUT", cookie=pastoral, csrf=True,
+        body={**staged_data, "etapas": [{"id": stages[1]["id"], "nombre": "General",
+             "inicio": stage_boundary, "fin": stage_end, "precio": "45000.00",
+             "motivo": "Actualización antes de la etapa"}]})
+assert request(f"/admin/recaudos/{staged['id']}", 200, cookie=pastoral)[0]["etapas"][1]["precio"] == 45000
+
+variable_event, _ = request("/admin/eventos", 201, method="POST", cookie=pastoral, csrf=True,
+    body={**paid_event, "nombre": "Evento de precio individual", "recaudo_id": None,
+          "recaudo_datos": {**fund_data, "nombre": "Recaudo interno individual",
+                            "modalidad": "variable", "precio": None},
+          "inscritos_iniciales": [record["id"]],
+          "precios_individuales": [{"integrante_id": record["id"], "precio": "18000.00"}]})
+event_detail, _ = request(f"/admin/eventos/{variable_event['id']}", 200, cookie=pastoral)
+assert event_detail["inscripciones"][0]["compromiso"] == 18000
+activities, _ = request("/admin/eventos/gestion?limite=50", 200, cookie=pastoral)
+assert not any(row["tipo"] == "recaudo" and row["nombre"] == "Recaudo interno individual"
+               for row in activities["items"])
+
 xlsx = "/admin/integrantes/exportacion?columnas=documento,apellidos&q=00011223"
 request(xlsx, 403, cookie=operator)
 with urlopen(Request(base_url + API + xlsx, headers={"Cookie": pastoral}), timeout=10) as response:

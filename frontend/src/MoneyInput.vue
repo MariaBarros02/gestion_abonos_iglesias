@@ -2,7 +2,7 @@
 import { ref, watch } from 'vue'
 import { formatMoney, parseMoney } from './money.js'
 
-const props = defineProps({ modelValue: { type: [String, Number], default: '' }, required: Boolean, allowZero: Boolean })
+const props = defineProps({ modelValue: { type: [String, Number], default: '' }, required: Boolean, allowZero: Boolean, disabled: Boolean })
 const emit = defineEmits(['update:modelValue'])
 const display = ref(formatMoney(props.modelValue))
 const input = ref(null)
@@ -28,7 +28,7 @@ function blur() {
   <span class="money-control">
     <span class="money-control-prefix" aria-hidden="true">$</span>
     <input ref="input" type="text" inputmode="decimal" autocomplete="off" placeholder="1.000,00"
-      :value="display" :required="required" :aria-invalid="parseMoney(display, allowZero) === null"
+      :value="display" :required="required" :disabled="disabled" :aria-invalid="parseMoney(display, allowZero) === null"
       @focus="focused = true" @input="update" @blur="blur">
     <span class="money-control-suffix" aria-hidden="true">COP</span>
   </span>
