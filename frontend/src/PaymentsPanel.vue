@@ -1,11 +1,25 @@
 <script setup>
-import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { formatMoney, parseMoney } from './money.js'
 
 const props = defineProps({ pastoral: { type: Boolean, default: false } })
 const emit = defineEmits(['session-ended'])
 const catalog = ref({ recaudos: [], participantes: [], integrantes: [], medios: [], moneda: 'COP', zona: 'America/Bogota' })
 const rows = ref([])
+const search = ref('')
+const page = ref(0)
+const pageSize = 100
+const total = ref(0)
+const loadingMovements = ref(false)
+let searchTimer
+let searchRequest = 0
+let movementsController = null
+const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize)))
+const firstResult = computed(() => total.value ? page.value * pageSize + 1 : 0)
+const lastResult = computed(() => Math.min(total.value, (page.value + 1) * pageSize))
+const registeredDate = value => value
+  ? new Intl.DateTimeFormat('es-CO', { timeZone: catalog.value.zona, dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
+  : '—'
 const pending = ref(false)
 const error = ref('')
 const notice = ref('')
@@ -99,16 +113,56 @@ async function api(path, options = {}) {
   }
   return response.json()
 }
+async function loadMovements() {
+  movementsController?.abort()
+  const controller = new AbortController()
+  movementsController = controller
+  const request = ++searchRequest
+  loadingMovements.value = true
+  try {
+    const query = new URLSearchParams({
+      limite: String(pageSize), offset: String(page.value * pageSize), q: search.value.trim(),
+    })
+    const response = await api('movimientos?' + query, { signal: controller.signal })
+    if (request !== searchRequest || controller.signal.aborted) return
+    // Compatibilidad con respuestas simuladas por pruebas anteriores.
+    rows.value = Array.isArray(response) ? response : response.items
+    total.value = Array.isArray(response) ? response.length : Number(response.total)
+    if (!Array.isArray(rows.value)) rows.value = []
+    if (!Number.isFinite(total.value)) total.value = 0
+    if (total.value && page.value >= totalPages.value) {
+      page.value = totalPages.value - 1
+      await loadMovements()
+    }
+  } catch (e) {
+    if (controller.signal.aborted) return
+    error.value = e.message
+  } finally {
+    if (request === searchRequest) loadingMovements.value = false
+  }
+}
 async function load() {
   pending.value = true
   error.value = ''
   try {
-    const [c, movements] = await Promise.all([api('catalogos'), api('movimientos?limite=100')])
-    catalog.value = c
-    rows.value = movements
+    catalog.value = await api('catalogos')
+    await loadMovements()
   } catch (e) { error.value = e.message }
   finally { pending.value = false }
 }
+function changePage(next) {
+  if (next < 0 || next >= totalPages.value || loadingMovements.value) return
+  page.value = next
+  loadMovements()
+}
+function clearSearch() { search.value = '' }
+watch(search, () => {
+  page.value = 0
+  clearTimeout(searchTimer)
+  loadingMovements.value = true
+  movementsController?.abort()
+  searchTimer = setTimeout(() => { loadMovements() }, 300)
+})
 function localIso(value) {
   // El backend interpreta el valor datetime-local en la zona horaria de la instancia.
   return value || null
@@ -162,15 +216,18 @@ async function save() {
     mode.value = 'registrar'
     selected.value = null
     Object.assign(form, reset())
-    const [c, movements] = await Promise.all([api('catalogos'), api('movimientos?limite=100')])
-    catalog.value = c
-    rows.value = movements
+    catalog.value = await api('catalogos')
+    await loadMovements()
     dialog.value?.close()
   } catch (e) { error.value = e.message }
   finally { pending.value = false }
 }
 onMounted(load)
-onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
+onBeforeUnmount(() => {
+  clearTimeout(searchTimer)
+  movementsController?.abort()
+  if (dialog.value?.open) dialog.value.close()
+})
 </script>
 
 <template>
@@ -185,7 +242,18 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
     <p v-if="error && !modalOpen" class="minor-modal-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="payments-success" role="status">{{ notice }}</p>
     <section class="info-panel access-card payments-history">
-      <h3>Últimos movimientos</h3>
+      <div class="payments-history-header">
+        <div><h3>Movimientos registrados</h3>
+          <p class="events-muted">Consulta el historial por beneficiario, recaudo, importe, tipo o fecha.</p></div>
+        <span class="payments-result-count" role="status" aria-live="polite">{{ total }} {{ total === 1 ? 'movimiento' : 'movimientos' }}</span>
+      </div>
+      <div class="payments-search-control">
+        <span class="payments-search-icon" aria-hidden="true">⌕</span>
+        <input id="payments-search" v-model="search" type="search" autocomplete="off"
+          aria-label="Buscar movimientos por beneficiario, recaudo, monto, tipo o fecha"
+          placeholder="Buscar por beneficiario, recaudo, monto, tipo o fecha...">
+        <button v-if="search" type="button" class="payments-search-clear" aria-label="Limpiar búsqueda" @click="clearSearch">×</button>
+      </div>
       <div class="payments-table-wrap">
         <table class="payments-table">
           <thead><tr><th>ID</th><th>Beneficiario</th><th>Recaudo</th><th>Monto</th><th>Tipo</th><th>Fecha</th><th>Acciones</th></tr></thead>
@@ -193,10 +261,12 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
             <tr v-for="item in rows" :key="item.id">
               <td data-label="ID">#{{ item.id }}</td><td data-label="Beneficiario">{{ item.beneficiario || 'Donación general' }}</td><td data-label="Recaudo">{{ item.recaudo }}</td>
               <td data-label="Monto">{{ amount(item.monto) }} {{ item.moneda }}</td><td data-label="Tipo"><span class="payments-type" :class="`payments-type--${movementBadge(item).variant}`">{{ movementBadge(item).label }}</span></td>
-              <td data-label="Fecha">{{ item.fecha_recepcion || '—' }}<small v-if="item.precision_recepcion === 'DATE_ONLY'">Hora no conocida</small></td>
+              <td data-label="Fecha">{{ item.fecha_recepcion || '—' }}
+                <small v-if="item.precision_recepcion === 'DATE_ONLY'">Hora no conocida</small>
+                <small v-if="item.registrado">Registrado: {{ registeredDate(item.registrado) }}</small></td>
               <td data-label="Acciones"><button v-if="sources.some(s => s.id === item.id)" class="button button-primary payments-link" type="button" @click="openManager('devolver', item)">Gestionar</button></td>
             </tr>
-            <tr v-if="!rows.length"><td colspan="7">{{ pending ? 'Cargando movimientos…' : 'No existen movimientos registrados.' }}</td></tr>
+            <tr v-if="!rows.length"><td colspan="7">{{ loadingMovements || pending ? 'Cargando movimientos…' : search.trim() ? 'No se encontraron movimientos que coincidan con la búsqueda' : 'No existen movimientos registrados.' }}</td></tr>
           </tbody>
         </table>
       </div>
@@ -210,12 +280,21 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
           <p class="payments-mobile-fund">{{ item.recaudo }}</p>
           <div class="payments-mobile-card-bottom">
             <div><strong>{{ amount(item.monto) }} {{ item.moneda }}</strong>
-              <small>{{ item.fecha_recepcion || '—' }}<template v-if="item.precision_recepcion === 'DATE_ONLY'"> · Hora no conocida</template></small></div>
+              <small>{{ item.fecha_recepcion || '—' }}<template v-if="item.precision_recepcion === 'DATE_ONLY'"> · Hora no conocida</template></small>
+              <small v-if="item.registrado">Registrado: {{ registeredDate(item.registrado) }}</small></div>
             <button v-if="sources.some(source => source.id === item.id)" type="button" class="button button-primary payments-link" @click="openManager('devolver', item)">Gestionar</button>
           </div>
         </article>
-        <p v-if="!rows.length" class="events-muted">{{ pending ? 'Cargando movimientos…' : 'No existen movimientos registrados.' }}</p>
+        <p v-if="!rows.length" class="events-muted" role="status">{{ loadingMovements || pending ? 'Cargando movimientos…' : search.trim() ? 'No se encontraron movimientos que coincidan con la búsqueda' : 'No existen movimientos registrados.' }}</p>
       </div>
+      <nav v-if="total > pageSize" class="payments-pagination" aria-label="Páginas de movimientos">
+        <span>Mostrando {{ firstResult }}–{{ lastResult }} de {{ total }}</span>
+        <div class="payments-pagination-actions">
+          <button type="button" class="button" :disabled="page === 0 || loadingMovements" @click="changePage(page - 1)">Anterior</button>
+          <span>Página {{ page + 1 }} de {{ totalPages }}</span>
+          <button type="button" class="button" :disabled="page + 1 >= totalPages || loadingMovements" @click="changePage(page + 1)">Siguiente</button>
+        </div>
+      </nav>
     </section>
     <section v-if="pastoral" class="info-panel access-card payments-surplus">
       <div class="events-heading">
