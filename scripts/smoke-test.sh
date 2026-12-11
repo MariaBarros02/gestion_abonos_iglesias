@@ -52,6 +52,7 @@ python3 tests/admin-http.py "$base_url" "$project"
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/etapas-precio.sql
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/abonos-operaciones.sql
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/importaciones.sql
+compose exec -T backend python - < tests/importaciones-excel.py
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/eventos-pagos.sql
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/busqueda-abonos.sql
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos <<'SQL'
