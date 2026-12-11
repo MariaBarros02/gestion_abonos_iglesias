@@ -242,8 +242,9 @@ def parse_excel(content: bytes, tipo: str, context: dict) -> list[dict]:
                 raise HTTPException(413, detail="Máximo 500 filas por archivo")
             if any(isinstance(value, str) and value.startswith("=") for value in row):
                 raise HTTPException(422, detail=f"No se admiten fórmulas en fila {index}")
-            data = {name: value for name, value in zip(HEADING := HEADERS[tipo], row)}
-            for name in HEADING:
+            heading_names = HEADERS[tipo]
+            data = {name: value for name, value in zip(heading_names, row)}
+            for name in heading_names:
                 value = data.get(name)
                 if isinstance(value, str):
                     data[name] = value.strip()
