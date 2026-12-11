@@ -140,7 +140,8 @@ onUnmounted(() => {
       <header class="registration-hero">
         <div class="registration-hero-copy">
           <span class="registration-eyebrow"><span class="registration-eyebrow-symbol" aria-hidden="true">✦</span>{{ t('registrationEyebrow') }}</span>
-          <h1>{{ t('registrationHeroTitle') }}</h1>
+          <h1>{{ t('selfRegistration') }}</h1>
+          <p class="registration-hero-lede">{{ t('registrationHeroTitle') }}</p>
           <p>{{ t('registrationHeroDescription') }}</p>
           <a class="registration-hero-back" :href="'/?lang=' + language">
             <span aria-hidden="true">←</span> {{ t('registrationBackPortal') }}
