@@ -26,6 +26,17 @@ const accounts = computed(() => catalog.value.participantes.filter(p => String(p
 const sources = computed(() => rows.value.filter(p => p.tipo === 'abono' || p.tipo === 'traslado_entrada'))
 const destination = computed(() => catalog.value.participantes.filter(p => p.id !== selected.value?.participante_id))
 const needsReason = computed(() => mode.value !== 'registrar' || form.sin_cupo)
+// Nombres y colores basados en los tipos reales de iglesia.movimiento.
+const movementBadges = {
+  abono: { label: 'Abono', variant: 'income' },
+  anulacion: { label: 'Anulación', variant: 'void' },
+  devolucion: { label: 'Devolución', variant: 'refund' },
+  traslado_salida: { label: 'Traslado · salida', variant: 'transfer' },
+  traslado_entrada: { label: 'Traslado · entrada', variant: 'transfer' },
+}
+const movementBadge = item => item.tipo === 'abono' && item.reemplaza_id != null
+  ? { label: 'Abono corregido', variant: 'adjustment' }
+  : movementBadges[item.tipo] || { label: item.tipo.replaceAll('_', ' '), variant: 'neutral' }
 const amount = value => formatMoney(value) || '0,00'
 const canSubmit = computed(() => !pending.value)
 function openManager(next = 'registrar', row = null) {
@@ -181,9 +192,9 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
           <tbody>
             <tr v-for="item in rows" :key="item.id">
               <td data-label="ID">#{{ item.id }}</td><td data-label="Beneficiario">{{ item.beneficiario || 'Donación general' }}</td><td data-label="Recaudo">{{ item.recaudo }}</td>
-              <td data-label="Monto">{{ amount(item.monto) }} {{ item.moneda }}</td><td data-label="Tipo"><span class="payments-type">{{ item.tipo.replaceAll('_', ' ') }}</span></td>
+              <td data-label="Monto">{{ amount(item.monto) }} {{ item.moneda }}</td><td data-label="Tipo"><span class="payments-type" :class="`payments-type--${movementBadge(item).variant}`">{{ movementBadge(item).label }}</span></td>
               <td data-label="Fecha">{{ item.fecha_recepcion || '—' }}<small v-if="item.precision_recepcion === 'DATE_ONLY'">Hora no conocida</small></td>
-              <td data-label="Acciones"><button v-if="sources.some(s => s.id === item.id)" class="button payments-link" type="button" @click="openManager('devolver', item)">Gestionar</button></td>
+              <td data-label="Acciones"><button v-if="sources.some(s => s.id === item.id)" class="button button-primary payments-link" type="button" @click="openManager('devolver', item)">Gestionar</button></td>
             </tr>
             <tr v-if="!rows.length"><td colspan="7">{{ pending ? 'Cargando movimientos…' : 'No existen movimientos registrados.' }}</td></tr>
           </tbody>
@@ -193,14 +204,14 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
         <article v-for="item in rows" :key="`mobile-${item.id}`" class="payments-mobile-card">
           <div class="payments-mobile-card-top">
             <span class="payments-mobile-id">Movimiento #{{ item.id }}</span>
-            <span class="payments-type">{{ item.tipo.replaceAll('_', ' ') }}</span>
+            <span class="payments-type" :class="`payments-type--${movementBadge(item).variant}`">{{ movementBadge(item).label }}</span>
           </div>
           <h4>{{ item.beneficiario || 'Donación general' }}</h4>
           <p class="payments-mobile-fund">{{ item.recaudo }}</p>
           <div class="payments-mobile-card-bottom">
             <div><strong>{{ amount(item.monto) }} {{ item.moneda }}</strong>
               <small>{{ item.fecha_recepcion || '—' }}<template v-if="item.precision_recepcion === 'DATE_ONLY'"> · Hora no conocida</template></small></div>
-            <button v-if="sources.some(source => source.id === item.id)" type="button" class="button payments-link" @click="openManager('devolver', item)">Gestionar</button>
+            <button v-if="sources.some(source => source.id === item.id)" type="button" class="button button-primary payments-link" @click="openManager('devolver', item)">Gestionar</button>
           </div>
         </article>
         <p v-if="!rows.length" class="events-muted">{{ pending ? 'Cargando movimientos…' : 'No existen movimientos registrados.' }}</p>
