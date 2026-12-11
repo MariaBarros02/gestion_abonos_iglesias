@@ -112,7 +112,14 @@ BEGIN
     OR (SELECT cupo FROM iglesia.inscripcion WHERE id=ia)<>'asegurado'
     OR (SELECT cupo FROM iglesia.inscripcion WHERE id=ib)<>'sin_asegurar'
     OR (SELECT abonado FROM iglesia.saldo_participante WHERE id=ppa)<>150 THEN
-    RAISE EXCEPTION 'Cupo o contabilidad de lote incorrectos: %',confirmed;
+    RAISE EXCEPTION 'Cupo o contabilidad de lote incorrectos: %, saldo A %, saldo B %, cupo A %, cupo B %, politica %, movimientos %',
+       confirmed,
+       (SELECT abonado FROM iglesia.saldo_participante WHERE id=ppa),
+       (SELECT abonado FROM iglesia.saldo_participante WHERE id=ppb),
+       (SELECT cupo FROM iglesia.inscripcion WHERE id=ia),
+       (SELECT cupo FROM iglesia.inscripcion WHERE id=ib),
+       (SELECT modalidad||':'||coalesce(minimo::text,'NULL') FROM iglesia.politica_reserva WHERE id=policy),
+       (SELECT jsonb_agg(jsonb_build_object('participante',participante_id,'precision',precision_recepcion,'monto',monto)) FROM iglesia.movimiento WHERE lote_id=batch);
  END IF;
  IF (SELECT count(*) FROM iglesia.lote_fila WHERE lote_id=batch)<>2 THEN
     RAISE EXCEPTION 'Faltan vínculos de filas del lote'; END IF;
