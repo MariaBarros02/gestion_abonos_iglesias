@@ -133,6 +133,27 @@ onMounted(load)
         </table>
       </div>
     </section>
+    <section v-if="pastoral" class="info-panel access-card payments-surplus">
+      <div class="events-heading">
+        <div><h3>Excedentes asociados</h3>
+          <p class="events-muted">RF-045 · Los importes siguen vinculados al compromiso original hasta su devolución o traslado manual.</p></div>
+      </div>
+      <div class="payments-table-wrap">
+        <table class="payments-table">
+          <thead><tr><th>Beneficiario</th><th>Recaudo</th><th>Excedente</th><th>Acción</th></tr></thead>
+          <tbody>
+            <tr v-for="p in catalog.participantes.filter(p => Number(p.excedente) > 0)" :key="p.id">
+              <td>{{ p.nombre }}</td><td>{{ catalog.recaudos.find(r => r.id === p.recaudo_id)?.nombre || p.recaudo_id }}</td>
+              <td>{{ amount(p.excedente) }} {{ catalog.moneda }}</td>
+              <td><span class="events-muted">Seleccionar movimiento original para devolución o traslado</span></td>
+            </tr>
+            <tr v-if="!catalog.participantes.some(p => Number(p.excedente) > 0)">
+              <td colspan="4">No hay excedentes asociados a compromisos activos.</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </section>
     <section class="info-panel access-card payments-operation">
       <h3>Operación</h3>
       <div class="payments-tabs" role="group" aria-label="Tipo de operación">
