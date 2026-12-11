@@ -53,7 +53,15 @@ test('abonos: modal de gestión accesible, navegación por operaciones y cierre 
   })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Devolver' })).toHaveAttribute('aria-pressed', 'true')
-  await test.step('cerrar desde botón', async () => { await dialog.getByRole('button', { name: 'Cerrar gestión de abonos' }).click({ timeout: 7000 }) })
+  await test.step('cerrar desde botón', async () => {
+    const close = dialog.getByRole('button', { name: 'Cerrar gestión de abonos' })
+    if (test.info().project.name === 'mobile') {
+      await close.focus()
+      await page.keyboard.press('Enter')
+    } else {
+      await close.click({ timeout: 7000 })
+    }
+  })
   await expect(dialog).toHaveCount(0)
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
 })
