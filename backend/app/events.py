@@ -364,6 +364,10 @@ def save_event(data: EventInput, request: Request, event_id: int | None = None):
                          "politica_invalida": 409, "sin_cupos": 409}
     with psycopg.connect(**request.app.state.database) as connection:
         fund_id = data.recaudo_id
+        if data.autoinscripcion and (data.recaudo_datos and data.recaudo_datos.modalidad == "variable" or
+                                     fund_id and connection.execute("SELECT acceso.modalidad_evento(%s,%s)",
+                                        (session.huella, event_id)).fetchone()[0] == "variable"):
+            raise HTTPException(422, detail="precio_individual_requiere_inscripcion_manual")
         if event_id is not None and fund_id is not None:
             current_fund = connection.execute("SELECT acceso.recaudo_evento_gestion(%s,%s)",
                 (session.huella, event_id)).fetchone()[0]

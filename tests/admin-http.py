@@ -315,12 +315,15 @@ request(f"/admin/recaudos/{staged['id']}", 200, method="PUT", cookie=pastoral, c
              "motivo": "Actualización antes de la etapa"}]})
 assert request(f"/admin/recaudos/{staged['id']}", 200, cookie=pastoral)[0]["etapas"][1]["precio"] == 45000
 
+individual_event_data = {**paid_event, "nombre": "Evento de precio individual", "recaudo_id": None,
+    "recaudo_datos": {**fund_data, "nombre": "Recaudo interno individual",
+                      "modalidad": "variable", "precio": None},
+    "inscritos_iniciales": [record["id"]],
+    "precios_individuales": [{"integrante_id": record["id"], "precio": "18000.00"}]}
+request("/admin/eventos", 422, method="POST", cookie=pastoral, csrf=True,
+        body={**individual_event_data, "autoinscripcion": True})
 variable_event, _ = request("/admin/eventos", 201, method="POST", cookie=pastoral, csrf=True,
-    body={**paid_event, "nombre": "Evento de precio individual", "recaudo_id": None,
-          "recaudo_datos": {**fund_data, "nombre": "Recaudo interno individual",
-                            "modalidad": "variable", "precio": None},
-          "inscritos_iniciales": [record["id"]],
-          "precios_individuales": [{"integrante_id": record["id"], "precio": "18000.00"}]})
+                            body=individual_event_data)
 event_detail, _ = request(f"/admin/eventos/{variable_event['id']}", 200, cookie=pastoral)
 assert event_detail["inscripciones"][0]["compromiso"] == 18000
 activities, _ = request("/admin/eventos/gestion?limite=50", 200, cookie=pastoral)

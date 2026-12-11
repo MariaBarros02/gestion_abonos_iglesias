@@ -10,7 +10,6 @@ import { formatMoney } from './money.js'
 
 const emit = defineEmits(['session-ended'])
 const events = ref([])
-const funds = ref([])
 const categories = ref([])
 const members = ref([])
 const memberSearch = ref('')
@@ -53,7 +52,6 @@ const eligibleOptions = computed(() => {
   return choices
 })
 const currency = value => value == null ? '—' : `$ ${formatMoney(value)} COP`
-const availableFunds = computed(() => funds.value)
 const visibleEnrollments = computed(() => detail.value?.inscripciones?.slice(enrollmentPage.value * 10, enrollmentPage.value * 10 + 10) || [])
 const dateLabel = value => value ? new Intl.DateTimeFormat('es-CO', { dateStyle: 'medium', timeStyle: 'short' }).format(new Date(value)) : '—'
 const localDate = value => value ? new Date(new Date(value).getTime() - new Date(value).getTimezoneOffset() * 60000).toISOString().slice(0, 16) : ''
@@ -82,6 +80,7 @@ async function api(path, method = 'GET', data) {
       estado_invalido: 'Este cambio de estado no está permitido.',
       precio_con_participantes: 'No se puede cambiar la modalidad o el precio cuando ya hay participantes.',
       precio_individual_requerido: 'Asigna un precio a cada integrante seleccionado.',
+      precio_individual_requiere_inscripcion_manual: 'La modalidad individual requiere inscripción manual para asignar el precio de cada persona.',
       etapas_requeridas: 'Agrega al menos una etapa de precio con fechas y valor.',
       precio_bloqueado: 'Este precio ya fue adquirido y no se puede modificar.',
       crear_recaudo_nuevo_para_evento: 'Los eventos de pago requieren un recaudo nuevo.',
@@ -116,10 +115,9 @@ async function load(page = 0) {
   }
 }
 async function catalogs() {
-  const [fundList, memberPage, categoryList] = await Promise.all([
-    api('recaudos/disponibles'), api('integrantes?limite=50&offset=0'), api('catalogos/categorias'),
+  const [memberPage, categoryList] = await Promise.all([
+    api('integrantes?limite=50&offset=0'), api('catalogos/categorias'),
   ])
-  funds.value = fundList
   categories.value = categoryList.filter(item => item.activo)
   members.value = memberPage.items.filter(x => x.estado === 'activo')
 }
@@ -244,6 +242,9 @@ async function saveEvent() {
     if (form.value.fondo.modalidad === 'variable' && (form.value.tipo === 'recaudo' || form.value.financiacion !== 'gratis') &&
       form.value.inscritos_iniciales.some(id => !form.value.precios[id]))
       throw new Error('Asigna un precio a cada integrante seleccionado.')
+    if (form.value.tipo === 'evento' && form.value.financiacion !== 'gratis' &&
+      form.value.fondo.modalidad === 'variable' && form.value.autoinscripcion)
+      throw new Error('La modalidad individual requiere inscripción manual para asignar el precio de cada persona.')
     if (form.value.tipo === 'recaudo') {
       await api(form.value.id ? `recaudos/${form.value.id}` : 'recaudos', form.value.id ? 'PUT' : 'POST', fundPayload())
       eventDialog.value.close()
@@ -416,7 +417,9 @@ onUnmounted(() => { clearTimeout(searchTimer); clearTimeout(enrollmentTimer) })
         <FormField label="Inicio de inscripciones" required><input v-model="form.inscripcion_inicio" type="datetime-local" required></FormField>
         <FormField label="Fin de inscripciones" hint="Por defecto, al iniciar el evento."><input v-model="form.inscripcion_fin" type="datetime-local"></FormField>
         <FormField label="Capacidad" hint="Sin límite si se deja vacío."><input v-model.number="form.capacidad" type="number" min="1"></FormField>
-        <label class="events-toggle"><input v-model="form.autoinscripcion" type="checkbox"><span class="events-toggle-copy"><strong>Permitir autoinscripción</strong><small>Los integrantes podrán registrarse con un código vigente.</small></span></label>
+        <label class="events-toggle"><input v-model="form.autoinscripcion" type="checkbox"
+          :disabled="form.financiacion !== 'gratis' && form.fondo.modalidad === 'variable'"><span class="events-toggle-copy"><strong>Permitir autoinscripción</strong>
+          <small>{{ form.financiacion !== 'gratis' && form.fondo.modalidad === 'variable' ? 'El precio individual requiere inscripción manual.' : 'Los integrantes podrán registrarse con un código vigente.' }}</small></span></label>
       </div></details>
       <details class="events-form-details" @toggle="keepEventSectionOpen"><summary>Recaudo y publicación <small>Categoría, modalidad, precio y visibilidad</small></summary>
         <div v-if="form.tipo === 'evento'" class="events-grid"><FormField label="Financiación" required><select v-model="form.financiacion" required>
