@@ -46,7 +46,8 @@ async function fillIdentity(page, { birth = '1990-03-08', document = '100200300'
 
 test('autoregistro: formulario accesible, campos intactos y confirmación adulto', async ({ page }) => {
   const { posted } = await setUp(page)
-  await expect(page.getByRole('heading', { level: 1 })).toContainText('Nos alegra')
+  await expect(page.getByRole('heading', { level: 1 })).toContainText('Autorregistro de integrantes')
+  await expect(page.locator('.registration-hero-lede')).toContainText('Nos alegra')
   await expect(page.getByRole('heading', { name: 'Código de invitación' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Datos personales' })).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Contacto y participación' })).toBeVisible()
