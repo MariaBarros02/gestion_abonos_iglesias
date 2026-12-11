@@ -444,7 +444,16 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
         <div class="data-table-scroll"><table class="data-table"><thead><tr><th>Integrante</th><th>Inscripción</th><th>Cupo</th><th>Pago</th><th>Acciones</th></tr></thead>
           <tbody><tr v-for="item in visibleEnrollments" :key="item.id"><td>{{ item.nombre }}<small class="events-muted">{{ item.documento }}</small></td>
             <td>{{ item.estado }}</td><td><span class="events-badge">{{ item.cupo }}</span></td>
-            <td>{{ currency(item.abonado) }} / {{ currency(item.compromiso) }}</td>
+            <td>
+              <div class="events-payment-breakdown" :aria-label="`Pago de ${item.nombre}`">
+                <div><span>Abonado</span><strong>{{ currency(item.abonado) }}</strong></div>
+                <div><span>Valor establecido</span><strong>{{ currency(item.compromiso) }}</strong></div>
+                <div><span>Pendiente</span><strong>{{ currency(item.pendiente) }}</strong></div>
+                <small v-if="Number(item.importe_por_conciliar) > 0" class="events-payment-pending-review">
+                  {{ currency(item.importe_por_conciliar) }} por conciliar (hora desconocida)
+                </small>
+              </div>
+            </td>
             <td><div v-if="item.estado === 'activa'" class="events-actions">
               <button class="button button-danger" type="button" @click="enrollmentChange = { id: item.id, accion: 'cancelar', motivo: '', horas: null }">Cancelar</button>
               <button v-if="item.cupo === 'temporal'" class="button button-secondary" type="button" @click="enrollmentChange = { id: item.id, accion: 'ampliar', motivo: '', horas: 24 }">Ampliar plazo</button>
