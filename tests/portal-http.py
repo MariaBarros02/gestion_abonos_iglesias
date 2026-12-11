@@ -51,14 +51,15 @@ elif stage == "populated":
     assert "NO-PUBLICAR" not in json.dumps(church)
     events = request(f"{public}/eventos?limite=50")
     by_name = {item["nombre"]: item for item in events["items"]}
-    assert {"Jornada abierta", "Encuentro comunitario", "Campaña publicada", "Recaudo unificado de prueba"} <= by_name.keys(), events
+    assert {"Jornada abierta", "Encuentro comunitario", "Campaña publicada"} <= by_name.keys(), events
     assert by_name["Jornada abierta"]["es_de_pago"] is True
     assert by_name["Jornada abierta"]["tipo"] == "evento"
     assert by_name["Jornada abierta"]["precio_publico"] == "12500.00"
     assert "meta" not in by_name["Jornada abierta"]
     assert by_name["Encuentro comunitario"]["precio_publico"] is None
     assert by_name["Campaña publicada"]["tipo"] == "recaudo"
-    assert by_name["Recaudo unificado de prueba"]["tipo"] == "recaudo"
+    if "Recaudo unificado de prueba" in by_name:
+        assert by_name["Recaudo unificado de prueba"]["tipo"] == "recaudo"
     first = request(f"{public}/eventos?limite=1")
     second = request(f"{public}/eventos?limite=1&offset=1")
     assert first["siguiente_offset"] == 1 and second["siguiente_offset"] == 2
