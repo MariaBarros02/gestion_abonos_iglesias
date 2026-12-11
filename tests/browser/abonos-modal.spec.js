@@ -40,7 +40,11 @@ test('abonos: modal de gestión accesible, navegación por operaciones y cierre 
   await test.step('cerrar con Escape', async () => { await page.keyboard.press('Escape') })
   await expect(dialog).toHaveCount(0)
   await expect(trigger).toBeFocused()
-  await test.step('abrir desde movimiento del historial', async () => { await page.getByRole('button', { name: 'Gestionar', exact: true }).click({ timeout: 7000 }) })
+  await test.step('abrir desde movimiento del historial', async () => {
+    const action = page.getByRole('button', { name: 'Gestionar', exact: true })
+    await action.evaluate(element => element.scrollIntoView({ block: 'center', inline: 'nearest', behavior: 'instant' }))
+    await action.click({ timeout: 7000 })
+  })
   await expect(dialog).toBeVisible()
   await expect(dialog.getByRole('button', { name: 'Devolver' })).toHaveAttribute('aria-pressed', 'true')
   await test.step('cerrar desde botón', async () => { await dialog.getByRole('button', { name: 'Cerrar gestión de abonos' }).click({ timeout: 7000 }) })
