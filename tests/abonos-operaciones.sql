@@ -1,13 +1,21 @@
 BEGIN;
 DO $$
 DECLARE pastor bigint; oper bigint; tipo bigint; persona1 bigint; persona2 bigint;
+  actor_persona1 bigint; actor_persona2 bigint;
   categoria bigint; medio bigint; fondo bigint; p1 bigint; p2 bigint;
   creado jsonb; devuelto jsonb; trasladado jsonb; historico jsonb;
   token_p text := 'prueba-abonos-pastoral'; token_o text := 'prueba-abonos-operador';
 BEGIN
-  SELECT id INTO pastor FROM iglesia.usuario WHERE rol='pastoral' AND estado='activo' ORDER BY id LIMIT 1;
-  SELECT id INTO oper FROM iglesia.usuario WHERE rol='operador' AND estado='activo' ORDER BY id LIMIT 1;
-  IF pastor IS NULL OR oper IS NULL THEN RAISE EXCEPTION 'Faltan usuarios de prueba'; END IF;
+  -- No reutilizar cuentas de otras suites: la prueba admin-http cambia sus estados.
+  SELECT id INTO tipo FROM iglesia.tipo_documento ORDER BY id LIMIT 1;
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(tipo,'abonos-actor-pastoral','Pastoral','Abonos','1980-01-01','NR') RETURNING id INTO actor_persona1;
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(tipo,'abonos-actor-operador','Operador','Abonos','1980-01-01','NR') RETURNING id INTO actor_persona2;
+  INSERT INTO iglesia.usuario(persona_id,correo,hash_clave,rol,estado)
+    VALUES(actor_persona1,'abonos-test-pastoral@example.test','hash-solo-sesion','pastoral','activo') RETURNING id INTO pastor;
+  INSERT INTO iglesia.usuario(persona_id,correo,hash_clave,rol,estado)
+    VALUES(actor_persona2,'abonos-test-operador@example.test','hash-solo-sesion','operador','activo') RETURNING id INTO oper;
   INSERT INTO iglesia.sesion(usuario_id,hash_token,vence)
     VALUES(pastor,token_p,clock_timestamp()+interval '10 minutes'),
           (oper,token_o,clock_timestamp()+interval '10 minutes');
