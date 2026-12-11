@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref } from 'vue'
 import { formatMoney, parseMoney } from './money.js'
 
 const props = defineProps({ pastoral: { type: Boolean, default: false } })
@@ -11,7 +11,10 @@ const error = ref('')
 const notice = ref('')
 const mode = ref('registrar')
 const selected = ref(null)
-const query = ref('')
+const dialog = ref(null)
+const modalTitle = ref(null)
+const triggerButton = ref(null)
+const modalOpen = ref(false)
 const reset = () => ({
   recaudo_id: '', participante_id: '', tipo_pagador: 'integrante', pagador_id: '',
   pagador_externo: '', monto: '', nuevo_monto: '', medio_id: '',
@@ -25,6 +28,24 @@ const destination = computed(() => catalog.value.participantes.filter(p => p.id 
 const needsReason = computed(() => mode.value !== 'registrar' || form.sin_cupo)
 const amount = value => formatMoney(value) || '0,00'
 const canSubmit = computed(() => !pending.value)
+function openManager(next = 'registrar', row = null) {
+  triggerButton.value = document.activeElement
+  setMode(next, row)
+  dialog.value?.showModal()
+  modalOpen.value = true
+  nextTick(() => modalTitle.value?.focus())
+}
+function closeManager() {
+  if (pending.value) return
+  dialog.value?.close()
+}
+function onModalClose() {
+  modalOpen.value = false
+  triggerButton.value?.focus?.()
+}
+function onDialogBackdrop(event) {
+  if (event.target === dialog.value) closeManager()
+}
 function setMode(next, row = null) {
   mode.value = next
   selected.value = row
@@ -123,20 +144,24 @@ async function save() {
     const [c, movements] = await Promise.all([api('catalogos'), api('movimientos?limite=100')])
     catalog.value = c
     rows.value = movements
+    dialog.value?.close()
   } catch (e) { error.value = e.message }
   finally { pending.value = false }
 }
 onMounted(load)
+onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
 </script>
 
 <template>
   <div class="payments-panel">
     <header class="events-heading">
-      <div><p class="events-muted">Gestión financiera / RF-041 a RF-047</p><h2>Abonos y movimientos</h2>
+      <div><h2>Abonos y movimientos</h2>
         <p class="events-muted">Cada movimiento conserva su registro y trazabilidad. Los importes históricos sin hora quedan pendientes de aplicación.</p></div>
-      <button type="button" class="button" :disabled="pending" @click="load">Actualizar</button>
+      <button type="button" class="button button-primary payments-manage-trigger" :disabled="pending" @click="openManager()">
+        <span class="payments-manage-icon" aria-hidden="true">+</span> Gestionar abonos
+      </button>
     </header>
-    <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
+    <p v-if="error && !modalOpen" class="minor-modal-error" role="alert">{{ error }}</p>
     <p v-if="notice" class="payments-success" role="status">{{ notice }}</p>
     <section class="info-panel access-card payments-history">
       <h3>Últimos movimientos</h3>
@@ -148,7 +173,7 @@ onMounted(load)
               <td>#{{ item.id }}</td><td>{{ item.beneficiario || 'Donación general' }}</td><td>{{ item.recaudo }}</td>
               <td>{{ amount(item.monto) }} {{ item.moneda }}</td><td><span class="payments-type">{{ item.tipo.replaceAll('_', ' ') }}</span></td>
               <td>{{ item.fecha_recepcion || '—' }}<small v-if="item.precision_recepcion === 'DATE_ONLY'">Hora no conocida</small></td>
-              <td><button v-if="sources.some(s => s.id === item.id)" class="button payments-link" type="button" @click="setMode('devolver', item)">Gestionar</button></td>
+              <td><button v-if="sources.some(s => s.id === item.id)" class="button payments-link" type="button" @click="openManager('devolver', item)">Gestionar</button></td>
             </tr>
             <tr v-if="!rows.length"><td colspan="7">{{ pending ? 'Cargando movimientos…' : 'No existen movimientos registrados.' }}</td></tr>
           </tbody>
@@ -157,8 +182,7 @@ onMounted(load)
     </section>
     <section v-if="pastoral" class="info-panel access-card payments-surplus">
       <div class="events-heading">
-        <div><h3>Excedentes asociados</h3>
-          <p class="events-muted">RF-045 · Los importes siguen vinculados al compromiso original hasta su devolución o traslado manual.</p></div>
+        <div><h3>Excedentes asociados</h3></div>
       </div>
       <div class="payments-table-wrap">
         <table class="payments-table">
@@ -176,12 +200,22 @@ onMounted(load)
         </table>
       </div>
     </section>
-    <section class="info-panel access-card payments-operation">
-      <h3>Operación</h3>
+    <dialog ref="dialog" class="payments-dialog" aria-labelledby="payments-dialog-title" @close="onModalClose" @click="onDialogBackdrop" @cancel="pending && $event.preventDefault()">
+      <div class="payments-dialog-shell">
+        <header class="payments-dialog-header">
+          <div class="payments-dialog-heading"><span class="payments-dialog-overline">MOVIMIENTOS FINANCIEROS</span>
+            <h2 id="payments-dialog-title" ref="modalTitle" tabindex="-1">Gestionar abonos</h2>
+            <p>Selecciona la operación y completa la información correspondiente.</p>
+          </div>
+          <button type="button" class="payments-close" aria-label="Cerrar gestión de abonos" :disabled="pending" @click="closeManager">×</button>
+        </header>
+        <div class="payments-dialog-body">
+          <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
+          <section class="payments-operation">
       <div class="payments-tabs" role="group" aria-label="Tipo de operación">
         <button v-for="item in [{ id:'registrar', label:'Registrar abono' }, { id:'corregir', label:'Corregir' },
           { id:'anular', label:'Anular' }, { id:'devolver', label:'Devolver' }, { id:'trasladar', label:'Trasladar' }]"
-          :key="item.id" type="button" class="button" :class="{ 'button-primary': mode === item.id }" @click="setMode(item.id)">{{ item.label }}</button>
+          :key="item.id" type="button" class="button" :class="{ 'button-primary': mode === item.id }" :aria-pressed="mode === item.id" @click="setMode(item.id)">{{ item.label }}</button>
       </div>
       <form class="payments-form" @submit.prevent="save">
         <template v-if="mode === 'registrar'">
@@ -225,9 +259,13 @@ onMounted(load)
         <label>Notas (opcional)<textarea v-model="form.notas" rows="2" maxlength="2000"></textarea></label>
         <label v-if="needsReason">Justificación <textarea v-model="form.motivo" rows="2" maxlength="1000" required></textarea></label>
         <div class="payments-actions"><button class="button button-primary" type="submit" :disabled="!canSubmit">{{ pending ? 'Procesando…' : 'Validar y confirmar' }}</button>
-          <button type="button" class="button" :disabled="pending" @click="setMode('registrar')">Limpiar</button></div>
+          <button type="button" class="button" :disabled="pending" @click="setMode('registrar')">Limpiar</button>
+          <button type="button" class="button payments-cancel" :disabled="pending" @click="closeManager">Cerrar</button></div>
       </form>
-      <p class="events-muted">Devoluciones y traslados requieren motivo. La gestión administrativa de excedentes permanece reservada a Pastoral.</p>
-    </section>
+      <p class="payments-dialog-footnote">Devoluciones y traslados requieren motivo. La gestión administrativa de excedentes permanece reservada a Pastoral.</p>
+          </section>
+        </div>
+      </div>
+    </dialog>
   </div>
 </template>
