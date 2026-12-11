@@ -100,6 +100,8 @@ test('autoregistro: validación de nacimiento y conservación de datos tras erro
   await page.locator('#registration-nacimiento').fill('1990-03-08')
   await page.getByRole('button', { name: /Registrar/i, exact: true }).click()
   await expect(page.locator('.registration-notice')).toBeVisible()
+  await expect(page.locator('#registration-code-error')).toBeVisible()
+  await expect(page.locator('#registration-code')).toHaveAttribute('aria-invalid', 'true')
   await expect(page.locator('#registration-nombres')).toHaveValue('María')
   await expect(page.locator('#registration-document')).toHaveValue('100200300')
   await expect(page.locator('#registration-privacy')).toBeChecked()
