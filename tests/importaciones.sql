@@ -103,7 +103,9 @@ BEGIN
  lot:=acceso.previsualizar_lote_importacion(token,'abonos','abonos.xlsx',
    'sha-abonos-validos',payload,18);
  IF (lot->>'errores')::int<>0 THEN RAISE EXCEPTION 'Abonos válidos rechazados: %',lot; END IF;
- confirmed:=acceso.confirmar_lote_importacion(token,(lot->>'id')::bigint,'{}'::jsonb,18,'America/Bogota');
+ confirmed:=acceso.confirmar_lote_importacion(token,(lot->>'id')::bigint,
+   jsonb_build_object('3','Se revisó comprobante del dinero recibido excepcionalmente sin cupo'),
+   18,'America/Bogota');
  batch:=(lot->>'id')::bigint;
  IF confirmed->>'estado'<>'confirmado' OR (confirmed->>'cupos_asignados')::int<>1
     OR (SELECT count(*) FROM iglesia.movimiento WHERE lote_id=batch AND origen='excel')<>2
