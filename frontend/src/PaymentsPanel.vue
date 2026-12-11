@@ -51,7 +51,6 @@ function setMode(next, row = null) {
   selected.value = row
   Object.assign(form, reset())
   if (row) {
-    form.monto = String(row.monto)
     form.medio_id = catalog.value.medios[0]?.id || ''
   }
   error.value = ''
@@ -78,7 +77,6 @@ async function api(path, options = {}) {
       recepcion_futura: 'La fecha de recepción no puede ser futura.',
       excede_disponible: 'El importe supera el saldo disponible del movimiento original.',
       movimiento_ya_ajustado: 'Este movimiento ya fue ajustado y no puede anularse de nuevo.',
-      movimiento_historico_pendiente: 'Este movimiento de hora desconocida requiere revisión pastoral.',
       sin_cupo_requiere_excepcion: 'No hay cupo disponible: activa la excepción y escribe la justificación.',
       justificacion_sin_cupo_requerida: 'La excepción sin cupo exige una justificación y una inscripción.',
       motivo_requerido: 'Escribe la justificación del ajuste.',
@@ -106,8 +104,20 @@ function localIso(value) {
 }
 async function save() {
   if (pending.value) return
-  const parsed = parseMoney(form.monto)
-  if (!parsed) { error.value = 'Ingresa un monto válido mayor que cero.'; return }
+  // Un movimiento existente siempre conserva su importe real; no se toma del formulario.
+  if (mode.value !== 'registrar' && !selected.value) {
+    error.value = 'Selecciona primero el movimiento que deseas gestionar.'
+    return
+  }
+  const parsed = mode.value === 'registrar'
+    ? parseMoney(form.monto)
+    : parseMoney(String(selected.value.monto))
+  if (!parsed) {
+    error.value = mode.value === 'registrar'
+      ? 'Ingresa un importe válido mayor que cero.'
+      : 'El movimiento seleccionado no tiene un importe válido.'
+    return
+  }
   const extra = form.nuevo_monto ? parseMoney(form.nuevo_monto) : null
   if (form.nuevo_monto && !extra) { error.value = 'El nuevo monto no es válido.'; return }
   const payload = {
@@ -158,7 +168,7 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
       <div><h2>Abonos y movimientos</h2>
         <p class="events-muted">Cada movimiento conserva su registro y trazabilidad. Los importes históricos sin hora quedan pendientes de aplicación.</p></div>
       <button type="button" class="button button-primary payments-manage-trigger" :disabled="pending" @click="openManager()">
-        <span class="payments-manage-icon" aria-hidden="true">+</span> Gestionar abonos
+        <span class="payments-manage-icon" aria-hidden="true">+</span><span>Gestionar abonos</span>
       </button>
     </header>
     <p v-if="error && !modalOpen" class="minor-modal-error" role="alert">{{ error }}</p>
@@ -252,7 +262,7 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
           <div v-else class="payments-note">El movimiento quedará registrado con pagador anónimo.</div>
         </template>
         <template v-else>
-          <label>Movimiento original <select :value="selected?.id || ''" required @change="selected = sources.find(s => s.id == $event.target.value) || null; form.monto = selected?.monto || ''">
+          <label>Movimiento original <select :value="selected?.id || ''" required @change="selected = sources.find(s => s.id == $event.target.value) || null">
             <option value="">Seleccionar movimiento</option>
             <option v-for="s in sources" :key="s.id" :value="s.id">#{{ s.id }} · {{ s.recaudo }} · {{ amount(s.monto) }}</option>
           </select></label>
@@ -260,7 +270,12 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
             <option value="">Seleccionar destino</option><option v-for="p in destination" :key="p.id" :value="p.id">{{ p.nombre }} · {{ p.documento }}</option>
           </select></label>
         </template>
-        <label>Monto {{ catalog.moneda }} <input v-model.trim="form.monto" inputmode="decimal" placeholder="80.000,00" required></label>
+        <label v-if="mode === 'registrar'">Importe recibido ({{ catalog.moneda }}) <input v-model.trim="form.monto" inputmode="decimal" placeholder="80.000,00" required></label>
+        <div v-else-if="selected" class="payments-selected-amount" aria-live="polite">
+          <span>Importe del movimiento seleccionado</span>
+          <strong>{{ amount(selected.monto) }} {{ selected.moneda || catalog.moneda }}</strong>
+          <small>Se obtiene del registro original. No se puede modificar desde este formulario.</small>
+        </div>
         <label v-if="mode === 'corregir'">Monto corregido <input v-model.trim="form.nuevo_monto" inputmode="decimal" placeholder="Nuevo monto"></label>
         <template v-if="mode === 'registrar'">
           <label>Precisión de recepción <select v-model="form.precision_recepcion"><option value="EXACT">Fecha y hora conocidas</option>
