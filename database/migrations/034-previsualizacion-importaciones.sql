@@ -212,10 +212,10 @@ BEGIN
        ELSIF cupo_actual IN ('sin_asegurar','liberado')
           AND NOT coalesce((fila.datos->>'sin_cupo')::boolean,false)
           AND fila.datos->>'precision_recepcion'='EXACT'
-          AND coalesce(abonado_actual,0)+(fila.datos->>'monto')::numeric >=
-            CASE WHEN modo_reserva='inmediata' THEN 0
-                 ELSE least(minimo_reserva,coalesce(compromiso_reserva,minimo_reserva)) END
-          AND limite_cupo IS NOT NULL THEN
+          AND (modo_reserva='inmediata' OR
+             coalesce(abonado_actual,0)+(fila.datos->>'monto')::numeric >=
+             least(minimo_reserva,coalesce(compromiso_reserva,minimo_reserva)))
+           AND limite_cupo IS NOT NULL THEN
          reservas_simuladas:=jsonb_set(reservas_simuladas,ARRAY[id_evento::text],
            to_jsonb(reservados+1));
        END IF;
