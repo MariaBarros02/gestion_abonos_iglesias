@@ -4,6 +4,7 @@ import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import MinorAuthorization from './MinorAuthorization.vue'
 import MembersPanel from './MembersPanel.vue'
 import PaymentsPanel from './PaymentsPanel.vue'
+import ImportsPanel from './ImportsPanel.vue'
 import PastoralPanel from './PastoralPanel.vue'
 import TechnicalPanel from './TechnicalPanel.vue'
 import { ADMIN_PAGES, pageFor } from './adminRoutes.js'
@@ -40,7 +41,7 @@ const navigationGroups = computed(() => {
   const groups = [
     { key: 'people', label: 'navPeople', matches: page => ['members', 'minors'].includes(page.module) || page.tab === 'usuarios' },
     { key: 'institution', label: 'navInstitution', matches: page => ['politicas-privacidad', 'institucion', 'auditoria'].includes(page.tab) },
-    { key: 'activity', label: 'navActivity', matches: page => ['eventos', 'codigos'].includes(page.tab) || page.module === 'payments' },
+    { key: 'activity', label: 'navActivity', matches: page => ['eventos', 'codigos'].includes(page.tab) || ['payments', 'imports'].includes(page.module) },
   ]
   return groups.map(group => ({ ...group, pages: pages.value.filter(group.matches) })).filter(group => group.pages.length)
 })
@@ -274,6 +275,9 @@ defineExpose({ signOut })
     </section>
     <section v-else-if="session && activePage.module === 'payments'" class="workspace-section">
       <PaymentsPanel :pastoral="session.rol === 'pastoral'" @session-ended="endSession" />
+    </section>
+    <section v-else-if="session && activePage.module === 'imports'" class="workspace-section">
+      <ImportsPanel @session-ended="endSession" />
     </section>
     <section v-else-if="session && activePage.module === 'minors'" class="workspace-section">
       <MinorAuthorization :date-time="dateTime" @session-ended="endSession" />
