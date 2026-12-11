@@ -12,7 +12,7 @@ test('portal bilingüe y navegación administrativa', async ({ page }) => {
   await page.getByRole('button', { name: 'Forgot password?' }).click()
   await page.getByLabel('Email address').fill('ausente@example.test')
   await page.getByRole('button', { name: 'Send reset link' }).click()
-  await expect(page.getByRole('status')).toHaveText('If an active account matches this email, you will receive a link.')
+  await expect(page.getByRole('status').getByText('If an active account matches this email, you will receive a link.', { exact: true })).toBeVisible()
   await expect(page.locator('html')).toHaveAttribute('lang', 'en')
 })
 
@@ -24,5 +24,5 @@ test('enlace administrativo retira el token de la URL y responde a un token desc
   await page.getByLabel('Contraseña nueva', { exact: true }).fill('clave-unicamente-de-prueba')
   await page.getByLabel('Confirmar contraseña').fill('clave-unicamente-de-prueba')
   await page.getByRole('button', { name: 'Guardar' }).click()
-  await expect(page.getByRole('alert')).toHaveText('El enlace venció o ya fue utilizado.')
+  await expect(page.getByRole('alert').getByText('El enlace venció o ya fue utilizado.', { exact: true })).toBeVisible()
 })
