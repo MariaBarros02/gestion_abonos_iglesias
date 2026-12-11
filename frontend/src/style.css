@@ -674,8 +674,8 @@ body { background: #f3f6f7; }
 .payments-close:hover { background: #e6f3f0; }
 .payments-dialog-body { min-height: 0; flex: 1 1 auto; overflow: auto; overscroll-behavior: contain; padding: 1.15rem 1.5rem 1.4rem; }
 .payments-dialog .payments-operation { padding: 0; margin: 0; min-width: 0; }
-.payments-dialog .payments-tabs { display: flex; flex-wrap: wrap; gap: .4rem; padding: .4rem; background: #eef5f3; border: 1px solid #d5e5df; border-radius: .8rem; margin-bottom: 1.2rem; }
-.payments-dialog .payments-tabs .button { flex: 1 1 auto; min-height: 2.4rem; padding: .48rem .72rem; border: 1px solid transparent; border-radius: .55rem; background: transparent; color: var(--brand-primary); font-size: .85rem; font-weight: 690; }
+.payments-dialog .payments-tabs { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: .4rem; padding: .4rem; background: #eef5f3; border: 1px solid #d5e5df; border-radius: .8rem; margin-bottom: 1.2rem; }
+.payments-dialog .payments-tabs .button { display: flex; min-width: 0; width: 100%; justify-content: center; text-align: center; white-space: normal; min-height: 2.65rem; padding: .48rem .5rem; border: 1px solid transparent; border-radius: .55rem; background: transparent; color: var(--brand-primary); font-size: .85rem; font-weight: 690; }
 .payments-dialog .payments-tabs .button:hover:not(.button-primary) { background: #ffffffa6; }
 .payments-dialog .payments-tabs .button-primary { color: var(--on-secondary); background: var(--brand-secondary); box-shadow: 0 3px 12px #102b2720; }
 .payments-dialog .payments-form { gap: .9rem 1rem; }
@@ -698,11 +698,12 @@ body { background: #f3f6f7; }
   .payments-dialog-header { padding: .9rem 1rem; }
   .payments-dialog-body { padding: .9rem 1rem 1.15rem; }
   .payments-dialog .payments-form { grid-template-columns: minmax(0, 1fr); }
+  .payments-dialog .payments-tabs { grid-template-columns: repeat(2, minmax(0,1fr)); }
   .payments-panel > .events-heading { align-items: stretch; }
   .payments-manage-trigger { width: 100%; }
   .payments-dialog .payments-cancel { margin-left: 0; }
 }
-@media (max-width: 380px) { .payments-dialog .payments-tabs .button { flex: 1 1 45%; } }
+@media (max-width: 380px) { .payments-dialog .payments-tabs .button { font-size: .79rem; padding-inline: .3rem; } }
 
 
 /* Portal público renovado: hero, tarjetas y secciones con identidad institucional. */
