@@ -70,6 +70,13 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
   await expect(pagination).toContainText('Mostrando 1–100 de 125')
   await pagination.getByRole('button', { name: 'Siguiente' }).click()
   await expect(pagination).toContainText('Mostrando 101–125 de 125')
+  // Un movimiento fuera de la primera página mantiene su acción de gestión.
+  const manage = area.getByRole('button', { name: 'Gestionar', exact: true }).first()
+  await expect(manage).toBeVisible()
+  await manage.focus()
+  await page.keyboard.press('Enter')
+  await expect(page.getByRole('dialog', { name: 'Gestionar abonos' })).toBeVisible()
+  await page.keyboard.press('Escape')
   await search.fill('maria')
   await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
   await expect(pagination).toHaveCount(0)
