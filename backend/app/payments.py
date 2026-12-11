@@ -69,14 +69,14 @@ def catalogos(request: Request):
 
 
 @router.get("/movimientos")
-def listar_movimientos(request: Request, limite: int = 30, offset: int = 0):
+def listar_movimientos(request: Request, limite: int = 30, offset: int = 0, q: str = ""):
     session = require_roles(request, "pastoral", "operador")
-    if not 1 <= limite <= 100 or offset < 0:
-        raise HTTPException(422, detail="paginacion_invalida")
+    if not 1 <= limite <= 100 or offset < 0 or len(q) > 200:
+        raise HTTPException(422, detail="paginacion_o_busqueda_invalida")
     with psycopg.connect(**request.app.state.database) as connection:
         return connection.execute(
-            "SELECT acceso.listar_movimientos_abonos(%s,%s,%s)",
-            (session.huella, limite, offset),
+            "SELECT acceso.buscar_movimientos_abonos(%s,%s,%s,%s)",
+            (session.huella, limite, offset, q),
         ).fetchone()[0]
 
 
