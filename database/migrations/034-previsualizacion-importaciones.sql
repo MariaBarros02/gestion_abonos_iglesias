@@ -160,9 +160,9 @@ BEGIN
  INSERT INTO iglesia.auditoria(actor_id,rol,modulo,accion,entidad,entidad_id,origen,resultado,correlacion)
  VALUES(actor.id,actor.rol,'importaciones','previsualizar_'||p_tipo,'lote',nuevo_lote::text,'excel','exito',gen_random_uuid());
  RETURN jsonb_build_object('id',nuevo_lote,'tipo',p_tipo,'filas',
-  (SELECT jsonb_agg(jsonb_build_object('numero',numero,'datos',datos,'errores',errores,
-       'advertencias',advertencias,'justificacion',justificacion) ORDER BY numero)
-   FROM iglesia.lote_fila WHERE lote_id=nuevo_lote),
+  (SELECT jsonb_agg(jsonb_build_object('numero',lf.numero,'datos',lf.datos,'errores',lf.errores,
+       'advertencias',lf.advertencias,'justificacion',lf.justificacion) ORDER BY lf.numero)
+   FROM iglesia.lote_fila lf WHERE lf.lote_id=nuevo_lote),
   'errores',total_errores,'advertencias',total_avisos);
 END $$;
 
