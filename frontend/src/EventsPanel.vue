@@ -56,14 +56,14 @@ const pickerOptions = computed(() => Object.entries(memberNames.value).map(([id,
 const memberLabel = id => memberNames.value[id] || memberOptions.value.find(item => item.id === id)?.label || `Integrante #${id}`
 const hasFund = computed(() => form.value?.tipo === 'recaudo' || ['nuevo', 'vinculado'].includes(form.value?.financiacion))
 const wizardSteps = computed(() => [
-  { id: 'datos', title: 'Datos', caption: 'Nombre e imagen' },
-  { id: 'fechas', title: 'Fechas', caption: 'Vigencia e inscripción' },
-  { id: 'precio', title: 'Precio', caption: 'Modalidad y publicación' },
-  { id: 'publico', title: 'Público', caption: 'Personas elegibles' },
+  { id: 'datos', title: 'Datos' },
+  { id: 'fechas', title: 'Fechas' },
+  { id: 'precio', title: 'Precio' },
+  { id: 'publico', title: 'Público' },
   ...(form.value?.tipo === 'recaudo' || !form.value?.id ||
     (hasFund.value && form.value?.fondo?.modalidad === 'variable' && form.value?.fondo?.participantes?.length)
-    ? [{ id: 'participantes', title: 'Participantes', caption: 'Inscripción y precios individuales' }] : []),
-  { id: 'revision', title: 'Revisar', caption: 'Confirmar datos' },
+    ? [{ id: 'participantes', title: 'Participantes' }] : []),
+  { id: 'revision', title: 'Revisar' },
 ])
 const currentStep = computed(() => wizardSteps.value[wizardStep.value]?.id || 'datos')
 function rememberMembers(options) {
@@ -477,11 +477,9 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
           <span class="activity-wizard-number">{{ index + 1 }}</span><span>{{ step.title }}</span>
         </button>
       </nav>
-      <p class="activity-wizard-progress" role="status">Paso {{ wizardStep + 1 }} de {{ wizardSteps.length }} · {{ wizardSteps[wizardStep]?.caption }}</p>
       <p v-if="wizardError" class="minor-modal-error" role="alert">{{ wizardError }}</p>
       <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
-      <section v-if="currentStep === 'datos'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
-        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Datos principales</h4>
+      <section v-if="currentStep === 'datos'" ref="wizardHeading" class="activity-wizard-panel" tabindex="-1" :aria-label="wizardSteps[wizardStep]?.title">
         <p>Identifica la actividad y agrega una imagen si deseas mostrarla en el portal.</p>
         <div class="events-grid">
           <FormField label="Tipo" required hint="El tipo no se puede cambiar después de crear la actividad."><select v-model="form.tipo" required :disabled="!!form.id">
@@ -491,8 +489,7 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
           <FormField label="Imagen"><ImageUpload v-model="form.imagen" /></FormField>
         </div>
       </section>
-      <section v-if="currentStep === 'fechas'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
-        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Fechas y participación</h4>
+      <section v-if="currentStep === 'fechas'" ref="wizardHeading" class="activity-wizard-panel" tabindex="-1" :aria-label="wizardSteps[wizardStep]?.title">
         <p>{{ form.tipo === 'evento' ? 'Define cuándo se reciben inscripciones y cuándo se realiza el evento.' : 'Define el inicio y el fin del recaudo.' }}</p>
         <div class="events-grid">
           <FormField :label="form.tipo === 'evento' ? 'Inicio del evento' : 'Inicio del recaudo'" required><input v-model="form.inicio" type="datetime-local" required></FormField>
@@ -507,8 +504,7 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
           <small>{{ form.financiacion !== 'gratis' && form.fondo.modalidad === 'variable' ? 'El precio individual requiere inscripción manual.' : 'Los integrantes podrán registrarse con un código vigente.' }}</small></span></label>
         </div>
       </section>
-      <section v-if="currentStep === 'precio'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
-        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Precio y publicación</h4>
+      <section v-if="currentStep === 'precio'" ref="wizardHeading" class="activity-wizard-panel" tabindex="-1" :aria-label="wizardSteps[wizardStep]?.title">
         <p>{{ form.tipo === 'evento' ? 'Elige si el evento es gratuito o crea su recaudo de pago.' : 'Configura cómo aportan los participantes.' }}</p>
         <div v-if="form.tipo === 'evento'" class="events-grid"><FormField label="Financiación" required><select v-model="form.financiacion" required>
           <option value="gratis">Gratuito, sin recaudo</option><option value="nuevo">Evento de pago · crear recaudo nuevo</option>
@@ -548,8 +544,7 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
         <label class="events-toggle events-publication"><input v-model="form.publicado" type="checkbox" :disabled="form.id && form.estado !== 'activo'">
           <span class="events-toggle-copy"><strong>Publicar en el portal</strong><small>La actividad aparecerá en el portal público cuando esté vigente.</small></span></label>
       </section>
-      <section v-if="currentStep === 'publico'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
-        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Público objetivo</h4>
+      <section v-if="currentStep === 'publico'" ref="wizardHeading" class="activity-wizard-panel" tabindex="-1" :aria-label="wizardSteps[wizardStep]?.title">
         <p>Estos criterios determinan quién puede inscribirse. Elegir aspirantes no los inscribe.</p>
         <div class="events-grid">
         <FormField label="Edad mínima"><input v-model.number="form.edad_min" type="number" min="0" max="150"></FormField>
@@ -563,8 +558,7 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
         </div>
         </div>
       </section>
-      <section v-if="currentStep === 'participantes'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
-        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Participantes</h4>
+      <section v-if="currentStep === 'participantes'" ref="wizardHeading" class="activity-wizard-panel" tabindex="-1" :aria-label="wizardSteps[wizardStep]?.title">
         <p>Selecciona a quienes se inscribirán al guardar. Los aspirantes del paso anterior solo definen quiénes son elegibles.</p>
         <MemberPicker v-if="form.tipo === 'recaudo' || !form.id" id="activity-participant-search"
           v-model="form.inscritos_iniciales" label="Inscribir integrantes"
@@ -593,8 +587,7 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
           </div>
         </div>
       </section>
-      <section v-if="currentStep === 'revision'" class="activity-wizard-panel" aria-labelledby="wizard-step-title">
-        <h4 id="wizard-step-title" ref="wizardHeading" tabindex="-1">Revisar actividad</h4>
+      <section v-if="currentStep === 'revision'" ref="wizardHeading" class="activity-wizard-panel" tabindex="-1" :aria-label="wizardSteps[wizardStep]?.title">
         <p>Confirma los datos. Puedes volver a cualquier paso para corregirlos.</p>
         <dl class="activity-review">
           <div><dt>Actividad</dt><dd>{{ form.nombre || 'Sin nombre' }} · {{ form.tipo }}</dd></div>

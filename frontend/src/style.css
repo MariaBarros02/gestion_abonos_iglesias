@@ -235,11 +235,9 @@ body { background: #f3f6f7; }
 .activity-wizard-steps button.is-current { background: #e8f3f0; color: #10584f; }
 .activity-wizard-number { display: grid; place-items: center; flex: 0 0 1.65rem; height: 1.65rem; border: 1px solid #9eb7b5; border-radius: 50%; font-size: .76rem; }
 .activity-wizard-steps button.is-current .activity-wizard-number, .activity-wizard-steps button.is-complete .activity-wizard-number { border-color: #116e62; background: #116e62; color: white; }
-.activity-wizard-progress { margin: 0 1.5rem; color: var(--ink-muted); font-size: .8rem; font-weight: 650; }
 .activity-wizard > .minor-modal-error { margin: 0 1.5rem; }
 .activity-wizard-panel { display: grid; align-content: start; gap: 1rem; min-height: 18rem; padding: 0 1.5rem 1.25rem; }
 .activity-wizard-panel h4 { margin: 0; color: var(--brand-primary); font-size: 1.15rem; }
-.activity-wizard-panel h4:focus { outline: none; }
 .activity-wizard-panel > .events-grid { margin-top: .2rem; }
 .activity-wizard-subsection { padding-top: 1rem; border-top: 1px solid var(--line); }
 .activity-wizard-actions { position: sticky; bottom: 0; z-index: 2; display: flex; justify-content: space-between; gap: .75rem; padding: 1rem 1.5rem; border-top: 1px solid var(--line); background: var(--surface); box-shadow: 0 -8px 20px #102e3708; }
@@ -276,7 +274,7 @@ body { background: #f3f6f7; }
 .activity-review dt { color: var(--ink-muted); font-weight: 650; }
 .activity-review dd { margin: 0; font-weight: 650; overflow-wrap: anywhere; }
 .activity-review-hint { padding: .7rem .9rem; border-left: 3px solid var(--brand-secondary); background: #eaf6f3; }
-@media (max-width: 680px) { .activity-wizard-header, .activity-wizard-panel { padding-left: 1rem; padding-right: 1rem; } .activity-wizard-steps { padding-left: 1rem; padding-right: 1rem; } .activity-wizard-progress { margin: 0 1rem; } .activity-wizard-actions { padding: .8rem 1rem; } .activity-price-row { grid-template-columns: 1fr; } .activity-review > div { grid-template-columns: 1fr; gap: .15rem; } }
+@media (max-width: 680px) { .activity-wizard-header, .activity-wizard-panel { padding-left: 1rem; padding-right: 1rem; } .activity-wizard-steps { padding-left: 1rem; padding-right: 1rem; } .activity-wizard-actions { padding: .8rem 1rem; } .activity-price-row { grid-template-columns: 1fr; } .activity-review > div { grid-template-columns: 1fr; gap: .15rem; } }
 .workspace-shell .access-panel { width: min(100% - 2rem, 96rem); max-width: 30rem; padding-block: 1rem 3rem; margin-inline: auto; }
 .workspace-shell .access-panel-wide { max-width: 90rem; }
 .workspace-shell .access-panel h1 { font-size: 1.85rem; font-weight: 700; }
