@@ -96,7 +96,7 @@ BEGIN
   result:=acceso.detalle_evento(token,stage_event);
   SELECT x INTO item FROM jsonb_array_elements(result->'inscripciones') x
     WHERE (x->>'id')::bigint=stage_part;
-  IF item->>'compromiso'<>'null' AND item->'compromiso'<>'null'::jsonb THEN
+  IF item->'compromiso' IS DISTINCT FROM 'null'::jsonb THEN
     RAISE EXCEPTION 'Precio escalonado sin adquirir fue inventado: %',item; END IF;
 END $$;
 ROLLBACK;
