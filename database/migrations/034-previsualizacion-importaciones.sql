@@ -154,6 +154,9 @@ CREATE OR REPLACE FUNCTION acceso.previsualizar_lote_importacion(
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE actor record; nuevo_lote bigint; fila record; validacion jsonb; total_errores int:=0;
  total_avisos int:=0; visto text[]:='{}'; clave text; errores jsonb; advertencias jsonb;
+ reservas_simuladas jsonb:='{}'::jsonb; id_evento bigint; limite_cupo int;
+ cupo_actual text; modo_reserva text; minimo_reserva numeric; compromiso_reserva numeric;
+ abonado_actual numeric; ocupados bigint; reservados int;
 BEGIN
  SELECT * INTO actor FROM acceso.actor_operativo(p_sesion,ARRAY['pastoral','operador']);
  IF NOT FOUND THEN RAISE EXCEPTION 'No autorizado' USING ERRCODE='42501'; END IF;
@@ -180,6 +183,44 @@ BEGIN
      END IF;
    END IF;
    visto:=array_append(visto,clave);
+
+   -- Simular prioridad del último cupo sin modificar la inscripción.
+   -- Las recepciones sin hora no aseguran cupos, conforme a RN-FH-09.
+   IF p_tipo='abonos' AND jsonb_array_length(errores)=0 THEN
+     id_evento:=NULL;
+     SELECT e.id,e.capacidad,i.cupo,pr.modalidad,pr.minimo,pa.compromiso,sp.abonado
+       INTO id_evento,limite_cupo,cupo_actual,modo_reserva,minimo_reserva,
+         compromiso_reserva,abonado_actual
+     FROM iglesia.participante pa
+     JOIN iglesia.inscripcion i ON i.id=pa.inscripcion_id
+     JOIN iglesia.evento e ON e.id=i.evento_id
+     JOIN iglesia.politica_reserva pr ON pr.id=i.politica_id
+     LEFT JOIN iglesia.saldo_participante sp ON sp.id=pa.id
+     WHERE pa.id=(validacion->'datos'->>'participante_id')::bigint;
+     IF id_evento IS NOT NULL THEN
+       SELECT count(*) INTO ocupados FROM iglesia.inscripcion x
+       WHERE x.evento_id=id_evento AND x.estado='activa'
+         AND (x.cupo='asegurado' OR (x.cupo='temporal' AND x.vence>clock_timestamp()));
+       reservados:=coalesce((reservas_simuladas->>id_evento::text)::int,0);
+       IF cupo_actual IN ('sin_asegurar','liberado') AND limite_cupo IS NOT NULL
+         AND ocupados+reservados>=limite_cupo THEN
+         IF NOT coalesce((fila.datos->>'sin_cupo')::boolean,false) THEN
+           errores:=errores||'"El evento no tiene cupos: marque la excepción y justifíquela"'::jsonb;
+         ELSE
+           advertencias:=advertencias||'"Recepción excepcional: el dinero no asegura un cupo nuevo"'::jsonb;
+         END IF;
+       ELSIF cupo_actual IN ('sin_asegurar','liberado')
+          AND NOT coalesce((fila.datos->>'sin_cupo')::boolean,false)
+          AND fila.datos->>'precision_recepcion'='EXACT'
+          AND coalesce(abonado_actual,0)+(fila.datos->>'monto')::numeric >=
+            CASE WHEN modo_reserva='inmediata' THEN 0
+                 ELSE least(minimo_reserva,coalesce(compromiso_reserva,minimo_reserva)) END
+          AND limite_cupo IS NOT NULL THEN
+         reservas_simuladas:=jsonb_set(reservas_simuladas,ARRAY[id_evento::text],
+           to_jsonb(reservados+1));
+       END IF;
+     END IF;
+   END IF;
    INSERT INTO iglesia.lote_fila(lote_id,numero,datos,errores,advertencias,justificacion)
    VALUES(nuevo_lote,fila.numero,validacion->'datos',errores,advertencias,
      nullif(fila.datos->>'justificacion',''));
