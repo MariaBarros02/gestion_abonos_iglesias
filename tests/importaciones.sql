@@ -77,7 +77,8 @@ BEGIN
 
  -- RN-051: dos participantes compiten por el único cupo disponible.
  row_data:=jsonb_build_object('tipo_documento',tipo_nombre,'documento','importado-a',
-    'recaudo_id',recaudo,'fecha_recepcion','2020-01-05','precision_recepcion','DATE_ONLY',
+    'recaudo_id',recaudo,'fecha_recepcion','2020-01-05',
+    'precision_recepcion','EXACT','recepcion_original','2020-01-05T12:00:00-05:00',
     'monto','150','medio_id',medio,'sin_cupo',false);
  payload:=jsonb_build_array(jsonb_build_object('numero',2,'datos',row_data),
     jsonb_build_object('numero',3,'datos',row_data||
@@ -105,7 +106,7 @@ BEGIN
     OR (SELECT count(*) FROM iglesia.movimiento WHERE lote_id=batch AND origen='excel')<>2
     OR (SELECT cupo FROM iglesia.inscripcion WHERE id=ia)<>'asegurado'
     OR (SELECT cupo FROM iglesia.inscripcion WHERE id=ib)<>'sin_asegurar'
-    OR (SELECT importe_por_conciliar FROM iglesia.saldo_participante WHERE id=ppa)<>150 THEN
+    OR (SELECT abonado FROM iglesia.saldo_participante WHERE id=ppa)<>150 THEN
     RAISE EXCEPTION 'Cupo o contabilidad de lote incorrectos: %',confirmed;
  END IF;
  IF (SELECT count(*) FROM iglesia.lote_fila WHERE lote_id=batch)<>2 THEN
