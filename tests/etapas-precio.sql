@@ -2,7 +2,7 @@ BEGIN;
 DO $$
 DECLARE
   tipo bigint; persona bigint; usuario bigint; categoria bigint; recaudo bigint;
-  etapa_primera bigint; etapa_segunda bigint; medio bigint; participante bigint;
+  etapa_primera bigint; etapa_segunda bigint; medio bigint; participante_prueba bigint;
   ahora timestamptz := clock_timestamp();
 BEGIN
   INSERT INTO iglesia.tipo_documento(nombre) VALUES ('Tipo precio escalonado') RETURNING id INTO tipo;
@@ -23,21 +23,21 @@ BEGIN
     (etapa_segunda,recaudo,tstzrange(ahora-interval '12 hours',ahora+interval '2 days','[)'),
     tstzrange(ahora-interval '1 day',NULL,'[)'),110000,usuario);
   INSERT INTO iglesia.participante(recaudo_id,integrante_id,estado)
-  VALUES(recaudo,persona,'activo') RETURNING id INTO participante;
+  VALUES(recaudo,persona,'activo') RETURNING id INTO participante_prueba;
   INSERT INTO iglesia.movimiento(recaudo_id,participante_id,beneficiario_id,anonimo,registrador_id,medio_id,
     tipo,monto,moneda,recepcion_original,efectivo,correlacion,origen)
-  VALUES(recaudo,participante,persona,true,usuario,medio,'abono',30000,'COP',
+  VALUES(recaudo,participante_prueba,persona,true,usuario,medio,'abono',30000,'COP',
     ahora-interval '20 hours',ahora-interval '20 hours',gen_random_uuid(),'manual');
-  IF EXISTS (SELECT 1 FROM iglesia.participante WHERE id=participante AND precio_adquirido IS NOT NULL)
+  IF EXISTS (SELECT 1 FROM iglesia.participante WHERE id=participante_prueba AND precio_adquirido IS NOT NULL)
     THEN RAISE EXCEPTION 'Un pago parcial congeló indebidamente el precio'; END IF;
   INSERT INTO iglesia.movimiento(recaudo_id,participante_id,beneficiario_id,anonimo,registrador_id,medio_id,
     tipo,monto,moneda,recepcion_original,efectivo,correlacion,origen)
-  VALUES(recaudo,participante,persona,true,usuario,medio,'abono',80000,'COP',
+  VALUES(recaudo,participante_prueba,persona,true,usuario,medio,'abono',80000,'COP',
     ahora-interval '1 hour',ahora-interval '1 hour',gen_random_uuid(),'manual');
-  IF NOT EXISTS (SELECT 1 FROM iglesia.participante WHERE id=participante
+  IF NOT EXISTS (SELECT 1 FROM iglesia.participante WHERE id=participante_prueba
     AND precio_adquirido=110000 AND compromiso=110000)
     THEN RAISE EXCEPTION 'El pago completo no aseguró el precio vigente de 110.000'; END IF;
-  IF NOT EXISTS (SELECT 1 FROM iglesia.precio_historial WHERE participante_id=participante
+  IF NOT EXISTS (SELECT 1 FROM iglesia.precio_historial WHERE participante_id=participante_prueba
     AND precio=110000 AND asegurado)
     THEN RAISE EXCEPTION 'No quedó historial del precio adquirido'; END IF;
 END $$;
