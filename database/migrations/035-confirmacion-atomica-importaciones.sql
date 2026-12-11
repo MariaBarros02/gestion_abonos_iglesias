@@ -7,7 +7,7 @@ CREATE OR REPLACE FUNCTION acceso.confirmar_lote_importacion(
  p_sesion text,p_lote bigint,p_aceptadas jsonb,p_mayoria int,p_zona text)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE actor record; lote iglesia.lote%ROWTYPE; fila record; validacion jsonb;
- datos jsonb; errores jsonb; advertencias jsonb; motivo text; confirma boolean;
+ datos jsonb; errores jsonb; avisos_validacion jsonb; motivo text; confirma boolean;
  importe jsonb; id_integrante bigint; id_movimiento bigint; evento_id bigint;
  inscripcion iglesia.inscripcion%ROWTYPE; minimo numeric; abonado numeric;
  ocupados bigint; capacidad int; filas_confirmadas int:=0; asignados int:=0; excepciones int:=0;
@@ -30,18 +30,18 @@ BEGIN
      RAISE EXCEPTION 'La fila % contiene errores y no puede confirmarse',fila.numero USING ERRCODE='22023';
    END IF;
    validacion:=acceso.validar_fila_importacion(lote.tipo,fila.datos,p_mayoria);
-   errores:=validacion->'errores'; advertencias:=validacion->'advertencias';
+   errores:=validacion->'errores'; avisos_validacion:=validacion->'advertencias';
    IF jsonb_array_length(errores)>0 THEN
       RAISE EXCEPTION 'La fila % dejó de ser válida: %',fila.numero,errores USING ERRCODE='22023';
    END IF;
    IF jsonb_array_length(coalesce(fila.advertencias,'[]'::jsonb))>0 OR
-       jsonb_array_length(advertencias)>0 THEN
+       jsonb_array_length(avisos_validacion)>0 THEN
      motivo:=nullif(btrim(coalesce(p_aceptadas->>fila.numero::text,'')),'');
      IF motivo IS NULL OR length(motivo)<5 OR length(motivo)>500 THEN
        RAISE EXCEPTION 'La fila % tiene una advertencia; confirme y justifique su revisión',fila.numero USING ERRCODE='22023';
      END IF;
      UPDATE iglesia.lote_fila SET justificacion=concat_ws(' | ',nullif(justificacion,''),motivo),
-       advertencias=coalesce(fila.advertencias,'[]'::jsonb)||advertencias
+       advertencias=coalesce(fila.advertencias,'[]'::jsonb)||avisos_validacion
      WHERE lote_id=p_lote AND numero=fila.numero;
    END IF;
  END LOOP;
