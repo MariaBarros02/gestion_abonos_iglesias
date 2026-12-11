@@ -1183,3 +1183,8 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
 .registration-consent-error { margin-top: .7rem; }
 .registration-consent-box input[aria-invalid="true"] { outline: 2px solid #a3332e; outline-offset: 3px; }
 .registration-field input[aria-invalid="true"]:focus-visible { outline-color: #a3332e; }
+
+
+.registration-inline-alert { display: flex; align-items: flex-start; gap: .8rem; padding: 1rem 1.15rem; border: 1px solid #f0c7c1; border-left: 4px solid #b73d36; border-radius: .8rem; background: #fff7f4; color: #80352c; }
+.registration-inline-alert p { font-size: .9rem; line-height: 1.6; font-weight: 620; }
+.registration-inline-alert-icon { display: grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #f7d8d0; color: #88352a; font-size: .95rem; font-weight: 800; }
