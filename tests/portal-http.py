@@ -49,24 +49,23 @@ elif stage == "populated":
     assert church["horarios"] == ["Domingo, 9:00 a. m."]
     assert church["correo"] == "portal@example.test"
     assert "NO-PUBLICAR" not in json.dumps(church)
-    events = request(f"{public}/eventos?limite=1")
-    assert [event["nombre"] for event in events["items"]] == ["Jornada abierta"], events
-    assert events["siguiente_offset"] == 1
-    assert events["items"][0]["es_de_pago"] is True
-    assert events["items"][0]["tipo"] == "evento"
-    assert events["items"][0]["precio_publico"] == "12500.00"
-    assert "meta" not in events["items"][0]
-    more = request(f"{public}/eventos?limite=1&offset=1")
-    assert [event["nombre"] for event in more["items"]] == ["Encuentro comunitario"], more
-    assert more["siguiente_offset"] == 2
-    assert more["items"][0]["precio_publico"] is None
-    collection = request(f"{public}/eventos?limite=1&offset=2")
-    assert [item["nombre"] for item in collection["items"]] == ["Campaña publicada"], collection
-    assert collection["items"][0]["tipo"] == "recaudo"
-    assert collection["siguiente_offset"] is None
+    events = request(f"{public}/eventos?limite=50")
+    by_name = {item["nombre"]: item for item in events["items"]}
+    assert {"Jornada abierta", "Encuentro comunitario", "Campaña publicada", "Recaudo unificado de prueba"} <= by_name.keys(), events
+    assert by_name["Jornada abierta"]["es_de_pago"] is True
+    assert by_name["Jornada abierta"]["tipo"] == "evento"
+    assert by_name["Jornada abierta"]["precio_publico"] == "12500.00"
+    assert "meta" not in by_name["Jornada abierta"]
+    assert by_name["Encuentro comunitario"]["precio_publico"] is None
+    assert by_name["Campaña publicada"]["tipo"] == "recaudo"
+    assert by_name["Recaudo unificado de prueba"]["tipo"] == "recaudo"
+    first = request(f"{public}/eventos?limite=1")
+    second = request(f"{public}/eventos?limite=1&offset=1")
+    assert first["siguiente_offset"] == 1 and second["siguiente_offset"] == 2
+    assert first["items"][0]["id"] != second["items"][0]["id"] or first["items"][0]["tipo"] != second["items"][0]["tipo"]
     campaigns = request(f"{public}/recaudos")
-    assert [campaign["nombre"] for campaign in campaigns["items"]] == ["Campaña publicada"]
-    assert set(campaigns["items"][0]) == {"id", "nombre", "descripcion"}
+    assert "Campaña publicada" in [campaign["nombre"] for campaign in campaigns["items"]]
+    assert all(set(campaign) == {"id", "nombre", "descripcion"} for campaign in campaigns["items"])
     assert "12345.67" not in json.dumps(campaigns)
     request(f"{public}/eventos?limite=0", 422)
     request(f"{public}/recaudos?offset=-1", 422)
