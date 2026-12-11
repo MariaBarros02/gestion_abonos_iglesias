@@ -9,7 +9,7 @@ const rows = ref([])
 const sourceRows = ref([])
 const search = ref('')
 const page = ref(0)
-const pageSize = 100
+const pageSize = 20
 const total = ref(0)
 const loadingMovements = ref(false)
 let searchTimer
@@ -258,7 +258,7 @@ onBeforeUnmount(() => {
     <section class="info-panel access-card payments-history">
       <div class="payments-history-header">
         <div><h3>Movimientos registrados</h3>
-          <p class="events-muted">Consulta el historial por beneficiario, recaudo, importe, tipo o fecha.</p></div>
+        </div>
         <span class="payments-result-count" role="status" aria-live="polite">{{ total }} {{ total === 1 ? 'movimiento' : 'movimientos' }}</span>
       </div>
       <div class="payments-search-control">
