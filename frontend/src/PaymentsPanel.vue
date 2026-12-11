@@ -281,7 +281,7 @@ onBeforeUnmount(() => {
               <td data-label="Fecha">{{ item.fecha_recepcion || '—' }}
                 <small v-if="item.precision_recepcion === 'DATE_ONLY'">Hora no conocida</small>
                 <small v-if="item.registrado">Registrado: {{ registeredDate(item.registrado) }}</small></td>
-              <td data-label="Acciones"><button v-if="sources.some(s => s.id === item.id)" class="button button-primary payments-link" type="button" @click="openManager('devolver', item)">Gestionar</button></td>
+              <td data-label="Acciones"><button v-if="item.tipo === 'abono' || item.tipo === 'traslado_entrada'" class="button button-primary payments-link" type="button" @click="openManager('devolver', item)">Gestionar</button></td>
             </tr>
             <tr v-if="!rows.length"><td colspan="7">{{ loadingMovements || pending ? 'Cargando movimientos…' : search.trim() ? 'No se encontraron movimientos que coincidan con la búsqueda' : 'No existen movimientos registrados.' }}</td></tr>
           </tbody>
@@ -299,7 +299,7 @@ onBeforeUnmount(() => {
             <div><strong>{{ amount(item.monto) }} {{ item.moneda }}</strong>
               <small>{{ item.fecha_recepcion || '—' }}<template v-if="item.precision_recepcion === 'DATE_ONLY'"> · Hora no conocida</template></small>
               <small v-if="item.registrado">Registrado: {{ registeredDate(item.registrado) }}</small></div>
-            <button v-if="sources.some(source => source.id === item.id)" type="button" class="button button-primary payments-link" @click="openManager('devolver', item)">Gestionar</button>
+            <button v-if="item.tipo === 'abono' || item.tipo === 'traslado_entrada'" type="button" class="button button-primary payments-link" @click="openManager('devolver', item)">Gestionar</button>
           </div>
         </article>
         <p v-if="!rows.length" class="events-muted" role="status">{{ loadingMovements || pending ? 'Cargando movimientos…' : search.trim() ? 'No se encontraron movimientos que coincidan con la búsqueda' : 'No existen movimientos registrados.' }}</p>
