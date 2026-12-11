@@ -48,7 +48,7 @@ BEGIN
   IF p_accion NOT IN ('registrar','anular','corregir','devolver','trasladar') THEN
     RETURN jsonb_build_object('error','accion_invalida');
   END IF;
-  SELECT moneda,zona_horaria INTO moneda,zona FROM iglesia.instancia WHERE id=1;
+  SELECT i.moneda,i.zona_horaria INTO moneda,zona FROM iglesia.instancia i WHERE i.id=1;
   monto := (p_datos->>'monto')::numeric;
   motivo := nullif(btrim(coalesce(p_datos->>'motivo','')),'');
   IF monto IS NULL OR monto<=0 OR monto>9999999999999999.99 OR scale(monto)>2 THEN
