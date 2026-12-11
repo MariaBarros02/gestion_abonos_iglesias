@@ -364,6 +364,11 @@ def save_event(data: EventInput, request: Request, event_id: int | None = None):
                          "politica_invalida": 409, "sin_cupos": 409}
     with psycopg.connect(**request.app.state.database) as connection:
         fund_id = data.recaudo_id
+        if event_id is not None and fund_id is not None:
+            current_fund = connection.execute("SELECT acceso.recaudo_evento_gestion(%s,%s)",
+                (session.huella, event_id)).fetchone()[0]
+            if current_fund != fund_id:
+                raise HTTPException(422, detail="crear_recaudo_nuevo_para_evento")
         if data.recaudo_datos:
             if fund_id is None and data.recaudo_datos.modalidad == "escalonado" and not data.recaudo_datos.etapas:
                 raise HTTPException(422, detail="etapas_requeridas")

@@ -278,10 +278,10 @@ request(member_path + "/estado", 204, method="PATCH", cookie=pastoral, csrf=True
         body={"estado": "activo", "motivo": "Prueba"})
 
 # Standalone collections manage a target audience, initial participants and individual prices.
-target = {"edad_min": 18, "edad_max": 70, "generos": ["NR"],
-          "seleccion_individual": True, "elegibles": [record["id"]]}
+fund_target = {"edad_min": 18, "edad_max": 70, "generos": ["NR"],
+               "seleccion_individual": True, "elegibles": [record["id"]]}
 variable_data = {**fund_data, "nombre": "Aporte individual de prueba", "modalidad": "variable",
-                 "precio": None, "objetivo": target,
+                 "precio": None, "objetivo": fund_target,
                  "participantes": [{"integrante_id": record["id"], "precio": "12000.00"}]}
 variable, _ = request("/admin/recaudos", 201, method="POST", cookie=pastoral, csrf=True, body=variable_data)
 variable_detail, _ = request(f"/admin/recaudos/{variable['id']}", 200, cookie=pastoral)

@@ -161,6 +161,12 @@ RETURNS text LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS 
     (SELECT 1 FROM acceso.sesion_activa(p_sesion) s WHERE s.rol='pastoral')
 $$;
 
+CREATE OR REPLACE FUNCTION acceso.recaudo_evento_gestion(p_sesion text,p_evento bigint)
+RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+  SELECT e.recaudo_id FROM iglesia.evento e WHERE e.id=p_evento AND EXISTS
+    (SELECT 1 FROM acceso.sesion_activa(p_sesion) s WHERE s.rol='pastoral')
+$$;
+
 CREATE OR REPLACE FUNCTION acceso.guardar_etapa_recaudo(p_sesion text,p_recaudo bigint,p_etapa bigint,
   p_nombre text,p_inicio timestamptz,p_fin timestamptz,p_precio numeric,p_motivo text)
 RETURNS bigint LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
@@ -237,11 +243,13 @@ REVOKE ALL ON FUNCTION acceso.guardar_objetivo_recaudo(text,bigint,jsonb),
   acceso.precio_inscrito_evento(text,bigint,bigint,numeric,text),
   acceso.precio_individual_recaudo(text,bigint,bigint,numeric,text),
   acceso.modalidad_evento(text,bigint),
+  acceso.recaudo_evento_gestion(text,bigint),
   acceso.guardar_etapa_recaudo(text,bigint,bigint,text,timestamptz,timestamptz,numeric,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION acceso.guardar_objetivo_recaudo(text,bigint,jsonb),
   acceso.inscribir_recaudo(text,bigint,bigint,numeric),acceso.precio_individual(text,bigint,numeric,text),
   acceso.precio_inscrito_evento(text,bigint,bigint,numeric,text),
   acceso.precio_individual_recaudo(text,bigint,bigint,numeric,text),
   acceso.modalidad_evento(text,bigint),
+  acceso.recaudo_evento_gestion(text,bigint),
   acceso.guardar_etapa_recaudo(text,bigint,bigint,text,timestamptz,timestamptz,numeric,text) TO abonos_app;
 COMMIT;
