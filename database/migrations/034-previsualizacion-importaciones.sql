@@ -25,7 +25,7 @@ CREATE OR REPLACE FUNCTION acceso.validar_fila_importacion(
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE d jsonb:=p_datos; errores jsonb:='[]'::jsonb; avisos jsonb:='[]'::jsonb;
  doc bigint; persona bigint; participante bigint;
- evento iglesia.evento%ROWTYPE; fecha date; monto numeric; edad int; pol bigint;
+ evento iglesia.evento%ROWTYPE; fecha date; importe_importado numeric; edad int; pol bigint;
  ministerios bigint[]:='{}'; nombre_m text; id_m bigint; fecha_ingreso date;
 BEGIN
  SELECT id INTO doc FROM iglesia.tipo_documento
@@ -114,10 +114,10 @@ BEGIN
    END IF;
    BEGIN fecha:=nullif(d->>'fecha_recepcion','')::date;
    EXCEPTION WHEN invalid_datetime_format OR datetime_field_overflow THEN fecha:=NULL; END;
-   BEGIN monto:=nullif(d->>'monto','')::numeric;
-   EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN monto:=NULL; END;
+   BEGIN importe_importado:=nullif(d->>'monto','')::numeric;
+   EXCEPTION WHEN invalid_text_representation OR numeric_value_out_of_range THEN importe_importado:=NULL; END;
    IF fecha IS NULL OR fecha>current_date THEN errores:=errores||'"Fecha de recepción inválida o futura"'::jsonb; END IF;
-   IF monto IS NULL OR monto<=0 OR monto>9999999999999999.99 OR scale(monto)>2 THEN
+   IF importe_importado IS NULL OR importe_importado<=0 OR importe_importado>9999999999999999.99 OR scale(importe_importado)>2 THEN
      errores:=errores||'"Monto positivo con máximo dos decimales requerido"'::jsonb;
    END IF;
    IF length(coalesce(d->>'referencia',''))>200 OR length(coalesce(d->>'notas',''))>2000
@@ -137,9 +137,9 @@ BEGIN
    IF coalesce((d->>'sin_cupo')::boolean,false) AND nullif(btrim(coalesce(d->>'justificacion','')),'') IS NULL THEN
      errores:=errores||'"La excepción sin cupo requiere justificación"'::jsonb;
    END IF;
-   IF persona IS NOT NULL AND fecha IS NOT NULL AND monto IS NOT NULL AND EXISTS(
+   IF persona IS NOT NULL AND fecha IS NOT NULL AND importe_importado IS NOT NULL AND EXISTS(
        SELECT 1 FROM iglesia.movimiento m WHERE m.beneficiario_id=persona AND m.recaudo_id=(d->>'recaudo_id')::bigint
-        AND m.monto=monto AND m.tipo='abono' AND coalesce(m.fecha_recepcion,
+        AND m.monto=importe_importado AND m.tipo='abono' AND coalesce(m.fecha_recepcion,
           (m.recepcion_original AT TIME ZONE (SELECT zona_horaria FROM iglesia.instancia WHERE id=1))::date)=fecha
    ) THEN avisos:=avisos||'"Coincidencia de integrante, fecha e importe con otro abono"'::jsonb; END IF;
    d:=d||jsonb_build_object('pagador_id',persona,'participante_id',participante);
