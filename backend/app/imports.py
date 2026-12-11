@@ -256,7 +256,7 @@ def parse_excel(content: bytes, tipo: str, context: dict) -> list[dict]:
                     data[name] = str(value).strip()
             if tipo == "integrantes":
                 for date_key in ("nacimiento", "ingreso"):
-                    data[date_key] = as_date(data[date_key])
+                    data[date_key] = as_date(row[heading_names.index(date_key)])
                 data["genero"] = data["genero"].upper()
                 data["aceptacion"] = data["aceptacion"].upper()
                 data["medio"] = data["medio"].lower()
