@@ -279,7 +279,7 @@ onUnmounted(() => {
                   </label>
                 </template>
                 <label class="registration-field" for="registration-gender">
-                  <span class="registration-field-heading">{{ t('gender') }}</span>
+                  <span class="registration-field-heading">{{ t('gender') }} <span class="registration-optional">{{ t('registrationOptional') }}</span></span>
                   <select id="registration-gender" v-model="fields.genero">
                     <option value="F">{{ t('female') }}</option>
                     <option value="M">{{ t('male') }}</option>
