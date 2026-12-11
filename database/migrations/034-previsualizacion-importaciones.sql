@@ -123,7 +123,7 @@ END $$;
 CREATE OR REPLACE FUNCTION acceso.previsualizar_lote_importacion(
  p_sesion text,p_tipo text,p_archivo text,p_sha text,p_filas jsonb,p_edad int)
 RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path=pg_catalog AS $$
-DECLARE actor record; lote_id bigint; fila record; validacion jsonb; total_errores int:=0;
+DECLARE actor record; nuevo_lote bigint; fila record; validacion jsonb; total_errores int:=0;
  total_avisos int:=0; visto text[]:='{}'; clave text; errores jsonb; advertencias jsonb;
 BEGIN
  SELECT * INTO actor FROM acceso.actor_operativo(p_sesion,ARRAY['pastoral','operador']);
@@ -136,7 +136,7 @@ BEGIN
    RAISE EXCEPTION 'Este archivo ya fue cargado previamente' USING ERRCODE='23505';
  END IF;
  INSERT INTO iglesia.lote(tipo,sha256,archivo,estado,usuario_id)
- VALUES(p_tipo,p_sha,p_archivo,'previo',actor.id) RETURNING id INTO lote_id;
+ VALUES(p_tipo,p_sha,p_archivo,'previo',actor.id) RETURNING id INTO nuevo_lote;
  FOR fila IN SELECT (x.value->>'numero')::int AS numero,x.value->'datos' AS datos
    FROM jsonb_array_elements(p_filas) x ORDER BY (x.value->>'numero')::int
  LOOP
@@ -152,17 +152,17 @@ BEGIN
    END IF;
    visto:=array_append(visto,clave);
    INSERT INTO iglesia.lote_fila(lote_id,numero,datos,errores,advertencias,justificacion)
-   VALUES(lote_id,fila.numero,validacion->'datos',errores,advertencias,
+   VALUES(nuevo_lote,fila.numero,validacion->'datos',errores,advertencias,
      nullif(fila.datos->>'justificacion',''));
    total_errores:=total_errores+jsonb_array_length(errores);
    total_avisos:=total_avisos+jsonb_array_length(advertencias);
  END LOOP;
  INSERT INTO iglesia.auditoria(actor_id,rol,modulo,accion,entidad,entidad_id,origen,resultado,correlacion)
- VALUES(actor.id,actor.rol,'importaciones','previsualizar_'||p_tipo,'lote',lote_id::text,'excel','exito',gen_random_uuid());
- RETURN jsonb_build_object('id',lote_id,'tipo',p_tipo,'filas',
+ VALUES(actor.id,actor.rol,'importaciones','previsualizar_'||p_tipo,'lote',nuevo_lote::text,'excel','exito',gen_random_uuid());
+ RETURN jsonb_build_object('id',nuevo_lote,'tipo',p_tipo,'filas',
   (SELECT jsonb_agg(jsonb_build_object('numero',numero,'datos',datos,'errores',errores,
        'advertencias',advertencias,'justificacion',justificacion) ORDER BY numero)
-   FROM iglesia.lote_fila WHERE lote_id=lote_id),
+   FROM iglesia.lote_fila WHERE lote_id=nuevo_lote),
   'errores',total_errores,'advertencias',total_avisos);
 END $$;
 
