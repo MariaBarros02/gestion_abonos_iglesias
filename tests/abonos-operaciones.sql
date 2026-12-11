@@ -65,6 +65,36 @@ BEGIN
     (SELECT importe_por_conciliar FROM iglesia.saldo_participante WHERE id=p1)<>1000 OR
     (SELECT abonado FROM iglesia.saldo_participante WHERE id=p1)<>30000
     THEN RAISE EXCEPTION 'Fecha sola alteró saldo o no se registró: %',historico; END IF;
+  -- RF-047: se permiten los ajustes históricos con la misma precisión de origen.
+  devuelto:=acceso.operar_abono(token_o,'devolver',jsonb_build_object(
+    'origen_id',(historico->>'id')::bigint,'monto',1000,'medio_id',medio,
+    'motivo','Devolución de recepción histórica sin hora'));
+  IF devuelto->>'id' IS NULL OR
+    (SELECT precision_recepcion FROM iglesia.movimiento WHERE id=(devuelto->>'id')::bigint)<>'DATE_ONLY'
+    OR (SELECT importe_por_conciliar FROM iglesia.saldo_participante WHERE id=p1)<>0
+    OR (SELECT abonado FROM iglesia.saldo_participante WHERE id=p1)<>30000
+    THEN RAISE EXCEPTION 'Devolución histórica alteró saldos: %',devuelto; END IF;
+  historico:=acceso.operar_abono(token_p,'registrar',jsonb_build_object(
+    'recaudo_id',fondo,'participante_id',p1,'tipo_pagador','anonimo','monto',1500,
+    'medio_id',medio,'precision_recepcion','DATE_ONLY','fecha_recepcion','2020-01-05'));
+  trasladado:=acceso.operar_abono(token_o,'trasladar',jsonb_build_object(
+    'origen_id',(historico->>'id')::bigint,'destino_id',p2,'monto',1500,
+    'medio_id',medio,'motivo','Traslado histórico sin hora'));
+  IF trasladado->>'relacionado' IS NULL OR
+     (SELECT importe_por_conciliar FROM iglesia.saldo_participante WHERE id=p1)<>0 OR
+     (SELECT importe_por_conciliar FROM iglesia.saldo_participante WHERE id=p2)<>1500 OR
+     (SELECT abonado FROM iglesia.saldo_participante WHERE id=p2)<>10000
+    THEN RAISE EXCEPTION 'Traslado histórico alteró saldos: %',trasladado; END IF;
+  historico:=acceso.operar_abono(token_p,'registrar',jsonb_build_object(
+    'recaudo_id',fondo,'participante_id',p1,'tipo_pagador','anonimo','monto',2500,
+    'medio_id',medio,'precision_recepcion','DATE_ONLY','fecha_recepcion','2020-01-05'));
+  creado:=acceso.operar_abono(token_o,'corregir',jsonb_build_object(
+    'origen_id',(historico->>'id')::bigint,'monto',2500,'nuevo_monto',3000,
+    'medio_id',medio,'motivo','Corrección histórica de importe'));
+  IF creado->>'relacionado' IS NULL OR
+    (SELECT importe_por_conciliar FROM iglesia.saldo_participante WHERE id=p1)<>3000
+    OR (SELECT precision_recepcion FROM iglesia.movimiento WHERE id=(creado->>'relacionado')::bigint)<>'DATE_ONLY'
+    THEN RAISE EXCEPTION 'Corrección histórica fallida: %',creado; END IF;
   IF (acceso.operar_abono(token_p,'anular',jsonb_build_object(
     'origen_id',(creado->>'id')::bigint,'monto',60000,'medio_id',medio,
     'motivo','No permitir ajuste de movimiento parcialmente reversado'))->>'error')
