@@ -85,6 +85,9 @@ BEGIN
       jsonb_build_object('documento','importado-b','sin_cupo',false)));
  lot:=acceso.previsualizar_lote_importacion(token,'abonos','sin-excepcion.xlsx',
    'sha-sin-excepcion',payload,18);
+ IF (lot->>'errores')::int=0 THEN
+   RAISE EXCEPTION 'La vista previa no detectó conflicto por último cupo';
+ END IF;
  BEGIN
    PERFORM acceso.confirmar_lote_importacion(token,(lot->>'id')::bigint,'{}'::jsonb,18,'America/Bogota');
    RAISE EXCEPTION 'Se confirmó un lote que agotaba cupos sin excepción';
@@ -111,6 +114,22 @@ BEGIN
  END IF;
  IF (SELECT count(*) FROM iglesia.lote_fila WHERE lote_id=batch)<>2 THEN
     RAISE EXCEPTION 'Faltan vínculos de filas del lote'; END IF;
+ -- Coincidencia exacta persona/fecha/valor: exige revisión explícita.
+ payload:=jsonb_build_array(jsonb_build_object('numero',2,'datos',row_data));
+ lot:=acceso.previsualizar_lote_importacion(token,'abonos','duplicado-revisable.xlsx',
+    'sha-duplicado-revisable',payload,18);
+ IF (lot->>'advertencias')::int=0 THEN RAISE EXCEPTION 'Duplicado no advertido'; END IF;
+ BEGIN
+   PERFORM acceso.confirmar_lote_importacion(token,(lot->>'id')::bigint,'{}'::jsonb,18,'America/Bogota');
+   RAISE EXCEPTION 'Se confirmó advertencia sin revisión';
+ EXCEPTION WHEN sqlstate '22023' THEN NULL;
+ END;
+ confirmed:=acceso.confirmar_lote_importacion(token,(lot->>'id')::bigint,
+   jsonb_build_object('2','Comprobante revisado: registro independiente'),18,'America/Bogota');
+ IF confirmed->>'estado'<>'confirmado' THEN
+   RAISE EXCEPTION 'No se confirmó duplicado revisado'; END IF;
+ IF (SELECT count(*) FROM iglesia.movimiento WHERE lote_id=(lot->>'id')::bigint AND origen='excel')<>1 THEN
+   RAISE EXCEPTION 'Duplicado aceptado no asociado a su lote'; END IF;
  BEGIN
    PERFORM acceso.confirmar_lote_importacion(token,batch,'{}'::jsonb,18,'America/Bogota');
    RAISE EXCEPTION 'Se confirmó dos veces un mismo lote';
