@@ -80,9 +80,8 @@ async function load() {
   finally { pending.value = false }
 }
 function localIso(value) {
-  if (!value) return null
-  const date = new Date(value)
-  return Number.isNaN(date.getTime()) ? null : date.toISOString()
+  // El backend interpreta el valor datetime-local en la zona horaria de la instancia.
+  return value || null
 }
 async function save() {
   if (pending.value) return
@@ -216,7 +215,7 @@ onMounted(load)
         <template v-if="mode === 'registrar'">
           <label>Precisión de recepción <select v-model="form.precision_recepcion"><option value="EXACT">Fecha y hora conocidas</option>
             <option value="DATE_ONLY">Solo fecha histórica (hora desconocida)</option></select></label>
-          <label v-if="form.precision_recepcion === 'EXACT'">Fecha y hora real de recepción <input v-model="form.recepcion_original" type="datetime-local" required></label>
+          <label v-if="form.precision_recepcion === 'EXACT'">Fecha y hora real de recepción ({{ catalog.zona }}) <input v-model="form.recepcion_original" type="datetime-local" required></label>
           <label v-else>Fecha real de recepción <input v-model="form.fecha_recepcion" type="date" required></label>
           <label class="payments-checkbox"><input v-model="form.sin_cupo" type="checkbox"> Dinero recibido sin cupo disponible (excepción justificada)</label>
         </template>
