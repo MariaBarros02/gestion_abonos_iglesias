@@ -3,7 +3,7 @@ DO $$
 DECLARE pastor bigint; oper bigint; tipo bigint; persona1 bigint; persona2 bigint;
   actor_persona1 bigint; actor_persona2 bigint;
   categoria bigint; medio bigint; fondo bigint; p1 bigint; p2 bigint;
-  creado jsonb; devuelto jsonb; trasladado jsonb; historico jsonb;
+  creado jsonb; corregido jsonb; devuelto jsonb; trasladado jsonb; historico jsonb;
   token_p text := 'prueba-abonos-pastoral'; token_o text := 'prueba-abonos-operador';
 BEGIN
   -- No reutilizar cuentas de otras suites: la prueba admin-http cambia sus estados.
@@ -88,13 +88,13 @@ BEGIN
   historico:=acceso.operar_abono(token_p,'registrar',jsonb_build_object(
     'recaudo_id',fondo,'participante_id',p1,'tipo_pagador','anonimo','monto',2500,
     'medio_id',medio,'precision_recepcion','DATE_ONLY','fecha_recepcion','2020-01-05'));
-  creado:=acceso.operar_abono(token_o,'corregir',jsonb_build_object(
+  corregido:=acceso.operar_abono(token_o,'corregir',jsonb_build_object(
     'origen_id',(historico->>'id')::bigint,'monto',2500,'nuevo_monto',3000,
     'medio_id',medio,'motivo','Corrección histórica de importe'));
-  IF creado->>'relacionado' IS NULL OR
+  IF corregido->>'relacionado' IS NULL OR
     (SELECT importe_por_conciliar FROM iglesia.saldo_participante WHERE id=p1)<>3000
-    OR (SELECT precision_recepcion FROM iglesia.movimiento WHERE id=(creado->>'relacionado')::bigint)<>'DATE_ONLY'
-    THEN RAISE EXCEPTION 'Corrección histórica fallida: %',creado; END IF;
+    OR (SELECT precision_recepcion FROM iglesia.movimiento WHERE id=(corregido->>'relacionado')::bigint)<>'DATE_ONLY'
+    THEN RAISE EXCEPTION 'Corrección histórica fallida: %',corregido; END IF;
   IF (acceso.operar_abono(token_p,'anular',jsonb_build_object(
     'origen_id',(creado->>'id')::bigint,'monto',60000,'medio_id',medio,
     'motivo','No permitir ajuste de movimiento parcialmente reversado'))->>'error')
