@@ -20,7 +20,10 @@ BEGIN
     SELECT m.id,m.recaudo_id,r.nombre AS recaudo,r.descripcion AS recaudo_descripcion,
       m.beneficiario_id,m.participante_id,
       CASE WHEN p.id IS NOT NULL THEN concat_ws(' ',p.nombres,p.apellidos) ELSE NULL END AS beneficiario,
-      m.tipo,m.monto,m.moneda,m.fecha_recepcion,m.precision_recepcion,
+      m.tipo,m.monto,m.moneda,
+      coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE coalesce(
+        (SELECT i.zona_horaria FROM iglesia.instancia i WHERE i.id=1),'America/Bogota'))::date) AS fecha_recepcion,
+      m.precision_recepcion,
       m.recepcion_original,m.registrado,m.referencia,m.origen,m.origen_id,m.reemplaza_id
     FROM iglesia.movimiento m
     JOIN iglesia.recaudo r ON r.id=m.recaudo_id
@@ -35,8 +38,13 @@ BEGIN
         WHEN m.tipo='devolucion' THEN 'devolucion'
         WHEN m.tipo IN ('traslado_entrada','traslado_salida') THEN 'traslado '||replace(m.tipo,'traslado_','')
         ELSE replace(m.tipo,'_',' ') END),'áéíóúüñ','aeiouun') LIKE '%'||busqueda||'%' OR
-      m.fecha_recepcion::text LIKE '%'||busqueda||'%' OR
-      to_char(m.fecha_recepcion,'DD/MM/YYYY') LIKE '%'||busqueda||'%' OR
+      coalesce(m.fecha_recepcion::text,
+        (m.recepcion_original AT TIME ZONE coalesce(
+          (SELECT i.zona_horaria FROM iglesia.instancia i WHERE i.id=1),'America/Bogota'))::date::text,'')
+          LIKE '%'||busqueda||'%' OR
+      to_char(coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE coalesce(
+        (SELECT i.zona_horaria FROM iglesia.instancia i WHERE i.id=1),'America/Bogota'))::date),
+        'DD/MM/YYYY') LIKE '%'||busqueda||'%' OR
       m.registrado::date::text LIKE '%'||busqueda||'%' OR
       to_char(m.registrado AT TIME ZONE coalesce(
         (SELECT i.zona_horaria FROM iglesia.instancia i WHERE i.id=1),'America/Bogota'),
