@@ -179,6 +179,22 @@ onBeforeUnmount(() => { if (dialog.value?.open) dialog.value.close() })
           </tbody>
         </table>
       </div>
+      <div class="payments-mobile-cards" aria-label="Últimos movimientos">
+        <article v-for="item in rows" :key="`mobile-${item.id}`" class="payments-mobile-card">
+          <div class="payments-mobile-card-top">
+            <span class="payments-mobile-id">Movimiento #{{ item.id }}</span>
+            <span class="payments-type">{{ item.tipo.replaceAll('_', ' ') }}</span>
+          </div>
+          <h4>{{ item.beneficiario || 'Donación general' }}</h4>
+          <p class="payments-mobile-fund">{{ item.recaudo }}</p>
+          <div class="payments-mobile-card-bottom">
+            <div><strong>{{ amount(item.monto) }} {{ item.moneda }}</strong>
+              <small>{{ item.fecha_recepcion || '—' }}<template v-if="item.precision_recepcion === 'DATE_ONLY'"> · Hora no conocida</template></small></div>
+            <button v-if="sources.some(source => source.id === item.id)" type="button" class="button payments-link" @click="openManager('devolver', item)">Gestionar</button>
+          </div>
+        </article>
+        <p v-if="!rows.length" class="events-muted">{{ pending ? 'Cargando movimientos…' : 'No existen movimientos registrados.' }}</p>
+      </div>
     </section>
     <section v-if="pastoral" class="info-panel access-card payments-surplus">
       <div class="events-heading">
