@@ -19,7 +19,10 @@ const totalPages = computed(() => Math.max(1, Math.ceil(total.value / pageSize))
 const firstResult = computed(() => total.value ? page.value * pageSize + 1 : 0)
 const lastResult = computed(() => Math.min(total.value, (page.value + 1) * pageSize))
 const registeredDate = value => value
-  ? new Intl.DateTimeFormat('es-CO', { timeZone: catalog.value.zona, dateStyle: 'short', timeStyle: 'short' }).format(new Date(value))
+  ? new Intl.DateTimeFormat('es-CO', {
+      timeZone: catalog.value.zona, year: 'numeric', month: '2-digit', day: '2-digit',
+      hour: '2-digit', minute: '2-digit', hourCycle: 'h23',
+    }).format(new Date(value)).replace(', ', ' ')
   : '—'
 const pending = ref(false)
 const error = ref('')
