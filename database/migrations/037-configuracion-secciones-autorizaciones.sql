@@ -23,7 +23,11 @@ BEGIN
         'direccion',p_datos->'direccion', 'correo',p_datos->'correo','telefono',p_datos->'telefono')
       WHERE id=1;
   ELSIF p_seccion = 'horarios' THEN
-    UPDATE iglesia.instancia SET horarios=p_datos->'horarios' WHERE id=1;
+    UPDATE iglesia.instancia SET horarios=coalesce(
+      (SELECT jsonb_agg(jsonb_build_object('texto',v) ORDER BY ord)
+       FROM jsonb_array_elements_text(p_datos->'horarios') WITH ORDINALITY AS valores(v,ord)),
+      '[]'::jsonb
+    ) WHERE id=1;
   ELSE
     UPDATE iglesia.instancia SET colores=coalesce(colores,'{}'::jsonb) || jsonb_build_object(
       'principal',p_datos->'color_principal','secundario',p_datos->'color_secundario')
