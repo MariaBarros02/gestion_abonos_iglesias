@@ -143,8 +143,8 @@ onMounted(load)
     <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
     <button v-if="!loaded && !busy" class="button button-secondary" type="button" @click="load">{{ t('retry') }}</button>
     <template v-if="loaded">
-      <form class="institution-settings-form" @submit.prevent="save">
-        <section class="institution-settings-card" aria-labelledby="institution-general-heading">
+      <div class="institution-settings-form">
+        <form class="institution-settings-card" aria-labelledby="institution-general-heading" @submit.prevent="saveSection('informacion')">
           <div class="institution-settings-card-header">
             <span class="institution-settings-card-icon" aria-hidden="true">⌂</span>
             <div><span class="institution-settings-step">{{ t('uiProfileStep') }}</span>
@@ -152,7 +152,7 @@ onMounted(load)
               <p>{{ t('uiProfileLead') }}</p></div>
           </div>
           <div class="institution-settings-fields">
-            <label class="institution-settings-field institution-settings-field--wide">{{ t('institutionName') }} <span aria-hidden="true">*</span>
+            <label class="institution-settings-field institution-settings-field--wide"><span class="institution-required-label">{{ t('institutionName') }} <span class="required-indicator" aria-hidden="true">*</span></span>
               <input v-model.trim="details.nombre" required maxlength="160" autocomplete="organization" :placeholder="t('uiNamePlaceholder')"></label>
             <label class="institution-settings-field institution-settings-field--wide">{{ t('address') }}
               <input v-model.trim="details.direccion" maxlength="254" autocomplete="street-address" :placeholder="t('uiAddressPlaceholder')"></label>
@@ -161,9 +161,13 @@ onMounted(load)
             <label class="institution-settings-field">{{ t('phone') }}
               <input v-model.trim="details.telefono" type="tel" maxlength="254" autocomplete="tel" :placeholder="t('uiPhonePlaceholder')"></label>
           </div>
-        </section>
+          <div class="institution-settings-section-actions">
+            <ActionNotice v-if="sectionNotices.informacion" :code="sectionNotices.informacion">{{ t(sectionNotices.informacion) }}</ActionNotice>
+            <button type="submit" class="button button-primary" :disabled="busy || !!sectionBusy || !isDirty('informacion')">{{ sectionBusy === 'informacion' ? t('loading') : t('uiSaveInstitutionInformation') }}</button>
+          </div>
+        </form>
 
-        <section class="institution-settings-card" aria-labelledby="institution-schedule-heading">
+        <form class="institution-settings-card" aria-labelledby="institution-schedule-heading" @submit.prevent="saveSection('horarios')">
           <div class="institution-settings-card-header">
             <span class="institution-settings-card-icon" aria-hidden="true">◷</span>
             <div><span class="institution-settings-step">{{ t('uiHoursStep') }}</span>
@@ -174,15 +178,44 @@ onMounted(load)
             <textarea v-model="hours" rows="4" maxlength="4020" :placeholder="t('uiHoursExample')"></textarea>
           </label>
           <p class="institution-settings-help">{{ t('uiHoursHelp') }}</p>
-        </section>
+          <div class="institution-settings-section-actions">
+            <ActionNotice v-if="sectionNotices.horarios" :code="sectionNotices.horarios">{{ t(sectionNotices.horarios) }}</ActionNotice>
+            <button type="submit" class="button button-primary" :disabled="busy || !!sectionBusy || !isDirty('horarios')">{{ sectionBusy === 'horarios' ? t('loading') : t('uiSaveInstitutionHours') }}</button>
+          </div>
+        </form>
 
-        <section class="institution-settings-card" aria-labelledby="institution-appearance-heading">
+        <form class="institution-settings-card" aria-labelledby="institution-appearance-heading" @submit.prevent="saveSection('colores')">
           <div class="institution-settings-card-header">
             <span class="institution-settings-card-icon" aria-hidden="true">◈</span>
             <div><span class="institution-settings-step">{{ t('uiAppearanceStep') }}</span>
               <h4 id="institution-appearance-heading">{{ t('uiAppearanceTitle') }}</h4>
               <p>{{ t('uiAppearanceLead') }}</p></div>
           </div>
+          <div class="institution-theme-intro">
+            <strong>{{ t('uiPresetThemesTitle') }}</strong>
+            <span>{{ t('uiPresetThemesHelp') }}</span>
+          </div>
+          <div class="institution-theme-grid" role="group" :aria-label="t('uiPresetThemesTitle')">
+            <button v-for="theme in themes" :key="theme.id" type="button" class="institution-theme-card"
+              :class="{ 'institution-theme-card--selected': chosenTheme === theme.id }"
+              :aria-pressed="chosenTheme === theme.id"
+              :disabled="busy || !!sectionBusy" @click="selectTheme(theme)">
+              <span class="institution-theme-sample" :style="{ background: theme.accent }" aria-hidden="true">
+                <span class="institution-theme-sample-header" :style="{ background: theme.primary }"></span>
+                <span class="institution-theme-sample-body">
+                  <span class="institution-theme-sample-line" :style="{ background: theme.primary }"></span>
+                  <span class="institution-theme-sample-button" :style="{ background: theme.secondary }"></span>
+                </span>
+              </span>
+              <span class="institution-theme-card-footer">
+                <strong>{{ t('uiTheme' + theme.id[0].toUpperCase() + theme.id.slice(1)) }}</strong>
+                <span class="institution-theme-selected-mark" aria-hidden="true">{{ chosenTheme === theme.id ? '✓' : '○' }}</span>
+              </span>
+            </button>
+          </div>
+          <p class="institution-theme-current" role="status">{{ t('uiSelectedTheme') }}:
+            <strong>{{ chosenTheme === 'personalizado' ? t('uiCustomTheme') : t('uiTheme' + chosenTheme[0].toUpperCase() + chosenTheme.slice(1)) }}</strong>
+          </p>
           <div class="institution-settings-colors">
             <div class="institution-color-field">
               <label for="institution-primary-color">{{ t('primaryColor') }}</label>
@@ -205,19 +238,22 @@ onMounted(load)
               </div>
             </div>
           </div>
-          <div class="institution-settings-preview" aria-hidden="true">
-            <span :style="{ background: pickerColor(details.color_principal, '#143B47') }"></span>
-            <span :style="{ background: pickerColor(details.color_secundario, '#08776D') }"></span>
-            <small>{{ t('uiColorsPreview') }}</small>
+          <div class="institution-settings-preview institution-theme-live-preview" aria-label="Vista previa del tema seleccionado">
+            <div class="institution-theme-live-header" :style="{ background: pickerColor(details.color_principal, '#143B47'), color: contrastOn(pickerColor(details.color_principal, '#143B47')) }">
+              <span>✦ {{ t('uiPreviewTitle') }}</span><small>{{ t('uiPreviewHeader') }}</small>
+            </div>
+            <div class="institution-theme-live-content" :style="{ background: accent }">
+              <span>{{ t('uiPreviewContent') }}</span>
+              <span class="institution-theme-live-button" :style="{ background: pickerColor(details.color_secundario, '#08776D'), color: contrastOn(pickerColor(details.color_secundario, '#08776D')) }">{{ t('uiPreviewButton') }}</span>
+            </div>
           </div>
-        </section>
+          <div class="institution-settings-section-actions">
+            <ActionNotice v-if="sectionNotices.colores" :code="sectionNotices.colores">{{ t(sectionNotices.colores) }}</ActionNotice>
+            <button type="submit" class="button button-primary" :disabled="busy || !!sectionBusy || !isDirty('colores')">{{ sectionBusy === 'colores' ? t('loading') : t('uiSaveInstitutionColors') }}</button>
+          </div>
+        </form>
 
-        <div class="institution-settings-save">
-          <div><strong>{{ t('uiSaveInfo') }}</strong>
-            <p>{{ t('uiSaveLead') }}</p></div>
-          <button class="button button-primary" type="submit" :disabled="busy">{{ busy ? t('loading') : t('save') }}</button>
-        </div>
-      </form>
+      </div>
 
       <section class="institution-settings-card institution-settings-logo-section" aria-labelledby="institution-logo-heading">
         <div class="institution-settings-card-header">
@@ -237,9 +273,10 @@ onMounted(load)
               :aria-label="t('institutionLogo')" @change="logo = $event.target.files[0] || null">
           </label>
           <div class="institution-settings-logo-actions">
-            <button class="button button-primary" type="submit" :disabled="busy || !logo">{{ t('saveLogo') }}</button>
+            <button class="button button-primary" type="submit" :disabled="busy || !!sectionBusy || !logo">{{ sectionBusy === 'logo' ? t('loading') : t('saveLogo') }}</button>
             <button v-if="uploadedLogo" class="button button-secondary" type="button"
-              :disabled="busy" @click="saveLogo(true)">{{ t('removeLogo') }}</button>
+              :disabled="busy || !!sectionBusy" @click="saveLogo(true)">{{ t('removeLogo') }}</button>
+            <ActionNotice v-if="sectionNotices.logo" :code="sectionNotices.logo">{{ t(sectionNotices.logo) }}</ActionNotice>
           </div>
         </form>
       </section>
