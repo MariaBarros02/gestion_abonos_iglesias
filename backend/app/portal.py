@@ -43,7 +43,10 @@ class Evento(Publicacion):
 class Pagina[T](BaseModel):
     items: list[T]
     siguiente_offset: int | None
-    total: int | None = None
+
+
+class PaginaConTotal[T](Pagina[T]):
+    total: int
 
 
 def paginate(rows: list, limit: int, offset: int):
