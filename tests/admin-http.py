@@ -132,6 +132,30 @@ request("/admin/institucion", 200, method="PUT", cookie=pastoral, csrf=True, bod
 public_church, _ = request("/public/iglesia", 200)
 assert all(public_church[key] == church[key] for key in editable)
 assert public_church["moneda"] == settings["moneda"] and public_church["zona_horaria"] == settings["zona_horaria"]
+
+# Independent settings saves must preserve all other sections and deny non-Pastoral users.
+info_update = {"nombre": "Institución de prueba independiente",
+               "direccion": church["direccion"], "correo": church["correo"],
+               "telefono": church["telefono"]}
+request("/admin/institucion/informacion", 403, method="PATCH", cookie=operator, csrf=True, body=info_update)
+request("/admin/institucion/informacion", 200, method="PATCH", cookie=pastoral, csrf=True, body=info_update)
+after_info, _ = request("/public/iglesia", 200)
+assert after_info["nombre"] == info_update["nombre"]
+assert after_info["horarios"] == church["horarios"] and after_info["color_principal"] == church["color_principal"]
+colors_update = {"color_principal": "#5B21B6", "color_secundario": "#8B5CF6"}
+request("/admin/institucion/colores", 200, method="PATCH", cookie=pastoral, csrf=True, body=colors_update)
+after_colors, _ = request("/public/iglesia", 200)
+assert all(after_colors[key] == value for key, value in colors_update.items())
+assert after_colors["nombre"] == info_update["nombre"] and after_colors["horarios"] == church["horarios"]
+request("/admin/institucion/horarios", 200, method="PATCH", cookie=pastoral, csrf=True,
+        body={"horarios": ["Domingo, 10:00", "Miércoles, 18:00"]})
+after_hours, _ = request("/public/iglesia", 200)
+assert after_hours["horarios"] == ["Domingo, 10:00", "Miércoles, 18:00"]
+assert after_hours["nombre"] == info_update["nombre"] and after_hours["color_principal"] == colors_update["color_principal"]
+request("/admin/institucion/colores", 422, method="PATCH", cookie=pastoral, csrf=True,
+        body={"color_principal": "invalid", "color_secundario": "#8B5CF6"})
+assert request("/public/iglesia", 200)[0]["color_principal"] == colors_update["color_principal"]
+
 assert "NO-PUBLICAR" not in json.dumps(public_church)
 request("/admin/institucion/logo", 422, method="PUT", cookie=pastoral, csrf=True, body={"datos": "PHN2Zz4="})
 pixel = "iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jRZkAAAAASUVORK5CYII="
