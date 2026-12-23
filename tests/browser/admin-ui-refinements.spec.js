@@ -145,7 +145,16 @@ test('Configuración institucional: secciones visuales y controles conservados',
   await expect(page.locator('input[autocomplete=organization]')).toHaveValue('Institución de prueba')
   await expect(page.locator('.institution-settings-colors input[type=color]')).toHaveCount(2)
   await expect(page.locator('.institution-settings-logo-form input[type=file]')).toHaveCount(1)
-  await expect(page.locator('.institution-settings-save button[type=submit]')).toBeEnabled()
+  await expect(page.locator('.institution-settings-form form')).toHaveCount(3)
+  await expect(page.locator('.institution-theme-card')).toHaveCount(5)
+  await expect(page.getByRole('button', { name: 'Guardar información institucional' })).toBeDisabled()
+  await page.locator('input[autocomplete=organization]').fill('Institución editada para prueba')
+  await expect(page.getByRole('button', { name: 'Guardar información institucional' })).toBeEnabled()
+  await page.getByRole('button', { name: /Violeta espiritual/ }).click()
+  await expect(page.locator('#institution-primary-color')).toHaveValue('#5B21B6')
+  await expect(page.getByRole('button', { name: 'Guardar colores' })).toBeEnabled()
+  await page.locator('#institution-primary-color').fill('#1E3A5F')
+  await expect(page.getByText('Personalizado', { exact: true })).toBeVisible()
 })
 
 test('Códigos: panel responsivo y estados sin alterar funcionalidades', async ({ page }) => {
