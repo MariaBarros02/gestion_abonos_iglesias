@@ -55,10 +55,11 @@ function go(page) {
     </table>
   </div>
   <nav class="data-table-pagination" :aria-label="paginationLabel || t('pagination')">
+    <span class="sr-only" aria-live="polite">{{ t('page') }} {{ currentPage }} {{ t('uiRecordsOf') }} {{ pageCount || currentPage }}</span>
     <div class="data-table-pagination-summary" aria-live="polite">
       <span v-if="knownTotal">{{ t('uiRecordsShown') }} {{ rangeStart }}–{{ rangeEnd }} {{ t('uiRecordsOf') }} {{ total }} {{ t('uiRecords') }}</span>
       <span v-else>{{ t('uiRecordsShown') }} {{ rangeStart }}–{{ rangeEnd }} {{ t('uiRecords') }}</span>
-      <strong>{{ t('page') }} {{ currentPage }}{{ knownTotal ? ' ' + t('uiRecordsOf') + ' ' + pageCount : '' }}</strong>
+      
     </div>
     <div class="data-table-pagination-controls">
       <button type="button" class="button" :disabled="busy || offset === 0" @click="go(currentPage - 1)">{{ t('previousPage') }}</button>
