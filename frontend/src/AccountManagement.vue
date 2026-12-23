@@ -10,6 +10,7 @@ defineProps({ accountId: { type: Number, required: true } })
 const emit = defineEmits(['session-ended'])
 const accounts = ref([])
 const next = ref(null)
+const total = ref(null)
 const offset = ref(0)
 const pageSize = 10
 const pending = ref(false)
@@ -123,7 +124,12 @@ async function load(target = 0) {
     if (response.status === 401 || response.status === 403) emit('session-ended')
     if (!response.ok) throw new Error('users')
     const page = await response.json()
+    if (page.total > 0 && target >= page.total) {
+      pending.value = false
+      return load(Math.floor((page.total - 1) / pageSize) * pageSize)
+    }
     accounts.value = page.items
+    total.value = page.total
     next.value = page.siguiente_offset
     offset.value = target
     selected.value = null
@@ -245,7 +251,7 @@ onMounted(() => load(0))
   <p v-if="!pending && !accounts.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
   <section v-if="accounts.length" class="info-panel access-card account-list" :aria-label="t('accountsTitle')" :aria-busy="pending">
     <h3>{{ t('accountsTitle') }}</h3>
-    <DataTable :columns="columns" :rows="accounts" :offset="offset" :next="next" :page-size="pageSize" :busy="pending" @page="load">
+    <DataTable :columns="columns" :rows="accounts" :offset="offset" :next="next" :total="total" :page-size="pageSize" :busy="pending" @page="load">
       <template #user="{ row }"><strong>{{ row.nombre }}</strong><small>{{ row.correo }}<template v-if="row.cargo"> · {{ row.cargo }}</template></small></template>
       <template #role="{ row }">{{ t(row.rol) }}</template>
       <template #state="{ row }"><span class="account-status" :class="`account-status--${row.estado}`">{{ t(states[row.estado]) }}</span></template>
