@@ -144,12 +144,9 @@ def register_authorized(data: RegistroAutorizado, request: Request):
         connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
                            (data.documento,))
         pending = connection.execute(
-            """SELECT 1 FROM iglesia.persona p JOIN iglesia.integrante i ON i.id=p.id
-               JOIN iglesia.consentimiento c ON c.integrante_id=i.id
-               WHERE p.documento=%s AND i.estado='pendiente' AND c.estado='aceptado'
-                 AND NOT i.tratamiento_restringido LIMIT 1""",
-            (data.documento,),
-        ).fetchone()
+            "SELECT acceso.solicitud_menor_existente(%s,%s)",
+            (session.huella, data.documento),
+        ).fetchone()[0]
         if pending:
             raise HTTPException(409, detail="solicitud_menor_ya_existente")
         result = connection.execute(
