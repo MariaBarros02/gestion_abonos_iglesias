@@ -102,7 +102,13 @@ def audit(
             (session.huella, desde, hasta, usuario.strip(), accion.strip(), origen.strip(),
              request.app.state.settings.timezone, limite + 1, offset),
         ).fetchall()
-    return paginate(rows, limite, offset)
+    with psycopg.connect(**request.app.state.database) as connection:
+        total = connection.execute(
+            "SELECT acceso.total_auditoria(%s,%s,%s,%s,%s,%s,%s)",
+            (session.huella, desde, hasta, usuario.strip(), accion.strip(), origen.strip(),
+             request.app.state.settings.timezone),
+        ).fetchone()[0]
+    return {**paginate(rows, limite, offset), "total": total}
 
 
 class NuevaPolitica(BaseModel):
