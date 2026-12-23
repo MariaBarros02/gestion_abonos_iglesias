@@ -14,7 +14,7 @@ from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
 
 from app.account_lifecycle import Email, Language
 from app.auth import require_roles, require_same_origin
-from app.portal import Limite, Offset, Pagina, paginate
+from app.portal import Limite, Offset, PaginaConTotal, paginate
 
 
 router = APIRouter(prefix="/api/v1/admin/integrantes", tags=["Integrantes"])
@@ -100,7 +100,7 @@ def find_members(request: Request, filters: Filters, limit: int | None, offset: 
         ).fetchall()
 
 
-@router.get("", response_model=Pagina[Member])
+@router.get("", response_model=PaginaConTotal[Member])
 def get_members(request: Request, filters: Annotated[Filters, Depends()], limite: Limite = 20, offset: Offset = 0):
     rows = find_members(request, filters, limite + 1, offset)
     session = require_roles(request, *Roles)
