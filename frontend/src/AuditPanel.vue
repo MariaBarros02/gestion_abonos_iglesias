@@ -13,12 +13,13 @@ const actions = ref([])
 const rows = ref([])
 const offset = ref(0)
 const next = ref(null)
+const total = ref(null)
 const pageSize = 10
 const busy = ref(false)
 const notice = ref('')
 let controller
 const columns = computed(() => [
-  { key: 'fecha', label: t('date') }, { key: 'usuario', label: t('auditUser') },
+  { key: 'fecha', label: t('date'), class: 'audit-date-column' }, { key: 'usuario', label: t('auditUser') },
   { key: 'accion', label: t('auditAction') }, { key: 'origen', label: t('origin') },
   { key: 'resultado', label: t('result') }, { key: 'details', label: t('auditDetails') },
 ])
@@ -56,7 +57,9 @@ async function load(target = 0) {
     if (response.status === 401 || response.status === 403) emit('session-ended')
     if (!response.ok) throw new Error('audit')
     const page = await response.json()
+    if (page.total > 0 && target >= page.total) return load(Math.floor((page.total - 1) / pageSize) * pageSize)
     rows.value = page.items
+    total.value = page.total
     offset.value = target
     next.value = page.siguiente_offset
   } catch (error) {
@@ -104,7 +107,7 @@ onBeforeUnmount(() => controller?.abort())
       </div>
     </form>
     <section class="info-panel access-card member-table-panel" :aria-label="t('audit')" :aria-busy="busy">
-      <DataTable :columns="columns" :rows="rows" :offset="offset" :next="next" :page-size="pageSize" :busy="busy" :pagination-label="t('auditPagination')" @page="load">
+      <DataTable :columns="columns" :rows="rows" :offset="offset" :next="next" :total="total" :page-size="pageSize" :busy="busy" :pagination-label="t('auditPagination')" @page="load">
         <template #fecha="{ row }"><time class="audit-date" :datetime="row.fecha"><strong>{{ auditDate.format(new Date(row.fecha)) }}</strong><small>{{ auditTime.format(new Date(row.fecha)) }}</small></time></template>
         <template #usuario="{ row }"><strong>{{ row.actor_nombre || (row.actor_id ?? t('system')) }}</strong><small>{{ t(row.rol) }}</small></template>
         <template #accion="{ row }">{{ actionLabel(row.accion) }}</template>
