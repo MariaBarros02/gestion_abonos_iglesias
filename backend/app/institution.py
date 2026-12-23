@@ -27,20 +27,20 @@ class Institution(BaseModel):
     color_secundario: Color | None = None
 
 
-class InstitutionInformation(BaseModel):
+class InstitutionInformation(BaseModel, extra="forbid"):
     nombre: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
     direccion: Contact | None = None
     correo: Annotated[Contact, StringConstraints(pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")] | None = None
     telefono: Contact | None = None
 
 
-class InstitutionHours(BaseModel):
+class InstitutionHours(BaseModel, extra="forbid"):
     horarios: list[Schedule] = Field(max_length=20)
 
 
-class InstitutionColors(BaseModel):
-    color_principal: Color | None = None
-    color_secundario: Color | None = None
+class InstitutionColors(BaseModel, extra="forbid"):
+    color_principal: Color | None
+    color_secundario: Color | None
 
 
 class Logo(BaseModel):
