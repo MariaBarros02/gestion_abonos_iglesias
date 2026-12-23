@@ -34,6 +34,12 @@ class Solicitud(BaseModel, extra="forbid"):
     representante_telefono: ShortText
 
 
+class RegistroAutorizado(Solicitud):
+    declaracion: Evidence
+    comprobada_representacion: Literal[True]
+    comprobada_autorizacion: Literal[True]
+
+
 class Revision(BaseModel, extra="forbid"):
     resultado: Literal["aprobado", "rechazado"]
     motivo_rechazo: Evidence | None = None
@@ -109,6 +115,70 @@ def pending(request: Request, limite: Limite = 20, offset: Offset = 0):
             (session.huella, limite + 1, offset, settings.timezone),
         ).fetchall()
     return paginate(rows, limite, offset)
+
+
+@router.get("/autorizaciones", response_model=Pagina[Pendiente])
+def approved_authorizations(request: Request, limite: Limite = 20, offset: Offset = 0):
+    session = require_staff(request)
+    settings = require_minor_approval(request)
+    with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
+        rows = connection.execute(
+            "SELECT * FROM acceso.listar_autorizaciones_menor(%s,%s,%s,%s)",
+            (session.huella, limite + 1, offset, settings.timezone),
+        ).fetchall()
+    return paginate(rows, limite, offset)
+
+
+@router.post("/registro-autorizado", status_code=201)
+def register_authorized(data: RegistroAutorizado, request: Request):
+    """One transaction for the child, explicit consent, review evidence and activation.
+
+    Existing pending records are deliberately not approved implicitly: their
+    established verification process remains available for historical cases.
+    """
+    require_same_origin(request)
+    session = require_staff(request)
+    settings = require_minor_approval(request)
+    with psycopg.connect(**request.app.state.database) as connection:
+        # Prevent simultaneous submissions of the same identity in this workflow.
+        connection.execute("SELECT pg_advisory_xact_lock(hashtextextended(%s,0))",
+                           (data.documento,))
+        pending = connection.execute(
+            """SELECT 1 FROM iglesia.persona p JOIN iglesia.integrante i ON i.id=p.id
+               JOIN iglesia.consentimiento c ON c.integrante_id=i.id
+               WHERE p.documento=%s AND i.estado='pendiente' AND c.estado='aceptado'
+                 AND NOT i.tratamiento_restringido LIMIT 1""",
+            (data.documento,),
+        ).fetchone()
+        if pending:
+            raise HTTPException(409, detail="solicitud_menor_ya_existente")
+        result = connection.execute(
+            "SELECT acceso.registrar_solicitud_menor(%s,%s,%s,%s)",
+            (session.huella, Jsonb(data.model_dump(mode="json")),
+             settings.minor_age, settings.timezone),
+        ).fetchone()[0]
+        if result is None:
+            raise HTTPException(403, detail="rol_no_permitido")
+        if result <= 0:
+            status, code = {
+                -1: (422, "edad_o_fecha_invalida"),
+                -2: (422, "tipo_o_politica_invalida"),
+                -3: (409, "documento_no_disponible"),
+            }[result]
+            raise HTTPException(status, detail=code)
+        validated = connection.execute(
+            "SELECT acceso.validar_solicitud_menor(%s,%s,%s)",
+            (session.huella, result, Jsonb({
+                "resultado": "aprobado",
+                "comprobada_representacion": True,
+                "comprobada_autorizacion": True,
+            })),
+        ).fetchone()[0]
+        if validated != "ok":
+            # The connection context rolls back the entire registration.
+            raise HTTPException(409 if validated == "no_pendiente" else 422,
+                                detail=validated)
+    return {"id": result, "estado": "activo", "autorizacion": "aprobada"}
 
 
 @router.post("/solicitudes", status_code=201)
