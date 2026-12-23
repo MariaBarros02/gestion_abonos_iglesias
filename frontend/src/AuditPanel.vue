@@ -61,7 +61,7 @@ async function load(target = 0) {
     if (response.status === 401 || response.status === 403) emit('session-ended')
     if (!response.ok) throw new Error('audit')
     const page = await response.json()
-    if (page.total > 0 && target >= page.total) return load(Math.floor((page.total - 1) / pageSize) * pageSize)
+    if (target > 0 && typeof page.total === 'number' && target >= page.total) return load(Math.max(0, Math.ceil(page.total / pageSize) - 1) * pageSize)
     rows.value = page.items
     total.value = page.total
     offset.value = target
