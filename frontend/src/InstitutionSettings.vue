@@ -100,9 +100,9 @@ onMounted(load)
     <div class="institution-settings-hero">
       <div class="institution-settings-symbol" aria-hidden="true">✦</div>
       <div>
-        <span class="institution-settings-eyebrow">IDENTIDAD DE LA COMUNIDAD</span>
-        <h3>Configuración institucional</h3>
-        <p>Administra los datos de contacto, el horario y la identidad visual que se muestran a la comunidad.</p>
+        <span class="institution-settings-eyebrow">{{ t('uiInstitutionEyebrow') }}</span>
+        <h3>{{ t('uiInstitutionTitle') }}</h3>
+        <p>{{ t('uiInstitutionLead') }}</p>
       </div>
     </div>
     <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
@@ -112,41 +112,41 @@ onMounted(load)
         <section class="institution-settings-card" aria-labelledby="institution-general-heading">
           <div class="institution-settings-card-header">
             <span class="institution-settings-card-icon" aria-hidden="true">⌂</span>
-            <div><span class="institution-settings-step">01 · PERFIL</span>
-              <h4 id="institution-general-heading">Información general</h4>
-              <p>Identifica tu institución y facilita el contacto a los visitantes.</p></div>
+            <div><span class="institution-settings-step">{{ t('uiProfileStep') }}</span>
+              <h4 id="institution-general-heading">{{ t('uiProfileTitle') }}</h4>
+              <p>{{ t('uiProfileLead') }}</p></div>
           </div>
           <div class="institution-settings-fields">
             <label class="institution-settings-field institution-settings-field--wide">{{ t('institutionName') }} <span aria-hidden="true">*</span>
-              <input v-model.trim="details.nombre" required maxlength="160" autocomplete="organization" placeholder="Nombre de la institución"></label>
+              <input v-model.trim="details.nombre" required maxlength="160" autocomplete="organization" :placeholder="t('uiNamePlaceholder')"></label>
             <label class="institution-settings-field institution-settings-field--wide">{{ t('address') }}
-              <input v-model.trim="details.direccion" maxlength="254" autocomplete="street-address" placeholder="Dirección física"></label>
+              <input v-model.trim="details.direccion" maxlength="254" autocomplete="street-address" :placeholder="t('uiAddressPlaceholder')"></label>
             <label class="institution-settings-field">{{ t('email') }}
               <input v-model.trim="details.correo" type="email" maxlength="254" autocomplete="email" placeholder="contacto@ejemplo.org"></label>
             <label class="institution-settings-field">{{ t('phone') }}
-              <input v-model.trim="details.telefono" type="tel" maxlength="254" autocomplete="tel" placeholder="Teléfono de contacto"></label>
+              <input v-model.trim="details.telefono" type="tel" maxlength="254" autocomplete="tel" :placeholder="t('uiPhonePlaceholder')"></label>
           </div>
         </section>
 
         <section class="institution-settings-card" aria-labelledby="institution-schedule-heading">
           <div class="institution-settings-card-header">
             <span class="institution-settings-card-icon" aria-hidden="true">◷</span>
-            <div><span class="institution-settings-step">02 · ATENCIÓN</span>
-              <h4 id="institution-schedule-heading">Horarios de atención</h4>
-              <p>Organiza las horas de servicio y las actividades habituales.</p></div>
+            <div><span class="institution-settings-step">{{ t('uiHoursStep') }}</span>
+              <h4 id="institution-schedule-heading">{{ t('uiHoursTitle') }}</h4>
+              <p>{{ t('uiHoursLead') }}</p></div>
           </div>
           <label class="institution-settings-field">{{ t('oneSchedulePerLine') }}
-            <textarea v-model="hours" rows="4" maxlength="4020" placeholder="Ejemplo: Domingo, 9:00 a. m."></textarea>
+            <textarea v-model="hours" rows="4" maxlength="4020" :placeholder="t('uiHoursExample')"></textarea>
           </label>
-          <p class="institution-settings-help">Registra un horario por línea para mostrarlo de manera organizada.</p>
+          <p class="institution-settings-help">{{ t('uiHoursHelp') }}</p>
         </section>
 
         <section class="institution-settings-card" aria-labelledby="institution-appearance-heading">
           <div class="institution-settings-card-header">
             <span class="institution-settings-card-icon" aria-hidden="true">◈</span>
-            <div><span class="institution-settings-step">03 · APARIENCIA</span>
-              <h4 id="institution-appearance-heading">Colores institucionales</h4>
-              <p>Personaliza la identidad del portal usando códigos de color hexadecimales.</p></div>
+            <div><span class="institution-settings-step">{{ t('uiAppearanceStep') }}</span>
+              <h4 id="institution-appearance-heading">{{ t('uiAppearanceTitle') }}</h4>
+              <p>{{ t('uiAppearanceLead') }}</p></div>
           </div>
           <div class="institution-settings-colors">
             <div class="institution-color-field">
@@ -173,13 +173,13 @@ onMounted(load)
           <div class="institution-settings-preview" aria-hidden="true">
             <span :style="{ background: pickerColor(details.color_principal, '#143B47') }"></span>
             <span :style="{ background: pickerColor(details.color_secundario, '#08776D') }"></span>
-            <small>Vista previa de colores</small>
+            <small>{{ t('uiColorsPreview') }}</small>
           </div>
         </section>
 
         <div class="institution-settings-save">
-          <div><strong>Guardar información</strong>
-            <p>Los cambios del perfil, horarios y colores se aplicarán al portal institucional.</p></div>
+          <div><strong>{{ t('uiSaveInfo') }}</strong>
+            <p>{{ t('uiSaveLead') }}</p></div>
           <button class="button button-primary" type="submit" :disabled="busy">{{ busy ? t('loading') : t('save') }}</button>
         </div>
       </form>
@@ -187,9 +187,9 @@ onMounted(load)
       <section class="institution-settings-card institution-settings-logo-section" aria-labelledby="institution-logo-heading">
         <div class="institution-settings-card-header">
           <span class="institution-settings-card-icon" aria-hidden="true">▧</span>
-          <div><span class="institution-settings-step">04 · MARCA</span>
+          <div><span class="institution-settings-step">{{ t('uiBrandStep') }}</span>
             <h4 id="institution-logo-heading">{{ t('institutionLogo') }}</h4>
-            <p>Actualiza el emblema institucional con una imagen clara y de buena calidad.</p></div>
+            <p>{{ t('uiBrandLead') }}</p></div>
         </div>
         <form class="institution-settings-logo-form" @submit.prevent="saveLogo()">
           <label class="institution-logo-picker">
@@ -211,8 +211,8 @@ onMounted(load)
     </template>
     <section class="institution-settings-catalogs" aria-label="Catálogos institucionales">
       <div class="institution-settings-catalogs-title">
-        <h3>Catálogos institucionales</h3>
-        <p>Organiza ministerios, categorías y medios de pago.</p>
+        <h3>{{ t('uiCatalogsTitle') }}</h3>
+        <p>{{ t('uiCatalogsLead') }}</p>
       </div>
       <CatalogManager v-for="[type, title] in catalogs" :key="type" :type="type" :title="title"
         @session-ended="emit('session-ended')" />
