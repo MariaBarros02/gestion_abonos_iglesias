@@ -1,6 +1,5 @@
 <script setup>
-import { onMounted, reactive, ref } from 'vue'
-
+import { computed, onMounted, reactive, ref } from 'vue'
 import CatalogManager from './CatalogManager.vue'
 import { t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
@@ -14,12 +13,43 @@ const uploadedLogo = ref(false)
 const busy = ref(false)
 const loaded = ref(false)
 const notice = ref('')
-const catalogs = [
-  ['ministerios', 'ministries'], ['categorias', 'categories'], ['medios-pago', 'paymentMethods'],
-]
+const sectionBusy = ref('')
+const sectionNotices = reactive({ informacion: '', horarios: '', colores: '', logo: '' })
+const saved = reactive({ informacion: '', horarios: '', colores: '' })
+const catalogs = [['ministerios', 'ministries'], ['categorias', 'categories'], ['medios-pago', 'paymentMethods']]
 const colorPattern = /^#[0-9a-fA-F]{6}$/
+const themes = Object.freeze([
+  { id: 'azul', label: 'Azul institucional', primary: '#1E3A5F', secondary: '#3B82F6', accent: '#DBEAFE' },
+  { id: 'verde', label: 'Verde esperanza', primary: '#166534', secondary: '#16A34A', accent: '#DCFCE7' },
+  { id: 'violeta', label: 'Violeta espiritual', primary: '#5B21B6', secondary: '#8B5CF6', accent: '#EDE9FE' },
+  { id: 'terracota', label: 'Terracota cálido', primary: '#9A3412', secondary: '#EA580C', accent: '#FFEDD5' },
+  { id: 'turquesa', label: 'Turquesa armonía', primary: '#115E59', secondary: '#0D9488', accent: '#CCFBF1' },
+])
 function pickerColor(value, fallback) { return colorPattern.test(value) ? value : fallback }
 function setColor(key, value) { details[key] = value.toUpperCase() }
+const chosenTheme = computed(() => themes.find(theme =>
+  theme.primary === details.color_principal.toUpperCase() &&
+  theme.secondary === details.color_secundario.toUpperCase(),
+)?.id || 'personalizado')
+const accent = computed(() => themes.find(theme => theme.id === chosenTheme.value)?.accent || '#EFF6F3')
+function contrastOn(hex) {
+  const rgb = [1, 3, 5].map(i => parseInt(hex.slice(i, i + 2), 16) / 255)
+    .map(v => v <= .04045 ? v / 12.92 : ((v + .055) / 1.055) ** 2.4)
+  return rgb[0] * .2126 + rgb[1] * .7152 + rgb[2] * .0722 > .179 ? '#172e28' : '#ffffff'
+}
+function selectTheme(theme) {
+  details.color_principal = theme.primary
+  details.color_secundario = theme.secondary
+}
+function payload(section) {
+  if (section === 'informacion') return {
+    nombre: details.nombre.trim(), direccion: details.direccion.trim() || null,
+    correo: details.correo.trim() || null, telefono: details.telefono.trim() || null,
+  }
+  if (section === 'horarios') return { horarios: hours.value.split('\n').map(line => line.trim()).filter(Boolean) }
+  return { color_principal: details.color_principal || null, color_secundario: details.color_secundario || null }
+}
+function isDirty(section) { return JSON.stringify(payload(section)) !== saved[section] }
 
 async function load() {
   busy.value = true
@@ -30,52 +60,52 @@ async function load() {
     const data = await response.json()
     if (data) {
       for (const field of Object.keys(details)) details[field] = data[field] || ''
-      hours.value = data.horarios.join('\n')
+      hours.value = (data.horarios || []).join('\n')
       uploadedLogo.value = Boolean(data.logo_url)
+      for (const section of ['informacion', 'horarios', 'colores'])
+        saved[section] = JSON.stringify(payload(section))
     }
     loaded.value = true
-  } catch {
-    notice.value = 'failedContent'
-  } finally {
-    busy.value = false
-  }
+  } catch { notice.value = 'failedContent' }
+  finally { busy.value = false }
 }
 
-async function send(path, body) {
+async function send(path, body, method = 'PUT') {
   const response = await fetch('/api/v1/admin/institucion' + path, {
-    method: 'PUT',
+    method,
     headers: { 'Content-Type': 'application/json', 'X-Abonos-Request': '1' },
     body: JSON.stringify(body),
   })
   if (response.status === 401 || response.status === 403) emit('session-ended')
-  if (response.status === 422) throw new Error(path ? 'invalidLogo' : 'invalidInstitution')
+  if (response.status === 422) throw new Error(path === '/logo' ? 'invalidLogo' : 'invalidInstitution')
   if (response.status === 409) throw new Error('saveInstitutionFirst')
   if (!response.ok) throw new Error('sessionFailed')
 }
 
-async function run(operation) {
-  busy.value = true
-  notice.value = ''
+async function saveSection(section) {
+  if (busy.value || sectionBusy.value || !isDirty(section)) return
+  sectionBusy.value = section
+  sectionNotices[section] = ''
+  const current = payload(section)
   try {
-    await operation()
-    notice.value = 'saved'
+    await send('/' + section, current, 'PATCH')
+    saved[section] = JSON.stringify(current)
+    sectionNotices[section] = 'saved'
     emit('institution-changed')
   } catch (error) {
-    notice.value = ['invalidLogo', 'invalidInstitution', 'saveInstitutionFirst'].includes(error.message) ? error.message : 'sessionFailed'
-  } finally {
-    busy.value = false
-  }
+    sectionNotices[section] = ['invalidInstitution', 'saveInstitutionFirst'].includes(error.message)
+      ? error.message : 'sessionFailed'
+  } finally { sectionBusy.value = '' }
 }
 
-function save() {
-  const optional = Object.fromEntries(Object.entries(details).map(([name, value]) => [name, value || null]))
-  return run(() => send('', { ...optional, horarios: hours.value.split('\n').map((line) => line.trim()).filter(Boolean) }))
-}
-
-function saveLogo(remove = false) {
-  return run(async () => {
+async function saveLogo(remove = false) {
+  if (busy.value || sectionBusy.value) return
+  sectionBusy.value = 'logo'
+  sectionNotices.logo = ''
+  try {
     const file = logo.value
-    if (!remove && (!file || file.size > 2_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type))) throw new Error('invalidLogo')
+    if (!remove && (!file || file.size > 2_000_000 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)))
+      throw new Error('invalidLogo')
     let datos = null
     if (!remove) {
       datos = await new Promise((resolve, reject) => {
@@ -87,9 +117,14 @@ function saveLogo(remove = false) {
     }
     await send('/logo', { datos })
     uploadedLogo.value = !remove
-    logoInput.value.value = ''
+    if (logoInput.value) logoInput.value.value = ''
     logo.value = null
-  })
+    sectionNotices.logo = 'saved'
+    emit('institution-changed')
+  } catch (error) {
+    sectionNotices.logo = ['invalidLogo', 'saveInstitutionFirst'].includes(error.message)
+      ? error.message : 'sessionFailed'
+  } finally { sectionBusy.value = '' }
 }
 
 onMounted(load)
