@@ -274,6 +274,51 @@ assert [(item["version"], item["contenido"]) for item in history["items"]] == [
 ]
 
 operator = login("operador")
+# Un registro de menor exige autorización explícita y validación en una sola transacción.
+minor_documents, _ = request("/admin/menores/tipos-documento", 200, cookie=operator)
+minor_policies, _ = request("/admin/menores/politicas", 200, cookie=operator)
+assert minor_documents and minor_policies
+minor_authorization = {
+    "documento": "MENOR-UNICO-PRUEBA-2026",
+    "tipo_documento_id": minor_documents[0]["id"],
+    "nombres": "Menor", "apellidos": "Ficticio",
+    "nacimiento": "2020-03-12", "genero": "NR",
+    "politica_id": minor_policies[0]["id"],
+    "autorizada": datetime.now(timezone.utc).isoformat(),
+    "medio": "presencial",
+    "representante_nombre": "Representante ficticio",
+    "representante_tipo_id": minor_documents[0]["id"],
+    "representante_documento": "REPRESENTANTE-FICTICIO",
+    "representante_relacion": "madre",
+    "representante_telefono": "3000000000",
+    "declaracion": "Autorización expresa de representante de prueba obtenida de forma presencial.",
+    "comprobada_representacion": True,
+    "comprobada_autorizacion": True,
+}
+request("/admin/menores/registro-autorizado", 403, method="POST", cookie=technical, csrf=True, body=minor_authorization)
+request("/admin/menores/registro-autorizado", 422, method="POST", cookie=operator, csrf=True,
+        body={**minor_authorization, "comprobada_autorizacion": False})
+registered_minor, _ = request("/admin/menores/registro-autorizado", 201, method="POST",
+                             cookie=operator, csrf=True, body=minor_authorization)
+assert registered_minor["estado"] == "activo" and registered_minor["autorizacion"] == "aprobada"
+approved_minors, _ = request("/admin/menores/autorizaciones", 200, cookie=operator)
+assert any(row["id"] == registered_minor["id"] and row["ultimo_resultado"] == "aprobado"
+           for row in approved_minors["items"])
+waiting_minors, _ = request("/admin/menores/solicitudes", 200, cookie=operator)
+assert not any(row["id"] == registered_minor["id"] for row in waiting_minors["items"])
+request("/admin/menores/registro-autorizado", 409, method="POST", cookie=operator,
+        csrf=True, body=minor_authorization)
+# Las solicitudes históricas no se aprueban de forma implícita.
+legacy_minor = {key: value for key, value in minor_authorization.items() if key not in (
+    "declaracion", "comprobada_representacion", "comprobada_autorizacion")}
+legacy_minor["documento"] = "MENOR-PENDIENTE-HISTORICO-2026"
+legacy, _ = request("/admin/menores/solicitudes", 201, method="POST",
+                    cookie=operator, csrf=True, body=legacy_minor)
+assert legacy["estado"] == "pendiente"
+request("/admin/menores/registro-autorizado", 409, method="POST", cookie=operator,
+        csrf=True, body={**minor_authorization, "documento": legacy_minor["documento"]})
+approved_minors, _ = request("/admin/menores/autorizaciones", 200, cookie=operator)
+assert not any(row["id"] == legacy["id"] for row in approved_minors["items"])
 profile, _ = request("/admin/integrantes/catalogos", 200, cookie=operator)
 document_type = next(item["id"] for item in profile if item["tipo"] == "documento" and item["activo"])
 ministry = next(item["id"] for item in profile if item["tipo"] == "ministerio" and item["activo"])
