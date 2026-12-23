@@ -26,7 +26,12 @@ const hasFilters = computed(() => Object.values(filters).some(Boolean))
 const actionNames = {
   iniciar_sesion: 'openSession', cerrar_sesion: 'closeSession', cambiar_publicacion: 'changedPublication', publicar_politica: 'policyPublished',
 }
-function actionLabel(value) { return actionNames[value] ? t(actionNames[value]) : value.replaceAll('_', ' ') }
+function actionLabel(value) {
+  const label = actionNames[value] ? t(actionNames[value]) : String(value || '').replaceAll('_', ' ')
+  return label ? label[0].toLocaleUpperCase() + label.slice(1) : label
+}
+const auditDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'short' })
+const auditTime = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit' })
 
 async function loadActions() {
   try {
@@ -100,14 +105,13 @@ onBeforeUnmount(() => controller?.abort())
     </form>
     <section class="info-panel access-card member-table-panel" :aria-label="t('audit')" :aria-busy="busy">
       <DataTable :columns="columns" :rows="rows" :offset="offset" :next="next" :page-size="pageSize" :busy="busy" :pagination-label="t('auditPagination')" @page="load">
-        <template #fecha="{ row }">{{ props.dateTime.format(new Date(row.fecha)) }}</template>
+        <template #fecha="{ row }"><time class="audit-date" :datetime="row.fecha"><strong>{{ auditDate.format(new Date(row.fecha)) }}</strong><small>{{ auditTime.format(new Date(row.fecha)) }}</small></time></template>
         <template #usuario="{ row }"><strong>{{ row.actor_nombre || (row.actor_id ?? t('system')) }}</strong><small>{{ t(row.rol) }}</small></template>
         <template #accion="{ row }">{{ actionLabel(row.accion) }}</template>
         <template #resultado="{ row }"><span class="account-status" :class="row.resultado === 'exito' ? 'account-status--activo' : ''">{{ row.resultado === 'exito' ? t('success') : row.resultado }}</span></template>
         <template #details="{ row }"><details class="audit-details">
           <summary>{{ t('auditDetails') }}</summary>
           <dl>
-            <div><dt>{{ t('entity') }}</dt><dd>{{ row.entidad }} {{ row.entidad_id || '' }}</dd></div>
             <div><dt>{{ t('module') }}</dt><dd>{{ row.modulo }}</dd></div>
             <div v-if="row.motivo"><dt>{{ t('reason') }}</dt><dd>{{ row.motivo }}</dd></div>
             <div v-if="row.antes"><dt>{{ t('previous') }}</dt><dd><pre>{{ JSON.stringify(row.antes, null, 2) }}</pre></dd></div>
