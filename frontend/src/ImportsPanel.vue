@@ -1,5 +1,6 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
+import { resetViewPosition } from './navigationScroll.js'
 
 const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/admin/importaciones'
@@ -155,8 +156,10 @@ async function confirmBatch() {
 }
 function changeTab(next) {
   if (busy.value) return
+  if (active.value === next) return
   active.value = next
   clearMessage()
+  resetViewPosition({ focusId: null })
 }
 function onTabKeydown(event, index) {
   if (busy.value || !['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return
