@@ -30,7 +30,7 @@ class Institution(BaseModel):
 class InstitutionInformation(BaseModel, extra="forbid"):
     nombre: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
     direccion: Contact | None = None
-    correo: Annotated[Contact, StringConstraints(pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")] | None = None
+    correo: Annotated[Contact, StringConstraints(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")] | None = None
     telefono: Contact | None = None
 
 
