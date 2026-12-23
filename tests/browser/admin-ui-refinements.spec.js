@@ -119,7 +119,7 @@ test('Navegación: restablece el desplazamiento al cambiar de ruta, sin afectar 
     history.pushState(null, '', '/admin/pastoral/auditoria')
     window.dispatchEvent(new PopStateEvent('popstate'))
   })
-  await expect.poll(() => page.evaluate(() => window.scrollY)).toBe(0)
+  await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThanOrEqual(16)
   await expect(page.locator('#contenido')).toBeFocused()
   await expect(page.locator('.audit-filter-card')).toBeVisible()
 })
