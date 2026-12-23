@@ -146,6 +146,7 @@ assert request("/public/iglesia", 200)[0]["logo_url"] is None
 request("/admin/institucion", 200, method="PUT", cookie=pastoral, csrf=True, body=previous)
 
 accounts, _ = request("/admin/usuarios?q=prueba-operador", 200, cookie=pastoral)
+assert isinstance(accounts["total"], int) and accounts["total"] >= len(accounts["items"])
 account, = accounts["items"]
 assert account["rol"] == "operador"
 operator_path = f"/admin/usuarios/{account['id']}"
