@@ -1,5 +1,5 @@
 <script setup>
-import { nextTick, onMounted, reactive, ref } from 'vue'
+import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 
 import { t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
@@ -19,6 +19,16 @@ const canvas = ref(null)
 const revoke = ref(null)
 const reason = ref('')
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+function codeState(item) {
+  if (item.revocado) return 'revocado'
+  if (new Date(item.fin).getTime() <= Date.now()) return 'vencido'
+  if (new Date(item.inicio).getTime() > Date.now()) return 'programado'
+  if (item.limite && item.usos >= item.limite) return 'agotado'
+  return 'activo'
+}
+const activeCount = computed(() => items.value.filter(item => codeState(item) === 'activo').length)
+const revokedCount = computed(() => items.value.filter(item => item.revocado).length)
+const stateLabels = { revocado: 'Revocado', vencido: 'Vencido', programado: 'Programado', agotado: 'Agotado', activo: 'Activo' }
 
 async function request(url, method = 'GET', data) {
   const response = await fetch(url, method === 'GET' ? undefined : {
@@ -110,64 +120,149 @@ onMounted(() => run(async () => {
 </script>
 
 <template>
-  <div class="space-y-4" :aria-busy="busy">
-    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
-    <form class="info-panel access-card space-y-3" @submit.prevent="create">
-      <div class="grid gap-3 sm:grid-cols-2">
-        <label>{{ t('codePurpose') }} <select v-model="draft.evento_id" class="language-select">
-          <option value="">{{ t('selfRegistration') }}</option>
-          <option v-for="event in events" :key="event.id" :value="event.id">{{ event.nombre }}</option>
-        </select></label>
-        <label>{{ t('codeLimit') }} <input v-model="draft.limite" type="number" min="1" max="2147483647"></label>
-        <label>{{ t('startedAt') }} ({{ zone }}) <input v-model="draft.inicio" type="datetime-local" required></label>
-        <label>{{ t('finishedAt') }} ({{ zone }}) <input v-model="draft.fin" type="datetime-local" required></label>
-        <div class="code-field"><label for="code-input">{{ t('code') }} <span class="code-optional">({{ t('codeOptional') }})</span></label>
-          <div class="code-entry">
-            <input id="code-input" :value="draft.codigo" autocomplete="off" autocapitalize="characters" spellcheck="false"
-              :maxlength="MAX_CODE_LENGTH" :minlength="MIN_CODE_LENGTH" pattern="[A-Z0-9]{6,32}" :placeholder="t('codePlaceholder')"
-              @input="draft.codigo = normalizeCode($event.target.value); $event.target.value = draft.codigo">
-            <label class="code-length">{{ t('randomCodeLength') }} <input v-model.number="draft.longitud" type="number" :min="MIN_CODE_LENGTH" :max="MAX_CODE_LENGTH" required></label>
-            <button class="button button-secondary" type="button" :disabled="busy" @click="fillRandomCode">{{ t('randomCode') }}</button>
-          </div>
-          <small>{{ t('codeFormat') }}</small>
-        </div>
+  <div class="codes-workspace" :aria-busy="busy">
+    <header class="codes-hero">
+      <div class="codes-hero-content">
+        <span class="codes-overline">ACCESO Y PARTICIPACIÓN</span>
+        <h3>Gestión de códigos</h3>
+        <p>Crea accesos seguros, comparte enlaces de inscripción y supervisa los usos y la vigencia de cada código.</p>
       </div>
-      <button class="button button-primary" type="submit" :disabled="busy">{{ t('createCode') }}</button>
-    </form>
-    <section v-if="generated" class="info-panel access-card code-preview" :aria-label="t('codeDetails')">
+      <div class="codes-hero-mark" aria-hidden="true">#</div>
+    </header>
+
+    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
+
+    <div class="codes-stats" aria-label="Resumen de códigos cargados">
+      <div class="codes-stat"><span>Códigos mostrados</span><strong>{{ items.length }}</strong><small>En el listado actual</small></div>
+      <div class="codes-stat codes-stat--active"><span>Activos</span><strong>{{ activeCount }}</strong><small>Listos para utilizarse</small></div>
+      <div class="codes-stat codes-stat--revoked"><span>Revocados</span><strong>{{ revokedCount }}</strong><small>Accesos deshabilitados</small></div>
+    </div>
+
+    <section class="codes-section codes-create" aria-labelledby="codes-new-heading">
+      <div class="codes-section-heading">
+        <div class="codes-section-icon" aria-hidden="true">＋</div>
+        <div><span class="codes-overline">NUEVO ACCESO</span><h4 id="codes-new-heading">Crear código</h4>
+          <p>Define el destino, el período de uso y la cantidad máxima de accesos permitidos.</p></div>
+      </div>
+      <form class="codes-create-form" @submit.prevent="create">
+        <div class="codes-fieldset">
+          <div class="codes-subheading"><span>01</span><strong>Destino y límite</strong></div>
+          <div class="codes-fields-grid">
+            <label>{{ t('codePurpose') }}
+              <select v-model="draft.evento_id" class="language-select">
+                <option value="">{{ t('selfRegistration') }}</option>
+                <option v-for="event in events" :key="event.id" :value="event.id">{{ event.nombre }}</option>
+              </select>
+            </label>
+            <label>{{ t('codeLimit') }}
+              <input v-model="draft.limite" type="number" min="1" max="2147483647" placeholder="Sin límite">
+            </label>
+          </div>
+        </div>
+        <div class="codes-fieldset">
+          <div class="codes-subheading"><span>02</span><strong>Período de validez</strong></div>
+          <div class="codes-fields-grid">
+            <label>{{ t('startedAt') }} <small>({{ zone }})</small>
+              <input v-model="draft.inicio" type="datetime-local" required>
+            </label>
+            <label>{{ t('finishedAt') }} <small>({{ zone }})</small>
+              <input v-model="draft.fin" type="datetime-local" required>
+            </label>
+          </div>
+        </div>
+        <div class="codes-fieldset">
+          <div class="codes-subheading"><span>03</span><strong>Identificador del código</strong></div>
+          <div class="codes-fields-grid codes-fields-grid--code">
+            <div class="code-field">
+              <label for="code-input">{{ t('code') }} <span class="code-optional">({{ t('codeOptional') }})</span></label>
+              <input id="code-input" :value="draft.codigo" autocomplete="off" autocapitalize="characters"
+                spellcheck="false" :maxlength="MAX_CODE_LENGTH" :minlength="MIN_CODE_LENGTH"
+                pattern="[A-Z0-9]{6,32}" :placeholder="t('codePlaceholder')"
+                @input="draft.codigo = normalizeCode($event.target.value); $event.target.value = draft.codigo">
+              <small>{{ t('codeFormat') }}</small>
+            </div>
+            <div class="codes-random-panel">
+              <label class="code-length">{{ t('randomCodeLength') }}
+                <input v-model.number="draft.longitud" type="number" :min="MIN_CODE_LENGTH" :max="MAX_CODE_LENGTH" required>
+              </label>
+              <button class="button button-secondary" type="button" :disabled="busy" @click="fillRandomCode">↻ {{ t('randomCode') }}</button>
+            </div>
+          </div>
+        </div>
+        <div class="codes-create-footer">
+          <p>Si dejas el código vacío, se generará uno automáticamente al guardarlo.</p>
+          <button class="button button-primary" type="submit" :disabled="busy">＋ {{ t('createCode') }}</button>
+        </div>
+      </form>
+    </section>
+
+    <section v-if="generated" class="codes-section codes-preview" :aria-label="t('codeDetails')">
       <div class="code-preview-heading">
-        <div><h2>{{ t('codeDetails') }}</h2><p>{{ generated.evento || t('selfRegistration') }} #{{ generated.id }}</p></div>
+        <div><span class="codes-overline">CÓDIGO SELECCIONADO</span><h4>{{ t('codeDetails') }}</h4>
+          <p>{{ generated.evento || t('selfRegistration') }} · #{{ generated.id }}</p></div>
         <button type="button" class="button button-secondary" @click="generated = null" :aria-label="t('cancel')">×</button>
       </div>
       <p v-if="!generated.codigo" class="code-legacy">{{ t('codeNotRecoverable') }}</p>
       <div v-else class="code-preview-grid">
         <div class="code-preview-values">
-          <div class="code-value"><div class="code-value-heading"><span>{{ t('code') }}</span><button class="button button-secondary" type="button" @click="copyValue(generated.codigo)">{{ t('copy') }}</button></div><strong>{{ generated.codigo }}</strong></div>
-          <div v-if="generated.enlace" class="code-value"><div class="code-value-heading"><span>{{ t('shareLink') }}</span><button class="button button-secondary" type="button" @click="copyValue(generated.enlace)">{{ t('copy') }}</button></div>
-            <a :href="generated.enlace" target="_blank" rel="noopener noreferrer">{{ generated.enlace }}</a></div>
-          <p v-else>{{ t('eventCodeHint') }}</p>
+          <div class="code-value">
+            <div class="code-value-heading"><span>{{ t('code') }}</span>
+              <button class="button button-secondary" type="button" @click="copyValue(generated.codigo)">{{ t('copy') }}</button></div>
+            <strong>{{ generated.codigo }}</strong>
+          </div>
+          <div v-if="generated.enlace" class="code-value">
+            <div class="code-value-heading"><span>{{ t('shareLink') }}</span>
+              <button class="button button-secondary" type="button" @click="copyValue(generated.enlace)">{{ t('copy') }}</button></div>
+            <a :href="generated.enlace" target="_blank" rel="noopener noreferrer">{{ generated.enlace }}</a>
+          </div>
+          <p v-else class="codes-muted">{{ t('eventCodeHint') }}</p>
         </div>
         <div class="code-qr"><canvas ref="canvas" role="img" :aria-label="t('codeQr')"></canvas><span>{{ t('codeQr') }}</span></div>
       </div>
     </section>
-    <p v-if="!busy && !items.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
-    <ul class="space-y-3">
-      <li v-for="item in items" :key="item.id" class="listing-card">
-        <h3>{{ item.evento || t('selfRegistration') }} #{{ item.id }}</h3>
-        <p>{{ dateTime.format(new Date(item.inicio)) }} · {{ dateTime.format(new Date(item.fin)) }}</p>
-        <p>{{ t('codeUses') }} {{ item.usos }}<span v-if="item.limite"> / {{ item.limite }}</span></p>
-        <p v-if="item.revocado">{{ t('disabled') }} · {{ dateTime.format(new Date(item.revocado)) }}</p>
-        <div class="code-list-actions">
-          <button type="button" class="button button-secondary" :disabled="busy" @click="showDetails(item)">{{ t('viewCodeDetails') }}</button>
-          <button v-if="!item.revocado" type="button" class="button button-secondary" :disabled="busy" @click="revoke = item.id; reason = ''">{{ t('revokeCode') }}</button>
-        </div>
-        <form v-if="revoke === item.id" class="access-card space-y-3" @submit.prevent="revokeCode">
-          <label>{{ t('reason') }} <input v-model.trim="reason" maxlength="1000" required></label>
-          <button class="button button-primary" type="submit" :disabled="busy">{{ t('revokeCode') }}</button>
-          <button class="text-button ms-3" type="button" :disabled="busy" @click="revoke = null">{{ t('cancel') }}</button>
-        </form>
-      </li>
-    </ul>
-    <button v-if="items.length && offset !== null" type="button" class="text-button" :disabled="busy" @click="run(() => load())">{{ t('more') }}</button>
+
+    <section class="codes-section codes-list" aria-labelledby="codes-list-heading">
+      <div class="codes-section-heading codes-list-heading">
+        <div class="codes-section-icon" aria-hidden="true">▤</div>
+        <div><span class="codes-overline">HISTORIAL DE ACCESOS</span><h4 id="codes-list-heading">Códigos registrados</h4>
+          <p>Consulta los usos y la vigencia de los accesos generados.</p></div>
+        <span class="codes-list-count">{{ items.length }} visibles</span>
+      </div>
+      <p v-if="!busy && !items.length" class="codes-empty">Todavía no hay códigos registrados. Crea uno usando el formulario anterior.</p>
+      <ul v-if="items.length" class="codes-cards">
+        <li v-for="item in items" :key="item.id" class="codes-card">
+          <div class="codes-card-top">
+            <span class="codes-card-id">#{{ item.id }}</span>
+            <span class="codes-status" :class="'codes-status--' + codeState(item)">{{ stateLabels[codeState(item)] }}</span>
+          </div>
+          <h5>{{ item.evento || t('selfRegistration') }}</h5>
+          <div class="codes-card-info">
+            <div><span>Inicio</span><strong>{{ dateTime.format(new Date(item.inicio)) }}</strong></div>
+            <div><span>Finalización</span><strong>{{ dateTime.format(new Date(item.fin)) }}</strong></div>
+          </div>
+          <div class="codes-usage">
+            <div><span>{{ t('codeUses') }}</span><strong>{{ item.usos }}{{ item.limite ? ' / ' + item.limite : ' · ∞' }}</strong></div>
+            <div v-if="item.limite" class="codes-usage-track" :aria-label="`${item.usos} de ${item.limite} usos`">
+              <span :style="{ width: Math.min(100, item.usos / item.limite * 100) + '%' }"></span>
+            </div>
+          </div>
+          <p v-if="item.revocado" class="codes-revoked-note">{{ t('disabled') }} · {{ dateTime.format(new Date(item.revocado)) }}</p>
+          <div class="code-list-actions">
+            <button type="button" class="button button-secondary" :disabled="busy" @click="showDetails(item)">◉ {{ t('viewCodeDetails') }}</button>
+            <button v-if="!item.revocado" type="button" class="button button-secondary codes-revoke-button"
+              :disabled="busy" @click="revoke = item.id; reason = ''">{{ t('revokeCode') }}</button>
+          </div>
+          <form v-if="revoke === item.id" class="codes-revoke-form" @submit.prevent="revokeCode">
+            <label>{{ t('reason') }} <input v-model.trim="reason" maxlength="1000" required></label>
+            <div class="codes-revoke-actions">
+              <button class="button button-primary" type="submit" :disabled="busy">{{ t('revokeCode') }}</button>
+              <button class="button button-secondary" type="button" :disabled="busy" @click="revoke = null">{{ t('cancel') }}</button>
+            </div>
+          </form>
+        </li>
+      </ul>
+      <button v-if="items.length && offset !== null" type="button" class="button button-secondary codes-more"
+        :disabled="busy" @click="run(() => load())">{{ t('more') }}</button>
+    </section>
   </div>
 </template>
