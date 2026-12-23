@@ -31,8 +31,12 @@ function actionLabel(value) {
   const label = actionNames[value] ? t(actionNames[value]) : String(value || '').replaceAll('_', ' ')
   return label ? label[0].toLocaleUpperCase() + label.slice(1) : label
 }
-const auditDate = new Intl.DateTimeFormat('es-CO', { dateStyle: 'short' })
-const auditTime = new Intl.DateTimeFormat('es-CO', { hour: 'numeric', minute: '2-digit' })
+const auditDate = computed(() => new Intl.DateTimeFormat(props.dateTime.resolvedOptions().locale, {
+  day: '2-digit', month: '2-digit', year: 'numeric', timeZone: props.dateTime.resolvedOptions().timeZone,
+}))
+const auditTime = computed(() => new Intl.DateTimeFormat(props.dateTime.resolvedOptions().locale, {
+  hour: 'numeric', minute: '2-digit', timeZone: props.dateTime.resolvedOptions().timeZone,
+}))
 
 async function loadActions() {
   try {
