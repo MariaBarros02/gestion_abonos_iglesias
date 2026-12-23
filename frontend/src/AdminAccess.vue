@@ -8,6 +8,7 @@ import ImportsPanel from './ImportsPanel.vue'
 import PastoralPanel from './PastoralPanel.vue'
 import TechnicalPanel from './TechnicalPanel.vue'
 import { ADMIN_PAGES, pageFor } from './adminRoutes.js'
+import { resetViewPosition } from './navigationScroll.js'
 import { language, t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
 
@@ -57,9 +58,7 @@ watch(activePage, page => {
 watch(route, async (current, previous) => {
   if (!session.value || !current || current === previous) return
   await nextTick()
-  window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
-  document.querySelectorAll('.workspace-shell .access-panel').forEach(panel => { panel.scrollTop = 0 })
-  document.getElementById('contenido')?.focus({ preventScroll: true })
+  resetViewPosition()
 }, { flush: 'post' })
 
 /** Keep history, side navigation, and the mounted module in sync. */
