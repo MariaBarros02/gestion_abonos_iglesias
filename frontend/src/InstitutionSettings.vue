@@ -96,45 +96,126 @@ onMounted(load)
 </script>
 
 <template>
-  <div class="space-y-4">
+  <div class="institution-settings space-y-4" :aria-busy="busy">
+    <div class="institution-settings-hero">
+      <div class="institution-settings-symbol" aria-hidden="true">✦</div>
+      <div>
+        <span class="institution-settings-eyebrow">IDENTIDAD DE LA COMUNIDAD</span>
+        <h3>Configuración institucional</h3>
+        <p>Administra los datos de contacto, el horario y la identidad visual que se muestran a la comunidad.</p>
+      </div>
+    </div>
     <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
-    <button v-if="!loaded && !busy" class="text-button" type="button" @click="load">{{ t('retry') }}</button>
+    <button v-if="!loaded && !busy" class="button button-secondary" type="button" @click="load">{{ t('retry') }}</button>
     <template v-if="loaded">
-      <form class="info-panel access-card space-y-3" @submit.prevent="save">
-        <div class="grid gap-3 sm:grid-cols-2">
-          <label>{{ t('institutionName') }} <input v-model.trim="details.nombre" required maxlength="160"></label>
-          <label>{{ t('address') }} <input v-model.trim="details.direccion" maxlength="254"></label>
-          <label>{{ t('email') }} <input v-model.trim="details.correo" type="email" maxlength="254"></label>
-          <label>{{ t('phone') }} <input v-model.trim="details.telefono" type="tel" maxlength="254"></label>
-          <div class="institution-color-field"><label for="institution-primary-color">{{ t('primaryColor') }}</label>
-            <div class="institution-color-control">
-              <input type="color" :value="pickerColor(details.color_principal, '#143B47')" :aria-label="`${t('pickColor')} · ${t('primaryColor')}`" @input="setColor('color_principal', $event.target.value)">
-              <input id="institution-primary-color" v-model.trim="details.color_principal" placeholder="#143B47" maxlength="7" pattern="#[a-fA-F0-9]{6}" autocomplete="off">
+      <form class="institution-settings-form" @submit.prevent="save">
+        <section class="institution-settings-card" aria-labelledby="institution-general-heading">
+          <div class="institution-settings-card-header">
+            <span class="institution-settings-card-icon" aria-hidden="true">⌂</span>
+            <div><span class="institution-settings-step">01 · PERFIL</span>
+              <h4 id="institution-general-heading">Información general</h4>
+              <p>Identifica tu institución y facilita el contacto a los visitantes.</p></div>
+          </div>
+          <div class="institution-settings-fields">
+            <label class="institution-settings-field institution-settings-field--wide">{{ t('institutionName') }} <span aria-hidden="true">*</span>
+              <input v-model.trim="details.nombre" required maxlength="160" autocomplete="organization" placeholder="Nombre de la institución"></label>
+            <label class="institution-settings-field institution-settings-field--wide">{{ t('address') }}
+              <input v-model.trim="details.direccion" maxlength="254" autocomplete="street-address" placeholder="Dirección física"></label>
+            <label class="institution-settings-field">{{ t('email') }}
+              <input v-model.trim="details.correo" type="email" maxlength="254" autocomplete="email" placeholder="contacto@ejemplo.org"></label>
+            <label class="institution-settings-field">{{ t('phone') }}
+              <input v-model.trim="details.telefono" type="tel" maxlength="254" autocomplete="tel" placeholder="Teléfono de contacto"></label>
+          </div>
+        </section>
+
+        <section class="institution-settings-card" aria-labelledby="institution-schedule-heading">
+          <div class="institution-settings-card-header">
+            <span class="institution-settings-card-icon" aria-hidden="true">◷</span>
+            <div><span class="institution-settings-step">02 · ATENCIÓN</span>
+              <h4 id="institution-schedule-heading">Horarios de atención</h4>
+              <p>Organiza las horas de servicio y las actividades habituales.</p></div>
+          </div>
+          <label class="institution-settings-field">{{ t('oneSchedulePerLine') }}
+            <textarea v-model="hours" rows="4" maxlength="4020" placeholder="Ejemplo: Domingo, 9:00 a. m."></textarea>
+          </label>
+          <p class="institution-settings-help">Registra un horario por línea para mostrarlo de manera organizada.</p>
+        </section>
+
+        <section class="institution-settings-card" aria-labelledby="institution-appearance-heading">
+          <div class="institution-settings-card-header">
+            <span class="institution-settings-card-icon" aria-hidden="true">◈</span>
+            <div><span class="institution-settings-step">03 · APARIENCIA</span>
+              <h4 id="institution-appearance-heading">Colores institucionales</h4>
+              <p>Personaliza la identidad del portal usando códigos de color hexadecimales.</p></div>
+          </div>
+          <div class="institution-settings-colors">
+            <div class="institution-color-field">
+              <label for="institution-primary-color">{{ t('primaryColor') }}</label>
+              <div class="institution-color-control">
+                <input type="color" :value="pickerColor(details.color_principal, '#143B47')"
+                  :aria-label="`${t('pickColor')} · ${t('primaryColor')}`"
+                  @input="setColor('color_principal', $event.target.value)">
+                <input id="institution-primary-color" v-model.trim="details.color_principal"
+                  placeholder="#143B47" maxlength="7" pattern="#[a-fA-F0-9]{6}" autocomplete="off">
+              </div>
+            </div>
+            <div class="institution-color-field">
+              <label for="institution-secondary-color">{{ t('secondaryColor') }}</label>
+              <div class="institution-color-control">
+                <input type="color" :value="pickerColor(details.color_secundario, '#08776D')"
+                  :aria-label="`${t('pickColor')} · ${t('secondaryColor')}`"
+                  @input="setColor('color_secundario', $event.target.value)">
+                <input id="institution-secondary-color" v-model.trim="details.color_secundario"
+                  placeholder="#08776D" maxlength="7" pattern="#[a-fA-F0-9]{6}" autocomplete="off">
+              </div>
             </div>
           </div>
-          <div class="institution-color-field"><label for="institution-secondary-color">{{ t('secondaryColor') }}</label>
-            <div class="institution-color-control">
-              <input type="color" :value="pickerColor(details.color_secundario, '#08776D')" :aria-label="`${t('pickColor')} · ${t('secondaryColor')}`" @input="setColor('color_secundario', $event.target.value)">
-              <input id="institution-secondary-color" v-model.trim="details.color_secundario" placeholder="#08776D" maxlength="7" pattern="#[a-fA-F0-9]{6}" autocomplete="off">
-            </div>
+          <div class="institution-settings-preview" aria-hidden="true">
+            <span :style="{ background: pickerColor(details.color_principal, '#143B47') }"></span>
+            <span :style="{ background: pickerColor(details.color_secundario, '#08776D') }"></span>
+            <small>Vista previa de colores</small>
           </div>
+        </section>
+
+        <div class="institution-settings-save">
+          <div><strong>Guardar información</strong>
+            <p>Los cambios del perfil, horarios y colores se aplicarán al portal institucional.</p></div>
+          <button class="button button-primary" type="submit" :disabled="busy">{{ busy ? t('loading') : t('save') }}</button>
         </div>
-        <label>{{ t('oneSchedulePerLine') }} <textarea v-model="hours" rows="3" maxlength="4020"></textarea></label>
-        <button class="button button-primary" type="submit" :disabled="busy">{{ t('save') }}</button>
       </form>
-      <form class="info-panel access-card space-y-3" @submit.prevent="saveLogo()">
-        <label class="institution-logo-picker">{{ t('institutionLogo') }}
-          <span class="institution-logo-dropzone">
-            <span class="institution-logo-icon" aria-hidden="true">＋</span>
-            <span><strong>{{ t('chooseLogo') }}</strong><small>{{ logo ? `${logo.name} · ${(logo.size / 1000).toFixed(0)} kB` : t('logoFormats') }}</small></span>
-          </span>
-          <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp" @change="logo = $event.target.files[0] || null">
-        </label>
-        <button class="button button-primary" type="submit" :disabled="busy || !logo">{{ t('saveLogo') }}</button>
-        <button v-if="uploadedLogo" class="text-button ms-3" type="button" :disabled="busy" @click="saveLogo(true)">{{ t('removeLogo') }}</button>
-      </form>
+
+      <section class="institution-settings-card institution-settings-logo-section" aria-labelledby="institution-logo-heading">
+        <div class="institution-settings-card-header">
+          <span class="institution-settings-card-icon" aria-hidden="true">▧</span>
+          <div><span class="institution-settings-step">04 · MARCA</span>
+            <h4 id="institution-logo-heading">{{ t('institutionLogo') }}</h4>
+            <p>Actualiza el emblema institucional con una imagen clara y de buena calidad.</p></div>
+        </div>
+        <form class="institution-settings-logo-form" @submit.prevent="saveLogo()">
+          <label class="institution-logo-picker">
+            <span class="institution-logo-dropzone">
+              <span class="institution-logo-icon" aria-hidden="true">＋</span>
+              <span><strong>{{ t('chooseLogo') }}</strong>
+                <small>{{ logo ? `${logo.name} · ${(logo.size / 1000).toFixed(0)} kB` : t('logoFormats') }}</small></span>
+            </span>
+            <input ref="logoInput" type="file" accept="image/png,image/jpeg,image/webp"
+              :aria-label="t('institutionLogo')" @change="logo = $event.target.files[0] || null">
+          </label>
+          <div class="institution-settings-logo-actions">
+            <button class="button button-primary" type="submit" :disabled="busy || !logo">{{ t('saveLogo') }}</button>
+            <button v-if="uploadedLogo" class="button button-secondary" type="button"
+              :disabled="busy" @click="saveLogo(true)">{{ t('removeLogo') }}</button>
+          </div>
+        </form>
+      </section>
     </template>
-    <CatalogManager v-for="[type, title] in catalogs" :key="type" :type="type" :title="title"
-      @session-ended="emit('session-ended')" />
+    <section class="institution-settings-catalogs" aria-label="Catálogos institucionales">
+      <div class="institution-settings-catalogs-title">
+        <h3>Catálogos institucionales</h3>
+        <p>Organiza ministerios, categorías y medios de pago.</p>
+      </div>
+      <CatalogManager v-for="[type, title] in catalogs" :key="type" :type="type" :title="title"
+        @session-ended="emit('session-ended')" />
+    </section>
   </div>
 </template>
