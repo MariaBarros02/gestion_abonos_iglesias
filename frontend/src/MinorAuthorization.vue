@@ -20,6 +20,9 @@ const review = reactive({
 const documentTypes = ref([])
 const policies = ref([])
 const items = ref([])
+const approved = ref([])
+const approvedOffset = ref(0)
+const attest = reactive({ declaracion: '', comprobada_representacion: false, comprobada_autorizacion: false })
 const offset = ref(0)
 const selected = ref(null)
 const reviewDialog = ref(null)
@@ -42,6 +45,7 @@ const errors = {
   documento_no_disponible: 'minorDocumentUnavailable',
   no_pendiente: 'minorAlreadyReviewed',
   evidencia_incompleta: 'evidenceIncomplete',
+  solicitud_menor_ya_existente: 'uiMinorExistingPending',
 }
 
 async function call(path, body) {
@@ -61,6 +65,12 @@ async function list(reset = true) {
   const page = await call(`solicitudes?offset=${reset ? 0 : offset.value}`)
   items.value = reset ? page.items : [...items.value, ...page.items]
   offset.value = page.siguiente_offset
+}
+
+async function listApproved(reset = true) {
+  const page = await call(`autorizaciones?offset=${reset ? 0 : approvedOffset.value}`)
+  approved.value = reset ? page.items : [...approved.value, ...page.items]
+  approvedOffset.value = page.siguiente_offset
 }
 
 async function run(action) {
@@ -93,11 +103,18 @@ function closeReview() {
 function register() {
   return run(async () => {
     if (!effectivePolicy.value) throw new Error('noPolicyAtAuthorizationDate')
-    await call('solicitudes', { ...data, politica_id: effectivePolicy.value.id, autorizada: new Date(data.autorizada).toISOString() })
+    if (!attest.comprobada_representacion || !attest.comprobada_autorizacion || !attest.declaracion.trim()) {
+      throw new Error('evidenceIncomplete')
+    }
+    await call('registro-autorizado', {
+      ...data, ...attest, politica_id: effectivePolicy.value.id,
+      autorizada: new Date(data.autorizada).toISOString(),
+    })
+    Object.assign(attest, { declaracion: '', comprobada_representacion: false, comprobada_autorizacion: false })
     Object.assign(data, blank())
     data.autorizada = currentLocalDateTime()
     editing.value = false
-    await list()
+    await Promise.all([list(), listApproved()])
     feedback.value = 'saved'
   })
 }
@@ -108,13 +125,13 @@ function validate() {
       ...review, motivo_rechazo: review.resultado === 'rechazado' ? review.motivo_rechazo : null,
     })
     closeReview()
-    await list()
+    await Promise.all([list(), listApproved()])
     feedback.value = 'saved'
   })
 }
 
 onMounted(() => run(async () => {
-  await list()
+  await Promise.all([list(), listApproved()])
   const [documents, versions] = await Promise.all([call('tipos-documento'), call('politicas')])
   documentTypes.value = documents
   policies.value = versions
@@ -124,12 +141,14 @@ onMounted(() => run(async () => {
 
 <template>
   <section class="listing space-y-4" :aria-busy="loading">
-    <div class="member-heading"><h2>{{ t('minorAuthorization') }}</h2>
-      <div class="minor-heading-actions">
+    <header class="admin-info-banner admin-info-banner--minor">
+      <span class="admin-info-banner-icon" aria-hidden="true">♧</span>
+      <div><h2>{{ t('minorAuthorization') }}</h2><p>{{ t('uiMinorBannerLead') }}</p></div>
+    </header>
+    <div class="minor-heading-actions">
         <button class="button button-primary" type="button" :disabled="loading || !policies.length || !documentTypes.length"
           @click="editing = !editing">{{ t('minorIntake') }}</button>
       </div>
-    </div>
     <ActionNotice v-if="feedback" :code="feedback">{{ t(feedback) }}</ActionNotice>
 
     <form v-if="editing" class="info-panel access-card space-y-3" @submit.prevent="register">
@@ -168,9 +187,39 @@ onMounted(() => run(async () => {
           </select>
         </label>
       </div>
-      <button class="button button-primary" type="submit" :disabled="loading || !effectivePolicy">{{ t('save') }}</button>
+      <fieldset class="minor-consent-evidence">
+        <legend>{{ t('uiMinorConsentTitle') }}</legend>
+        <p>{{ t('uiMinorConsentHelp') }}</p>
+        <label class="minor-consent-check"><input v-model="attest.comprobada_representacion" type="checkbox" required>
+          <span>{{ t('verifiedRepresentative') }}</span></label>
+        <label class="minor-consent-check"><input v-model="attest.comprobada_autorizacion" type="checkbox" required>
+          <span>{{ t('uiMinorConsentConfirmation') }}</span></label>
+        <label class="minor-consent-declaration">{{ t('uiMinorConsentEvidence') }}
+          <textarea v-model.trim="attest.declaracion" rows="3" minlength="8" maxlength="4000" required
+            :placeholder="t('uiMinorConsentPlaceholder')"></textarea></label>
+      </fieldset>
+      <button class="button button-primary" type="submit"
+        :disabled="loading || !effectivePolicy || !attest.comprobada_representacion || !attest.comprobada_autorizacion || !attest.declaracion.trim()">{{ t('uiMinorRegisterAuthorized') }}</button>
     </form>
 
+    <section class="minor-authorizations-approved" aria-labelledby="minor-approved-heading">
+      <div class="minor-list-heading"><h3 id="minor-approved-heading">{{ t('uiMinorApprovedTitle') }}</h3>
+        <p>{{ t('uiMinorApprovedHelp') }}</p></div>
+      <ul v-if="approved.length" class="minor-authorization-cards">
+        <li v-for="item in approved" :key="item.id" class="listing-card minor-approved-card">
+          <div class="minor-approved-card-head"><strong>{{ item.nombre }} · {{ item.edad }}</strong>
+            <span class="minor-approved-badge">{{ t('uiMinorApprovedBadge') }}</span></div>
+          <p>{{ t('representative') }} · {{ item.representante }} ({{ t(relationLabel[item.representante_relacion]) }})</p>
+          <p>{{ t('authorizationDate') }} · {{ dateTime.format(new Date(item.autorizada)) }}</p>
+        </li>
+      </ul>
+      <p v-else-if="!loading" class="admin-empty-state">{{ t('uiMinorNoApproved') }}</p>
+      <button v-if="approved.length && approvedOffset !== null" type="button" class="button button-secondary"
+        :disabled="loading" @click="run(() => listApproved(false))">{{ t('more') }}</button>
+    </section>
+    <section class="minor-pending-history" aria-labelledby="minor-history-heading">
+      <div class="minor-list-heading"><h3 id="minor-history-heading">{{ t('uiMinorLegacyTitle') }}</h3>
+        <p>{{ t('uiMinorLegacyHelp') }}</p></div>
     <ul v-if="items.length" class="space-y-3">
       <li v-for="item in items" :key="item.id" class="listing-card">
         <h3>{{ item.nombre }} · {{ item.edad }}</h3>
@@ -183,6 +232,7 @@ onMounted(() => run(async () => {
     <p v-else-if="!loading" class="admin-empty-state">{{ t('noAdminItems') }}</p>
     <button v-if="items.length && offset !== null" type="button" class="text-button" :disabled="loading"
       @click="run(() => list(false))">{{ t('more') }}</button>
+    </section>
 
     <dialog ref="reviewDialog" class="member-dialog minor-review-dialog" aria-labelledby="minor-review-title"
       @close="selected = null" @cancel="selected = null">
