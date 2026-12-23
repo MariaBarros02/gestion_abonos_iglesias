@@ -197,7 +197,7 @@ onMounted(() => run(async () => {
 
 <template>
   <section class="listing space-y-4" :aria-busy="busy">
-    <div class="member-heading"><h2>{{ t('members') }}</h2>
+    <div class="member-heading member-heading--actions-only">
       <div class="member-heading-actions">
         <button class="button button-primary" type="button" :disabled="busy || !policies.length" @click="start()">{{ t('addMember') }}</button>
         <button v-if="pastoral" class="button button-secondary member-export-trigger" type="button" :disabled="busy" @click="openExport"><span aria-hidden="true">↓</span> {{ t('exportMembers') }}</button>
