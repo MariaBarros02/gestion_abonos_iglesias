@@ -102,7 +102,12 @@ def find_members(request: Request, filters: Filters, limit: int | None, offset: 
 
 @router.get("", response_model=Pagina[Member])
 def get_members(request: Request, filters: Annotated[Filters, Depends()], limite: Limite = 20, offset: Offset = 0):
-    return paginate(find_members(request, filters, limite + 1, offset), limite, offset)
+    rows = find_members(request, filters, limite + 1, offset)
+    session = require_roles(request, *Roles)
+    with psycopg.connect(**request.app.state.database) as connection:
+        total = connection.execute("SELECT acceso.total_integrantes(%s,%s,%s)",
+          (session.huella, Jsonb(filters.model_dump()), request.app.state.settings.timezone)).fetchone()[0]
+    return {**paginate(rows, limite, offset), "total": total}
 
 
 COLUMNS = {
