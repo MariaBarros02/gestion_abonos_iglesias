@@ -1462,3 +1462,84 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   .codes-card { padding: .95rem; }
 }
 @media (prefers-reduced-motion: reduce) { .codes-workspace *,.institution-settings * { scroll-behavior: auto; } }
+
+
+/* Banners compartidos: colores configurables sin sobrescribir estados semánticos. */
+.admin-info-banner { display: flex; align-items: center; gap: 1.05rem; padding: clamp(1.15rem, 2.5vw, 1.65rem);
+  background: var(--brand-primary); color: var(--on-primary); border-radius: .95rem; border: 1px solid #ffffff25;
+  box-shadow: 0 7px 22px #133f3418; }
+.admin-info-banner-icon { display: grid; place-items: center; flex: 0 0 3rem; height: 3rem;
+  border: 1px solid currentColor; border-radius: .8rem; font-size: 1.6rem; opacity: .8; }
+.admin-info-banner h2 { color: inherit !important; margin: 0 0 .35rem !important; font-size: clamp(1.25rem,2.2vw,1.6rem); font-weight: 820; }
+.admin-info-banner p { color: inherit; font-size: .87rem; opacity: .93; max-width: 63rem; line-height: 1.55; }
+.member-heading--actions-only { justify-content: flex-end; }
+.minor-authorizations-approved,.minor-pending-history { display: grid; gap: .85rem; min-width: 0; }
+.minor-list-heading { display: grid; gap: .25rem; border-bottom: 1px solid var(--line); padding-bottom: .7rem; }
+.minor-list-heading h3 { font-size: 1.1rem; font-weight: 800; color: var(--brand-primary); }
+.minor-list-heading p { font-size: .83rem; color: var(--ink-muted); line-height: 1.55; }
+.minor-authorization-cards { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,21rem),1fr)); gap: .75rem; }
+.minor-approved-card { display: grid; gap: .5rem; margin: 0; border: 1px solid #c5ded1; border-radius: .75rem;
+  padding: 1rem; background: #fbfefc; }
+.minor-approved-card-head { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; }
+.minor-approved-card-head strong { color: var(--brand-primary); font-size: .95rem; }
+.minor-approved-badge { display: inline-flex; align-items: center; border-radius: 99px; padding: .25rem .65rem;
+  border: 1px solid #b6dbc2; color: #166534; background: #effaf1; font-size: .77rem; font-weight: 780; }
+.minor-consent-evidence { display: grid; gap: .75rem; padding: 1rem 1.1rem; border: 1px solid #bdd7ca;
+  border-radius: .75rem; background: #f0f8f3; }
+.minor-consent-evidence legend { font-size: 1rem; font-weight: 820; color: var(--brand-primary); }
+.minor-consent-evidence > p { color: #426a58; font-size: .83rem; line-height: 1.6; }
+.minor-consent-check { display: flex !important; align-items: flex-start; gap: .65rem; cursor: pointer; font-size: .86rem; line-height: 1.5; font-weight: 650; }
+.minor-consent-check input[type=checkbox] { width: 1.15rem !important; min-width: 1.15rem; height: 1.15rem;
+  min-height: 1.15rem !important; margin-top: .1rem; flex: 0 0 1.15rem; accent-color: var(--brand-secondary); }
+.minor-consent-declaration { display: grid; gap: .35rem; font-weight: 750; color: var(--brand-primary); }
+.minor-consent-declaration textarea { min-width: 0; min-height: 6rem; width: 100%; padding: .6rem .75rem; border-radius: .6rem; border: 1px solid #9fbbae; }
+.minor-consent-evidence :is(input,textarea):focus-visible { outline: 3px solid var(--brand-secondary); outline-offset: 2px; }
+.institution-required-label { display: inline-flex; align-items: baseline; gap: .22rem; width: fit-content; color: #294e44 !important; }
+.institution-required-label .required-indicator { display: inline; color: #ad302b; font-weight: 850; }
+.institution-settings-section-actions { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap;
+  gap: .7rem; margin-top: 1.25rem; padding-top: .85rem; border-top: 1px solid #dfeae3; }
+.institution-settings-section-actions .button { min-height: 2.7rem; padding: .6rem 1.1rem; }
+.institution-settings-section-actions .action-notice { margin-right: auto; }
+.institution-theme-intro { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem .8rem; margin-bottom: .85rem; }
+.institution-theme-intro strong { color: var(--brand-primary); font-size: .91rem; font-weight: 790; }
+.institution-theme-intro span { color: var(--ink-muted); font-size: .8rem; line-height: 1.4; }
+.institution-theme-grid { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: .7rem; margin-bottom: .7rem; }
+.institution-theme-card { display: grid; gap: .45rem; min-width: 0; padding: .45rem; border-radius: .75rem; border: 2px solid #dce5df;
+  background: #fff; color: #24463c; text-align: left; cursor: pointer; transition: border-color .15s,box-shadow .15s,transform .15s; }
+.institution-theme-card:hover:not(:disabled) { border-color: var(--brand-secondary); transform: translateY(-2px); }
+.institution-theme-card--selected { border-color: var(--brand-primary); background: #f5faf7; box-shadow: 0 0 0 2px #92c4ac55; }
+.institution-theme-card:disabled { opacity: .65; cursor: wait; }
+.institution-theme-card:focus-visible { outline: 3px solid var(--brand-secondary); outline-offset: 3px; }
+.institution-theme-sample { display: grid; width: 100%; height: 5.4rem; overflow: hidden; border-radius: .45rem; }
+.institution-theme-sample-header { display: block; height: 1.45rem; }
+.institution-theme-sample-body { display: flex; flex-direction: column; align-items: flex-start; justify-content: center; gap: .5rem; padding: .55rem; }
+.institution-theme-sample-line { display: block; width: 65%; height: .38rem; border-radius: 99px; opacity: .8; }
+.institution-theme-sample-button { display: block; width: 46%; height: .8rem; border-radius: .25rem; }
+.institution-theme-card-footer { display: flex; align-items: center; justify-content: space-between; gap: .3rem; padding: .15rem .25rem .25rem; }
+.institution-theme-card-footer strong { min-width: 0; font-size: .72rem; line-height: 1.3; font-weight: 780; overflow-wrap: anywhere; }
+.institution-theme-selected-mark { flex: 0 0 auto; font-size: 1rem; font-weight: 800; color: var(--brand-primary); }
+.institution-theme-current { font-size: .81rem; color: var(--ink-muted); margin-bottom: 1rem; }
+.institution-theme-current strong { color: var(--brand-primary); }
+.institution-settings .institution-theme-live-preview { display: grid; padding: 0; overflow: hidden; border: 1px solid #d7e4dc; margin-top: 1rem; background: #fff; }
+.institution-settings .institution-theme-live-preview span { width: auto; height: auto; border-radius: 0; }
+.institution-theme-live-header { display: flex; align-items: center; justify-content: space-between; gap: .5rem; padding: .9rem 1rem; }
+.institution-theme-live-header span { font-size: .9rem; font-weight: 820; }
+.institution-theme-live-header small { font-size: .75rem; }
+.institution-theme-live-content { display: flex; align-items: center; justify-content: space-between; gap: .75rem; padding: 1.1rem 1rem; }
+.institution-theme-live-content > span:first-child { color: #2c463d; font-size: .85rem; font-weight: 650; }
+.institution-theme-live-button { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 auto;
+  min-height: 2.2rem; border-radius: .5rem !important; padding: .4rem .8rem; font-size: .79rem; font-weight: 800; }
+.institution-settings-catalogs-title { border: 0; border-radius: .85rem; padding: 1.25rem 1.4rem; background: var(--brand-primary);
+  box-shadow: 0 3px 14px #113f351d; }
+.institution-settings-catalogs-title h3, .institution-settings-catalogs-title p { color: var(--on-primary); }
+.institution-settings-catalogs-title p { opacity: .92; }
+.institution-settings-hero,.codes-hero { background: var(--brand-primary); color: var(--on-primary); }
+.institution-settings-hero h3,.institution-settings-hero p,.institution-settings-eyebrow,
+.codes-hero h3,.codes-hero p,.codes-hero .codes-overline { color: inherit; }
+@media (max-width: 970px) { .institution-theme-grid { grid-template-columns: repeat(3,minmax(0,1fr)); } }
+@media (max-width: 610px) {
+  .institution-theme-grid { grid-template-columns: repeat(2,minmax(0,1fr)); }
+  .institution-theme-live-header,.institution-theme-live-content { flex-wrap: wrap; }
+  .admin-info-banner-icon { display: none; }
+  .institution-settings-section-actions .button { width: 100%; }
+}
