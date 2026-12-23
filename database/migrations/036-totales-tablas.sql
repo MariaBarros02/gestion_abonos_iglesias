@@ -18,8 +18,8 @@ RETURNS bigint LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog A
 $$;
 REVOKE ALL ON FUNCTION acceso.total_integrantes(text,jsonb,text),
  acceso.total_auditoria(text,date,date,text,text,text,text),
- acceso.total_usuarios(text) FROM PUBLIC;
+ acceso.total_usuarios(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION acceso.total_integrantes(text,jsonb,text),
  acceso.total_auditoria(text,date,date,text,text,text,text),
- acceso.total_usuarios(text) TO abonos_app;
+ acceso.total_usuarios(text,text) TO abonos_app;
 COMMIT;
