@@ -10,6 +10,7 @@ const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/admin/integrantes'
 const rows = ref([])
 const next = ref(null)
+const total = ref(null)
 const offset = ref(0)
 const pageSize = 10
 const memberDialog = ref(null)
@@ -123,7 +124,9 @@ async function load(target = 0, applyFilters = false) {
     applied.value = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '')).toString()
   }
   const page = await request(`${endpoint}?limite=${pageSize}&offset=${target}&${applied.value}`)
+  if (page.total > 0 && target >= page.total) return load(Math.floor((page.total - 1) / pageSize) * pageSize)
   rows.value = page.items
+  total.value = page.total
   next.value = page.siguiente_offset
   offset.value = target
 }
@@ -291,7 +294,7 @@ onMounted(() => run(async () => {
       </div>
     </dialog>
     <section class="info-panel access-card member-table-panel" :aria-label="t('members')">
-      <DataTable :columns="columns" :rows="rows" :offset="offset" :next="next" :page-size="pageSize" :busy="busy" @page="(target) => run(() => load(target))">
+      <DataTable :columns="columns" :rows="rows" :offset="offset" :next="next" :total="total" :page-size="pageSize" :busy="busy" @page="(target) => run(() => load(target))">
         <template #name="{ row }"><strong>{{ row.nombres }} {{ row.apellidos }}</strong></template>
         <template #ministerios="{ row }">{{ row.ministerios?.join(', ') || '—' }}</template>
         <template #estado="{ row }"><span class="account-status" :class="`account-status--${row.estado}`">{{ t(states[row.estado]) }}</span></template>
