@@ -8,7 +8,7 @@ from psycopg.rows import dict_row
 from pydantic import AwareDatetime, BaseModel, JsonValue, StringConstraints
 
 from app.auth import require_roles, require_same_origin
-from app.portal import Limite, Offset, Pagina, PoliticaPublica, paginate
+from app.portal import Limite, Offset, Pagina, PaginaConTotal, PoliticaPublica, paginate
 
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Administración"])
@@ -85,7 +85,7 @@ def audit_actions(request: Request):
     return [row["accion"] for row in rows]
 
 
-@router.get("/auditoria", response_model=Pagina[EntradaAuditoria])
+@router.get("/auditoria", response_model=PaginaConTotal[EntradaAuditoria])
 def audit(
     request: Request, limite: Limite = 10, offset: Offset = 0,
     desde: date | None = None, hasta: date | None = None,
