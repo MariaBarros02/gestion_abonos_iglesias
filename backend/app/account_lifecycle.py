@@ -197,7 +197,13 @@ def find_accounts(request: Request, query: str, limit: int, offset: int):
 
 @router.get("/admin/usuarios", response_model=Pagina[Account])
 def list_accounts(request: Request, limite: Limite = 20, offset: Offset = 0, q: AccountSearch = ""):
-    return paginate(find_accounts(request, q, limite + 1, offset), limite, offset)
+    rows = find_accounts(request, q, limite + 1, offset)
+    session = require_pastoral(request)
+    with psycopg.connect(**request.app.state.database) as connection:
+        total = connection.execute(
+            "SELECT acceso.total_usuarios(%s,%s)", (session.huella, q.strip()),
+        ).fetchone()[0]
+    return {**paginate(rows, limite, offset), "total": total}
 
 
 @router.get("/admin/usuarios/exportacion", response_class=Response)
