@@ -16,7 +16,7 @@ from app.administration import require_pastoral
 from app.auth import COOKIE_NAME, TOKEN, Sesion, current_session, require_roles, require_same_origin, secure_cookie
 from app.email_delivery import send_account_message
 from app.passwords import hash_password, verify_password
-from app.portal import Limite, Offset, Pagina, paginate
+from app.portal import Limite, Offset, Pagina, PaginaConTotal, paginate
 
 
 logger = logging.getLogger(__name__)
@@ -195,7 +195,7 @@ def find_accounts(request: Request, query: str, limit: int, offset: int):
         ).fetchall()
 
 
-@router.get("/admin/usuarios", response_model=Pagina[Account])
+@router.get("/admin/usuarios", response_model=PaginaConTotal[Account])
 def list_accounts(request: Request, limite: Limite = 20, offset: Offset = 0, q: AccountSearch = ""):
     rows = find_accounts(request, q, limite + 1, offset)
     session = require_pastoral(request)
