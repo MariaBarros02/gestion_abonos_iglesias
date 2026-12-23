@@ -56,9 +56,9 @@ function go(page) {
   </div>
   <nav class="data-table-pagination" :aria-label="paginationLabel || t('pagination')">
     <div class="data-table-pagination-summary" aria-live="polite">
-      <span v-if="knownTotal">Mostrando {{ rangeStart }}–{{ rangeEnd }} de {{ total }} registros</span>
-      <span v-else>Mostrando {{ rangeStart }}–{{ rangeEnd }} registros</span>
-      <strong>{{ t('page') }} {{ currentPage }}{{ knownTotal ? ' de ' + pageCount : '' }}</strong>
+      <span v-if="knownTotal">{{ t('uiRecordsShown') }} {{ rangeStart }}–{{ rangeEnd }} {{ t('uiRecordsOf') }} {{ total }} {{ t('uiRecords') }}</span>
+      <span v-else>{{ t('uiRecordsShown') }} {{ rangeStart }}–{{ rangeEnd }} {{ t('uiRecords') }}</span>
+      <strong>{{ t('page') }} {{ currentPage }}{{ knownTotal ? ' ' + t('uiRecordsOf') + ' ' + pageCount : '' }}</strong>
     </div>
     <div class="data-table-pagination-controls">
       <button type="button" class="button" :disabled="busy || offset === 0" @click="go(currentPage - 1)">{{ t('previousPage') }}</button>
@@ -66,7 +66,7 @@ function go(page) {
         <span v-if="entry.type === 'gap'" class="data-table-ellipsis" aria-hidden="true">…</span>
         <button v-else type="button" class="data-table-page-button"
           :class="{ 'data-table-page-button--current': currentPage === entry.number }"
-          :aria-label="`Página ${entry.number}`" :aria-current="currentPage === entry.number ? 'page' : undefined"
+          :aria-label="`${t('uiPageGoto')} ${entry.number}`" :aria-current="currentPage === entry.number ? 'page' : undefined"
           :disabled="busy || currentPage === entry.number" @click="go(entry.number)">{{ entry.number }}</button>
       </template>
       <button type="button" class="button" :disabled="busy || (knownTotal ? currentPage >= pageCount : next === null)"
