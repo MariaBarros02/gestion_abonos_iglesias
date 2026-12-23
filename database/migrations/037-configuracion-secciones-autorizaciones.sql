@@ -62,8 +62,22 @@ CREATE OR REPLACE FUNCTION acceso.listar_autorizaciones_menor(
  ORDER BY c.id DESC LIMIT p_limite OFFSET p_offset
 $$;
 
+-- Restrict the duplicate check to an authorized operational session.
+CREATE OR REPLACE FUNCTION acceso.solicitud_menor_existente(p_sesion text,p_documento text)
+RETURNS boolean LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $
+ SELECT EXISTS (
+   SELECT 1 FROM iglesia.persona p JOIN iglesia.integrante i ON i.id=p.id
+   JOIN iglesia.consentimiento c ON c.integrante_id=i.id
+   WHERE p.documento=p_documento AND i.estado='pendiente' AND c.estado='aceptado'
+     AND NOT i.tratamiento_restringido
+     AND EXISTS (SELECT 1 FROM acceso.sesion_activa(p_sesion) s WHERE s.rol IN ('pastoral','operador'))
+ )
+$;
+
 REVOKE ALL ON FUNCTION acceso.actualizar_institucion_seccion(text,text,jsonb),
- acceso.listar_autorizaciones_menor(text,int,int,text) FROM PUBLIC;
+ acceso.listar_autorizaciones_menor(text,int,int,text),
+ acceso.solicitud_menor_existente(text,text) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION acceso.actualizar_institucion_seccion(text,text,jsonb),
- acceso.listar_autorizaciones_menor(text,int,int,text) TO abonos_app;
+ acceso.listar_autorizaciones_menor(text,int,int,text),
+ acceso.solicitud_menor_existente(text,text) TO abonos_app;
 COMMIT;
