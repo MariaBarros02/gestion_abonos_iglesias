@@ -5,6 +5,7 @@ from typing import Annotated
 import psycopg
 from fastapi import APIRouter, HTTPException, Request
 from psycopg.types.json import Jsonb
+from typing import Literal
 from pydantic import BaseModel, Field, StringConstraints
 
 from app.auth import require_roles, require_same_origin
@@ -22,6 +23,22 @@ class Institution(BaseModel):
     correo: Annotated[Contact, StringConstraints(pattern=r"^[^@\s]+@[^@\s]+\.[^@\s]+$")] | None = None
     telefono: Contact | None = None
     horarios: list[Schedule] = Field(max_length=20)
+    color_principal: Color | None = None
+    color_secundario: Color | None = None
+
+
+class InstitutionInformation(BaseModel):
+    nombre: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=160)]
+    direccion: Contact | None = None
+    correo: Annotated[Contact, StringConstraints(pattern=r"^[^@\\s]+@[^@\\s]+\\.[^@\\s]+$")] | None = None
+    telefono: Contact | None = None
+
+
+class InstitutionHours(BaseModel):
+    horarios: list[Schedule] = Field(max_length=20)
+
+
+class InstitutionColors(BaseModel):
     color_principal: Color | None = None
     color_secundario: Color | None = None
 
@@ -55,6 +72,24 @@ def save_institution(data: Institution, request: Request):
         if not result:
             raise HTTPException(403, detail="rol_no_permitido")
     return data
+
+
+@router.patch("/{seccion}")
+def save_section(seccion: Literal["informacion", "horarios", "colores"],
+                 data: InstitutionInformation | InstitutionHours | InstitutionColors, request: Request):
+    require_same_origin(request)
+    session = require_roles(request, "pastoral")
+    expected = {"informacion": InstitutionInformation, "horarios": InstitutionHours, "colores": InstitutionColors}
+    if not isinstance(data, expected[seccion]):
+        raise HTTPException(422, detail="seccion_invalida")
+    with psycopg.connect(**request.app.state.database) as connection:
+        result = connection.execute(
+            "SELECT acceso.actualizar_institucion_seccion(%s,%s,%s)",
+            (session.huella, seccion, Jsonb(data.model_dump(mode="json"))),
+        ).fetchone()[0]
+        if result != "ok":
+            raise HTTPException(403 if result == "denegado" else 409, detail=result)
+    return {"estado": "guardado", "seccion": seccion}
 
 
 @router.put("/logo", status_code=204)
