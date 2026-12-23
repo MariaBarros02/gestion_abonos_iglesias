@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 
 import MinorAuthorization from './MinorAuthorization.vue'
 import MembersPanel from './MembersPanel.vue'
@@ -52,6 +52,16 @@ watch(activePage, page => {
   if (page?.module === 'payments' && window.matchMedia('(max-width: 800px)').matches) sidebarOpen.value = false
 }, { immediate: true })
 
+/** The route is the only source of truth for main-section scroll and focus.
+ * Filters, pagination, inline forms and modal actions never change the route. */
+watch(route, async (current, previous) => {
+  if (!session.value || !current || current === previous) return
+  await nextTick()
+  window.scrollTo({ top: 0, left: 0, behavior: 'instant' })
+  document.querySelectorAll('.workspace-shell .access-panel').forEach(panel => { panel.scrollTop = 0 })
+  document.getElementById('contenido')?.focus({ preventScroll: true })
+}, { flush: 'post' })
+
 /** Keep history, side navigation, and the mounted module in sync. */
 function syncRoute() {
   if (!session.value) return
@@ -66,7 +76,7 @@ function navigate(path) {
   if (!pageFor(path, session.value?.rol)) return
   if (location.pathname !== path) history.pushState(null, '', `${path}${routeQuery}`)
   route.value = path
-  document.getElementById('contenido')?.scrollIntoView({ block: 'start' })
+
 }
 
 function endSession() {
