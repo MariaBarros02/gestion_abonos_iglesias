@@ -39,7 +39,9 @@ const fields = {
   edad: 'age', genero: 'gender', telefono: 'phone', correo: 'email', ingreso: 'joiningDate', estado: 'recordState', ministerios: 'ministries',
 }
 const selectedColumns = ref(Object.keys(fields))
-const exportOpen = ref(false)
+const exportDialog = ref(null)
+const exportError = ref('')
+const exporting = ref(false)
 const ministries = computed(() => catalogs.value.filter((item) => item.tipo === 'ministerio'))
 const documentTypes = computed(() => catalogs.value.filter((item) => item.tipo === 'documento'))
 const exportUrl = computed(() => {
@@ -48,6 +50,36 @@ const exportUrl = computed(() => {
   params.set('idioma', language.value)
   return `${endpoint}/exportacion?${params}`
 })
+async function openExport() {
+  exportError.value = ''
+  await nextTick()
+  exportDialog.value?.showModal()
+}
+function closeExport() { exportDialog.value?.close() }
+async function downloadExport() {
+  if (!selectedColumns.value.length || exporting.value) return
+  exporting.value = true
+  exportError.value = ''
+  try {
+    const response = await fetch(exportUrl.value)
+    if (!response.ok) {
+      if ([401, 403].includes(response.status)) emit('session-ended')
+      throw new Error('No se pudo generar el Excel. Comprueba los permisos e inténtalo nuevamente.')
+    }
+    const file = await response.blob()
+    const href = URL.createObjectURL(file)
+    const link = document.createElement('a')
+    link.href = href
+    link.download = 'integrantes.xlsx'
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    setTimeout(() => URL.revokeObjectURL(href), 1000)
+    closeExport()
+  } catch (error) {
+    exportError.value = error.message
+  } finally { exporting.value = false }
+}
 const hasFilters = computed(() => Object.values(filters).some((value) => value !== ''))
 const columns = computed(() => [
   { key: 'name', label: t('fullName') }, { key: 'documento', label: t('identityNumber') },
@@ -163,7 +195,10 @@ onMounted(() => run(async () => {
 <template>
   <section class="listing space-y-4" :aria-busy="busy">
     <div class="member-heading"><h2>{{ t('members') }}</h2>
-      <button class="button button-primary" type="button" :disabled="busy || !policies.length" @click="start()">{{ t('addMember') }}</button>
+      <div class="member-heading-actions">
+        <button class="button button-primary" type="button" :disabled="busy || !policies.length" @click="start()">{{ t('addMember') }}</button>
+        <button v-if="pastoral" class="button button-secondary member-export-trigger" type="button" :disabled="busy" @click="openExport"><span aria-hidden="true">↓</span> {{ t('exportMembers') }}</button>
+      </div>
     </div>
     <ActionNotice v-if="!busy && !policies.length" code="currentPolicyRequired">{{ t('currentPolicyRequired') }}</ActionNotice>
     <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
@@ -225,33 +260,36 @@ onMounted(() => run(async () => {
           <button class="button button-secondary" type="button" :disabled="busy || !hasFilters" @click="clearFilters">{{ t('clearFilters') }}</button>
       </div>
     </form>
-    <section v-if="pastoral" class="info-panel access-card member-export" :aria-label="t('exportMembers')">
-      <div class="member-export-header">
-        <div>
-          <h3>{{ t('exportMembers') }}</h3>
-          <p>{{ t(applied ? 'exportFilteredMembers' : 'exportAllMembers') }}</p>
+    <dialog v-if="pastoral" ref="exportDialog" class="member-dialog member-export-dialog" aria-labelledby="members-export-heading" @close="exportError = ''">
+      <div class="access-card member-export-modal-content">
+        <div class="member-dialog-heading">
+          <div><h3 id="members-export-heading">{{ t('exportMembers') }}</h3>
+            <p class="member-export-hint">{{ t(applied ? 'exportFilteredMembers' : 'exportAllMembers') }}</p></div>
+          <button type="button" class="button button-secondary" :aria-label="t('cancel')" @click="closeExport">×</button>
         </div>
-        <div class="member-export-buttons">
-          <a v-if="selectedColumns.length" class="button button-primary" :href="exportUrl">{{ t('downloadExcel') }}</a>
-          <button v-else class="button button-primary" type="button" disabled>{{ t('downloadExcel') }}</button>
-          <button type="button" class="button button-secondary" :aria-expanded="exportOpen" @click="exportOpen = !exportOpen">{{ t('customizeExport') }} · {{ selectedColumns.length }} / {{ Object.keys(fields).length }}</button>
+        <div class="member-export-options">
+          <fieldset>
+            <legend>{{ t('exportColumns') }} · {{ selectedColumns.length }} / {{ Object.keys(fields).length }}</legend>
+            <div class="member-export-toolbar">
+              <button type="button" class="text-button" @click="selectedColumns = Object.keys(fields)">{{ t('selectAllColumns') }}</button>
+              <button type="button" class="text-button" @click="selectedColumns = []">{{ t('clearColumns') }}</button>
+            </div>
+            <div class="member-export-columns">
+              <label v-for="(label, key) in fields" :key="key">
+                <input v-model="selectedColumns" type="checkbox" :value="key"> {{ t(label) }}
+              </label>
+            </div>
+          </fieldset>
+        </div>
+        <p v-if="exportError" class="member-export-error" role="alert">{{ exportError }}</p>
+        <div class="member-export-footer">
+          <button type="button" class="button button-secondary" :disabled="exporting" @click="closeExport">{{ t('cancel') }}</button>
+          <button type="button" class="button button-primary" :disabled="exporting || !selectedColumns.length" @click="downloadExport">
+            <span aria-hidden="true">↓</span> {{ exporting ? t('loading') : t('downloadExcel') }}
+          </button>
         </div>
       </div>
-      <div v-if="exportOpen" class="member-export-options">
-        <fieldset>
-          <legend class="sr-only">{{ t('exportColumns') }}</legend>
-          <div class="member-export-toolbar">
-            <button type="button" class="text-button" @click="selectedColumns = Object.keys(fields)">{{ t('selectAllColumns') }}</button>
-            <button type="button" class="text-button" @click="selectedColumns = []">{{ t('clearColumns') }}</button>
-          </div>
-          <div class="member-export-columns">
-            <label v-for="(label, key) in fields" :key="key">
-              <input v-model="selectedColumns" type="checkbox" :value="key"> {{ t(label) }}
-            </label>
-          </div>
-        </fieldset>
-      </div>
-    </section>
+    </dialog>
     <section class="info-panel access-card member-table-panel" :aria-label="t('members')">
       <DataTable :columns="columns" :rows="rows" :offset="offset" :next="next" :page-size="pageSize" :busy="busy" @page="(target) => run(() => load(target))">
         <template #name="{ row }"><strong>{{ row.nombres }} {{ row.apellidos }}</strong></template>
