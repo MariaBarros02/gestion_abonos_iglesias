@@ -179,6 +179,7 @@ request(path, 200, method="PATCH", cookie=pastoral, csrf=True,
 visible, _ = request("/public/eventos", 200)
 assert sum(item["id"] == event["id"] for item in visible["items"]) == 1
 audit, _ = request("/admin/auditoria", 200, cookie=pastoral)
+assert isinstance(audit["total"], int) and audit["total"] >= len(audit["items"])
 entry, = [item for item in audit["items"] if item["accion"] == "cambiar_publicacion"]
 actions, _ = request("/admin/auditoria/acciones", 200, cookie=pastoral)
 assert "cambiar_publicacion" in actions
