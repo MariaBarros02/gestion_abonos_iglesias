@@ -28,7 +28,11 @@ function codeState(item) {
 }
 const activeCount = computed(() => items.value.filter(item => codeState(item) === 'activo').length)
 const revokedCount = computed(() => items.value.filter(item => item.revocado).length)
-const stateLabels = { revocado: 'Revocado', vencido: 'Vencido', programado: 'Programado', agotado: 'Agotado', activo: 'Activo' }
+const stateLabels = computed(() => ({
+  revocado: t('uiCodeStateRevoked'), vencido: t('uiCodeStateExpired'),
+  programado: t('uiCodeStateScheduled'), agotado: t('uiCodeStateExhausted'),
+  activo: t('uiCodeStateActive'),
+}))
 
 async function request(url, method = 'GET', data) {
   const response = await fetch(url, method === 'GET' ? undefined : {
@@ -123,9 +127,9 @@ onMounted(() => run(async () => {
   <div class="codes-workspace" :aria-busy="busy">
     <header class="codes-hero">
       <div class="codes-hero-content">
-        <span class="codes-overline">ACCESO Y PARTICIPACIÓN</span>
-        <h3>Gestión de códigos</h3>
-        <p>Crea accesos seguros, comparte enlaces de inscripción y supervisa los usos y la vigencia de cada código.</p>
+        <span class="codes-overline">{{ t('uiCodesEyebrow') }}</span>
+        <h3>{{ t('uiCodesTitle') }}</h3>
+        <p>{{ t('uiCodesLead') }}</p>
       </div>
       <div class="codes-hero-mark" aria-hidden="true">#</div>
     </header>
@@ -133,20 +137,20 @@ onMounted(() => run(async () => {
     <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
 
     <div class="codes-stats" aria-label="Resumen de códigos cargados">
-      <div class="codes-stat"><span>Códigos mostrados</span><strong>{{ items.length }}</strong><small>En el listado actual</small></div>
-      <div class="codes-stat codes-stat--active"><span>Activos</span><strong>{{ activeCount }}</strong><small>Listos para utilizarse</small></div>
-      <div class="codes-stat codes-stat--revoked"><span>Revocados</span><strong>{{ revokedCount }}</strong><small>Accesos deshabilitados</small></div>
+      <div class="codes-stat"><span>{{ t('uiCodesShown') }}</span><strong>{{ items.length }}</strong><small>{{ t('uiCodesCurrentList') }}</small></div>
+      <div class="codes-stat codes-stat--active"><span>{{ t('uiCodesActive') }}</span><strong>{{ activeCount }}</strong><small>{{ t('uiCodesActiveLead') }}</small></div>
+      <div class="codes-stat codes-stat--revoked"><span>{{ t('uiCodesRevoked') }}</span><strong>{{ revokedCount }}</strong><small>{{ t('uiCodesRevokedLead') }}</small></div>
     </div>
 
     <section class="codes-section codes-create" aria-labelledby="codes-new-heading">
       <div class="codes-section-heading">
         <div class="codes-section-icon" aria-hidden="true">＋</div>
-        <div><span class="codes-overline">NUEVO ACCESO</span><h4 id="codes-new-heading">Crear código</h4>
-          <p>Define el destino, el período de uso y la cantidad máxima de accesos permitidos.</p></div>
+        <div><span class="codes-overline">{{ t('uiCodesNewEyebrow') }}</span><h4 id="codes-new-heading">{{ t('uiCodesCreateTitle') }}</h4>
+          <p>{{ t('uiCodesCreateLead') }}</p></div>
       </div>
       <form class="codes-create-form" @submit.prevent="create">
         <div class="codes-fieldset">
-          <div class="codes-subheading"><span>01</span><strong>Destino y límite</strong></div>
+          <div class="codes-subheading"><span>01</span><strong>{{ t('uiCodesPurpose') }}</strong></div>
           <div class="codes-fields-grid">
             <label>{{ t('codePurpose') }}
               <select v-model="draft.evento_id" class="language-select">
@@ -155,12 +159,12 @@ onMounted(() => run(async () => {
               </select>
             </label>
             <label>{{ t('codeLimit') }}
-              <input v-model="draft.limite" type="number" min="1" max="2147483647" placeholder="Sin límite">
+              <input v-model="draft.limite" type="number" min="1" max="2147483647" :placeholder="t('uiCodesUnlimited')">
             </label>
           </div>
         </div>
         <div class="codes-fieldset">
-          <div class="codes-subheading"><span>02</span><strong>Período de validez</strong></div>
+          <div class="codes-subheading"><span>02</span><strong>{{ t('uiCodesValidity') }}</strong></div>
           <div class="codes-fields-grid">
             <label>{{ t('startedAt') }} <small>({{ zone }})</small>
               <input v-model="draft.inicio" type="datetime-local" required>
@@ -171,7 +175,7 @@ onMounted(() => run(async () => {
           </div>
         </div>
         <div class="codes-fieldset">
-          <div class="codes-subheading"><span>03</span><strong>Identificador del código</strong></div>
+          <div class="codes-subheading"><span>03</span><strong>{{ t('uiCodesIdentifier') }}</strong></div>
           <div class="codes-fields-grid codes-fields-grid--code">
             <div class="code-field">
               <label for="code-input">{{ t('code') }} <span class="code-optional">({{ t('codeOptional') }})</span></label>
@@ -190,7 +194,7 @@ onMounted(() => run(async () => {
           </div>
         </div>
         <div class="codes-create-footer">
-          <p>Si dejas el código vacío, se generará uno automáticamente al guardarlo.</p>
+          <p>{{ t('uiCodesAutomatic') }}</p>
           <button class="button button-primary" type="submit" :disabled="busy">＋ {{ t('createCode') }}</button>
         </div>
       </form>
@@ -198,7 +202,7 @@ onMounted(() => run(async () => {
 
     <section v-if="generated" class="codes-section codes-preview" :aria-label="t('codeDetails')">
       <div class="code-preview-heading">
-        <div><span class="codes-overline">CÓDIGO SELECCIONADO</span><h4>{{ t('codeDetails') }}</h4>
+        <div><span class="codes-overline">{{ t('uiCodesSelected') }}</span><h4>{{ t('codeDetails') }}</h4>
           <p>{{ generated.evento || t('selfRegistration') }} · #{{ generated.id }}</p></div>
         <button type="button" class="button button-secondary" @click="generated = null" :aria-label="t('cancel')">×</button>
       </div>
@@ -224,11 +228,11 @@ onMounted(() => run(async () => {
     <section class="codes-section codes-list" aria-labelledby="codes-list-heading">
       <div class="codes-section-heading codes-list-heading">
         <div class="codes-section-icon" aria-hidden="true">▤</div>
-        <div><span class="codes-overline">HISTORIAL DE ACCESOS</span><h4 id="codes-list-heading">Códigos registrados</h4>
-          <p>Consulta los usos y la vigencia de los accesos generados.</p></div>
-        <span class="codes-list-count">{{ items.length }} visibles</span>
+        <div><span class="codes-overline">{{ t('uiCodesHistory') }}</span><h4 id="codes-list-heading">{{ t('uiCodesRegistered') }}</h4>
+          <p>{{ t('uiCodesRegisteredLead') }}</p></div>
+        <span class="codes-list-count">{{ items.length }} {{ t('uiCodesVisible') }}</span>
       </div>
-      <p v-if="!busy && !items.length" class="codes-empty">Todavía no hay códigos registrados. Crea uno usando el formulario anterior.</p>
+      <p v-if="!busy && !items.length" class="codes-empty">{{ t('uiCodesEmpty') }}</p>
       <ul v-if="items.length" class="codes-cards">
         <li v-for="item in items" :key="item.id" class="codes-card">
           <div class="codes-card-top">
@@ -237,8 +241,8 @@ onMounted(() => run(async () => {
           </div>
           <h5>{{ item.evento || t('selfRegistration') }}</h5>
           <div class="codes-card-info">
-            <div><span>Inicio</span><strong>{{ dateTime.format(new Date(item.inicio)) }}</strong></div>
-            <div><span>Finalización</span><strong>{{ dateTime.format(new Date(item.fin)) }}</strong></div>
+            <div><span>{{ t('uiCodesStart') }}</span><strong>{{ dateTime.format(new Date(item.inicio)) }}</strong></div>
+            <div><span>{{ t('uiCodesEnd') }}</span><strong>{{ dateTime.format(new Date(item.fin)) }}</strong></div>
           </div>
           <div class="codes-usage">
             <div><span>{{ t('codeUses') }}</span><strong>{{ item.usos }}{{ item.limite ? ' / ' + item.limite : ' · ∞' }}</strong></div>
