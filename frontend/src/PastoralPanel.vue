@@ -106,7 +106,7 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
 
 <template>
   <section class="listing space-y-4" :aria-busy="loading">
-    <h2 v-if="section !== 'eventos'">{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
+    <h2 v-if="!['eventos', 'usuarios', 'institucion', 'codigos', 'politicas-privacidad'].includes(section)">{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
     <p v-if="loading" role="status">{{ t('loading') }}</p>
     <ActionNotice v-else-if="error" :code="error">{{ t(error) }}</ActionNotice>
     <p v-else-if="!['usuarios', 'institucion', 'codigos', 'auditoria', 'eventos'].includes(section) && !items.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
@@ -119,6 +119,10 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
     <EventsPanel v-else-if="section === 'eventos'" @session-ended="emit('session-ended')" />
 
     <template v-else-if="section === 'politicas-privacidad'">
+      <header class="admin-info-banner" aria-labelledby="privacy-banner-heading">
+        <span class="admin-info-banner-icon" aria-hidden="true">♧</span>
+        <div><h2 id="privacy-banner-heading">{{ t('privacy') }}</h2><p>{{ t('uiPrivacyBannerLead') }}</p></div>
+      </header>
       <form class="info-panel access-card space-y-3" @submit.prevent="publishPolicy">
         <label for="policy-version">{{ t('policyVersion') }}</label>
         <input id="policy-version" v-model="draftVersion" required maxlength="80">
