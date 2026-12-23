@@ -124,7 +124,7 @@ async function load(target = 0, applyFilters = false) {
     applied.value = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '')).toString()
   }
   const page = await request(`${endpoint}?limite=${pageSize}&offset=${target}&${applied.value}`)
-  if (page.total > 0 && target >= page.total) return load(Math.floor((page.total - 1) / pageSize) * pageSize)
+  if (target > 0 && typeof page.total === 'number' && target >= page.total) return load(Math.max(0, Math.ceil(page.total / pageSize) - 1) * pageSize)
   rows.value = page.items
   total.value = page.total
   next.value = page.siguiente_offset
