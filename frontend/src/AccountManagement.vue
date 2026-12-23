@@ -124,9 +124,9 @@ async function load(target = 0) {
     if (response.status === 401 || response.status === 403) emit('session-ended')
     if (!response.ok) throw new Error('users')
     const page = await response.json()
-    if (page.total > 0 && target >= page.total) {
+    if (target > 0 && typeof page.total === 'number' && target >= page.total) {
       pending.value = false
-      return load(Math.floor((page.total - 1) / pageSize) * pageSize)
+      return load(Math.max(0, Math.ceil(page.total / pageSize) - 1) * pageSize)
     }
     accounts.value = page.items
     total.value = page.total
