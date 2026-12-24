@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { formatMoney, parseMoney } from './money.js'
 import TablePagination from './TablePagination.vue'
+import MoneyInput from './MoneyInput.vue'
 
 const props = defineProps({ pastoral: { type: Boolean, default: false } })
 const emit = defineEmits(['session-ended'])
@@ -375,13 +376,13 @@ onBeforeUnmount(() => {
             <option value="">Seleccionar destino</option><option v-for="p in destination" :key="p.id" :value="p.id">{{ p.nombre }} · {{ p.documento }}</option>
           </select></label>
         </template>
-        <label v-if="mode === 'registrar'">Importe recibido ({{ catalog.moneda }}) <input v-model.trim="form.monto" inputmode="decimal" placeholder="80.000,00" required></label>
+        <label v-if="mode === 'registrar'">Importe recibido ({{ catalog.moneda }}) <MoneyInput v-model="form.monto" required /></label>
         <div v-else-if="selected" class="payments-selected-amount" aria-live="polite">
           <span>Importe del movimiento seleccionado</span>
           <strong>{{ amount(selected.monto) }} {{ selected.moneda || catalog.moneda }}</strong>
           <small>Se obtiene del registro original. No se puede modificar desde este formulario.</small>
         </div>
-        <label v-if="mode === 'corregir'">Monto corregido <input v-model.trim="form.nuevo_monto" inputmode="decimal" placeholder="Nuevo monto"></label>
+        <label v-if="mode === 'corregir'">Monto corregido <MoneyInput v-model="form.nuevo_monto" /></label>
         <template v-if="mode === 'registrar'">
           <label>Precisión de recepción <select v-model="form.precision_recepcion"><option value="EXACT">Fecha y hora conocidas</option>
             <option value="DATE_ONLY">Solo fecha histórica (hora desconocida)</option></select></label>
