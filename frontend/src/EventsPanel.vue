@@ -463,11 +463,39 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
           <span>Página {{ enrollmentPage + 1 }}</span>
           <button class="button" type="button" :disabled="(enrollmentPage + 1) * 10 >= detail.inscripciones.length" @click="enrollmentPage++">Siguiente</button>
         </nav>
-        <form v-if="enrollmentChange.id" class="events-inline-action" @submit.prevent="changeEnrollment">
-          <FormField label="Motivo" required><input v-model="enrollmentChange.motivo" required maxlength="1000"></FormField>
-          <FormField v-if="enrollmentChange.accion === 'ampliar'" label="Horas adicionales" required><input v-model.number="enrollmentChange.horas" type="number" min="1" max="8760" required></FormField>
-          <button class="button button-primary" type="submit">Confirmar {{ enrollmentChange.accion }}</button>
-          <button class="button" type="button" @click="enrollmentChange.id = null">Cerrar</button></form>
+        <form v-if="enrollmentChange.id" class="events-inline-action events-movement-reason" @submit.prevent="changeEnrollment"
+          aria-labelledby="events-movement-title" :aria-busy="busy">
+          <div class="events-movement-header">
+            <span class="events-movement-icon" :class="{ 'events-movement-icon--destructive': enrollmentChange.accion === 'cancelar' }" aria-hidden="true">
+              {{ enrollmentChange.accion === 'cancelar' ? '−' : '+' }}
+            </span>
+            <div><span class="events-movement-eyebrow">MOVIMIENTO DE INSCRIPCIÓN</span>
+              <h4 id="events-movement-title">{{ enrollmentChange.accion === 'cancelar' ? 'Retirar participante' : 'Ampliar plazo de reserva' }}</h4>
+              <p>{{ enrollmentChange.accion === 'cancelar' ? 'Explica por qué se retira a este participante del evento.' : 'Explica por qué se requiere ampliar el plazo del participante.' }}</p>
+            </div>
+          </div>
+          <div class="events-movement-context">
+            <div><span>Participante</span><strong>{{ detail?.inscripciones?.find(item => item.id === enrollmentChange.id)?.nombre || 'Participante seleccionado' }}</strong></div>
+            <div><span>Evento</span><strong>{{ selected?.nombre || detail?.nombre || 'Evento seleccionado' }}</strong></div>
+          </div>
+          <FormField label="Motivo del movimiento" required>
+            <textarea v-model.trim="enrollmentChange.motivo" required rows="4" maxlength="1000"
+              placeholder="Describe los hechos y la justificación de esta operación."></textarea>
+          </FormField>
+          <FormField v-if="enrollmentChange.accion === 'ampliar'" label="Horas adicionales" required>
+            <input v-model.number="enrollmentChange.horas" type="number" min="1" max="8760" required>
+          </FormField>
+          <p v-if="enrollmentChange.accion === 'cancelar'" class="events-movement-warning">
+            Esta acción modifica la inscripción. Comprueba los datos antes de confirmar.
+          </p>
+          <div class="events-movement-actions">
+            <button class="button button-secondary" type="button" :disabled="busy" @click="enrollmentChange.id = null">Cancelar</button>
+            <button class="button" :class="enrollmentChange.accion === 'cancelar' ? 'button-danger' : 'button-primary'"
+              :disabled="busy || !enrollmentChange.motivo.trim()" type="submit">
+              {{ busy ? 'Procesando…' : enrollmentChange.accion === 'cancelar' ? 'Confirmar retiro' : 'Confirmar ampliación' }}
+            </button>
+          </div>
+        </form>
       </section>
     </dialog>
 
@@ -650,7 +678,12 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
       <p v-if="enrollment.integrante_id" class="events-selected-member">Integrante seleccionado ✓</p>
       <p v-if="error" class="minor-modal-error" role="alert">{{ error }}</p>
       <FormField v-if="selectedFundMode === 'variable'" label="Precio individual" required><MoneyInput v-model="enrollment.precio" required /></FormField>
-      <FormField label="Motivo" hint="Obligatorio si inscribes fuera del plazo."><textarea v-model="enrollment.motivo" maxlength="1000"></textarea></FormField>
+      <div class="events-movement-header"><span class="events-movement-icon" aria-hidden="true">+</span><div>
+        <h4>Justificación de la inscripción</h4>
+        <p>Explica por qué se incorpora a esta persona al evento. Es obligatorio cuando se inscribe fuera del plazo.</p></div></div>
+      <FormField label="Motivo de la inscripción" hint="Obligatorio si inscribes fuera del plazo.">
+        <textarea v-model.trim="enrollment.motivo" rows="4" maxlength="1000" placeholder="Describe el motivo de la inscripción…"></textarea>
+      </FormField>
       <div class="member-dialog-actions"><button class="button" type="button" @click="enrollmentDialog.close()">Cancelar</button>
         <button class="button button-primary" type="submit" :disabled="busy">Inscribir</button></div></form></dialog>
 
