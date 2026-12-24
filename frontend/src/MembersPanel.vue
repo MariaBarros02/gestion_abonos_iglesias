@@ -19,6 +19,9 @@ const actionDialog = ref(null)
 const actionStateField = ref(null)
 const catalogs = ref([])
 const policies = ref([])
+const policiesLoaded = ref(false)
+const policyLoadError = ref(false)
+const membersLoadError = ref(false)
 const busy = ref(false)
 const notice = ref('')
 const form = ref(null)
@@ -123,7 +126,14 @@ async function load(target = 0, applyFilters = false) {
   if (applyFilters) {
     applied.value = new URLSearchParams(Object.entries(filters).filter(([, value]) => value !== '')).toString()
   }
-  const page = await request(`${endpoint}?limite=${pageSize}&offset=${target}&${applied.value}`)
+  let page
+  try {
+    page = await request(`${endpoint}?limite=${pageSize}&offset=${target}&${applied.value}`)
+    membersLoadError.value = false
+  } catch (error) {
+    membersLoadError.value = true
+    throw error
+  }
   if (target > 0 && typeof page.total === 'number' && target >= page.total) return load(Math.max(0, Math.ceil(page.total / pageSize) - 1) * pageSize)
   rows.value = page.items
   total.value = page.total
@@ -188,11 +198,27 @@ function submitAction() {
   })
 }
 
-onMounted(() => run(async () => {
-  const [items, versions] = await Promise.all([request(endpoint + '/catalogos'), request('/api/v1/admin/menores/politicas'), load(0, true)])
-  catalogs.value = items
-  policies.value = versions
-}))
+onMounted(async () => {
+  busy.value = true
+  notice.value = ''
+  // Estas solicitudes son independientes: un listado fallido no implica que
+  // no exista una política de privacidad ni impide mostrar catálogos válidos.
+  const [catalogResult, policyResult, membersResult] = await Promise.allSettled([
+    request(endpoint + '/catalogos'),
+    request('/api/v1/admin/menores/politicas'),
+    load(0, true),
+  ])
+  if (catalogResult.status === 'fulfilled') catalogs.value = catalogResult.value
+  else notice.value = 'failedContent'
+  if (policyResult.status === 'fulfilled') {
+    policies.value = policyResult.value
+    policiesLoaded.value = true
+  } else {
+    policyLoadError.value = true
+  }
+  if (membersResult.status === 'rejected') membersLoadError.value = true
+  busy.value = false
+})
 </script>
 
 <template>
@@ -203,8 +229,10 @@ onMounted(() => run(async () => {
         <button v-if="pastoral" class="button button-secondary member-export-trigger" type="button" :disabled="busy" @click="openExport"><span aria-hidden="true">↓</span> {{ t('exportMembers') }}</button>
       </div>
     </div>
-    <ActionNotice v-if="!busy && !policies.length" code="currentPolicyRequired">{{ t('currentPolicyRequired') }}</ActionNotice>
-    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
+    <ActionNotice v-if="!busy && policyLoadError" code="failedContent">No se pudo consultar la política de privacidad. Intenta nuevamente.</ActionNotice>
+    <ActionNotice v-else-if="!busy && policiesLoaded && !policies.length" code="currentPolicyRequired">{{ t('currentPolicyRequired') }}</ActionNotice>
+    <ActionNotice v-if="!busy && membersLoadError" code="failedContent">No se pudo consultar el listado de integrantes. Intenta nuevamente.</ActionNotice>
+    <ActionNotice v-if="notice && !membersLoadError" :code="notice">{{ t(notice) }}</ActionNotice>
     <dialog ref="memberDialog" class="member-dialog" @close="form = null" @cancel="form = null">
       <form v-if="form" class="space-y-3 access-card" @submit.prevent="save">
       <div class="member-dialog-heading"><h3>{{ t(form.id ? 'edit' : 'addMember') }}</h3>
