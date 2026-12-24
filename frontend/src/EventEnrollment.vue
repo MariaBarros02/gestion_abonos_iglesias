@@ -127,10 +127,6 @@ onUnmounted(() => {
               <p class="enrollment-overline">CONOCE MÁS</p>
               <h2 id="enrollment-about-heading">Acerca de este evento</h2>
               <p class="enrollment-description">{{ event.descripcion?.trim() || 'Próximamente compartiremos más detalles sobre este encuentro. Consulta las condiciones de inscripción y confirma tu participación.' }}</p>
-              <div v-if="event.recaudo" class="enrollment-fund-description">
-                <h3>Sobre el recaudo: {{ event.recaudo }}</h3>
-                <p>{{ event.recaudo_descripcion?.trim() || 'Este evento tiene un recaudo asociado. Consulta el precio y la política de reserva antes de continuar.' }}</p>
-              </div>
             </section>
           </div>
           <section class="enrollment-form-card" aria-labelledby="enrollment-form-heading">
