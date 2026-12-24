@@ -136,7 +136,8 @@ async function previewFile() {
       ? 'El archivo contiene errores. No se han importado registros.'
       : result.advertencias
         ? 'Revisa las advertencias y justifica su aceptación antes de confirmar.'
-        : 'Validación completada. Revisa las filas y confirma la importación.', result.errores ? 'error' : 'success')
+        : 'Validación completada. Revisa las filas y confirma la importación.',
+      result.errores ? 'error' : result.advertencias ? 'warning' : 'success')
   } catch (error) {
     previews[type] = null
     reasons[type] = {}
