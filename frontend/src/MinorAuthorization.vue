@@ -164,7 +164,85 @@ onMounted(() => run(async () => {
       <span class="admin-info-banner-icon" aria-hidden="true">♧</span>
       <div><h2>{{ t('minorAuthorization') }}</h2><p>{{ t('uiMinorBannerLead') }}</p></div>
     </header>
+    <section class="minor-pending-history" aria-labelledby="minor-pending-heading">
+      <div class="minor-list-heading">
+        <h3 id="minor-pending-heading">Autorizaciones pendientes <span class="member-ministry-counter">({{ pendingItems.length }}{{ pendingOffset !== null ? '+' : '' }})</span></h3>
+        <p>Revisa las autorizaciones que requieren validación administrativa. La inscripción por sí sola no implica consentimiento.</p>
+      </div>
+      <p v-if="pendingError" class="minor-modal-error" role="alert">{{ t(pendingError) }}
+        <button class="button button-secondary" type="button" :disabled="loading" @click="listPending()">{{ t('retry') }}</button>
+      </p>
+      <ul v-if="pendingItems.length" class="minor-authorization-cards">
+        <li v-for="item in pendingItems" :key="item.id" class="listing-card minor-approved-card">
+          <div class="minor-approved-card-head">
+            <strong>{{ item.nombre }} · {{ item.edad }}</strong>
+            <span class="account-status account-status--pendiente">{{ t('pending') }}</span>
+          </div>
+          <p>{{ t('representative') }} · {{ item.representante }} ({{ t(relationLabel[item.representante_relacion]) }})</p>
+          <p>{{ t('authorizationDate') }} · {{ dateTime.format(new Date(item.autorizada)) }}</p>
+          <button class="button button-secondary" type="button" :disabled="loading" @click="openReview(item)">{{ t('reviewMinor') }}</button>
+        </li>
+      </ul>
+      <p v-else-if="!loading && !pendingError" class="admin-empty-state">No hay autorizaciones pendientes.</p>
+      <button v-if="pendingItems.length && pendingOffset !== null" type="button" class="button button-secondary"
+        :disabled="loading" @click="listPending(false)">{{ t('more') }}</button>
+    </section>
+
+    <dialog ref="reviewDialog" class="member-dialog minor-review-dialog" aria-labelledby="minor-review-title"
+      @close="selected = null" @cancel="loading && $event.preventDefault()">
+      <form v-if="selected" class="access-card space-y-3" @submit.prevent="validateReview">
+        <div class="member-dialog-heading">
+          <h3 id="minor-review-title">{{ t('reviewMinor') }} · {{ selected.nombre }}</h3>
+          <button type="button" class="button button-secondary" :disabled="loading" :aria-label="t('cancel')" @click="closeReview">×</button>
+        </div>
+        <p v-if="formError" class="minor-modal-error" role="alert">{{ t(formError) }}</p>
+        <p>{{ t('representative') }}: {{ selected.representante }}</p>
+        <label>{{ t('result') }}
+          <select v-model="review.resultado" class="language-select block" :disabled="loading">
+            <option value="aprobado">{{ t('approveActivate') }}</option>
+            <option value="rechazado">{{ t('reject') }}</option>
+          </select>
+        </label>
+        <label v-if="review.resultado === 'rechazado'">{{ t('rejectionReason') }}
+          <textarea v-model.trim="review.motivo_rechazo" rows="3" maxlength="4000" required></textarea>
+        </label>
+        <template v-else>
+          <label class="minor-consent-check"><input v-model="review.comprobada_representacion" type="checkbox" required>
+            <span>{{ t('verifiedRepresentative') }}</span></label>
+          <label class="minor-consent-check"><input v-model="review.comprobada_autorizacion" type="checkbox" required>
+            <span>{{ t('verifiedConsent') }}</span></label>
+        </template>
+        <div class="member-dialog-actions">
+          <button class="button button-secondary" type="button" :disabled="loading" @click="closeReview">{{ t('cancel') }}</button>
+          <button class="button button-primary" type="submit"
+            :disabled="loading || (review.resultado === 'aprobado' && (!review.comprobada_representacion || !review.comprobada_autorizacion))">{{ t('save') }}</button>
+        </div>
+      </form>
+    </dialog>
+
+    <section class="minor-authorizations-approved" aria-labelledby="minor-approved-heading">
     <ActionNotice v-if="feedback" :code="feedback">{{ t(feedback) }}</ActionNotice>
+
+    <div class="minor-list-heading minor-list-heading--with-action">
+      <div><h3 id="minor-approved-heading">{{ t('uiMinorApprovedTitle') }}</h3><p>{{ t('uiMinorApprovedHelp') }}</p></div>
+      <button class="button button-primary" type="button" :disabled="loading || !policies.length || !documentTypes.length"
+        @click="openRegistration">{{ t('minorIntake') }}</button>
+    </div>
+
+
+      <ul v-if="approved.length" class="minor-authorization-cards">
+        <li v-for="item in approved" :key="item.id" class="listing-card minor-approved-card">
+          <div class="minor-approved-card-head"><strong>{{ item.nombre }} · {{ item.edad }}</strong>
+            <span class="minor-approved-badge">{{ t('uiMinorApprovedBadge') }}</span></div>
+          <p>{{ t('representative') }} · {{ item.representante }} ({{ t(relationLabel[item.representante_relacion]) }})</p>
+          <p>{{ t('authorizationDate') }} · {{ dateTime.format(new Date(item.autorizada)) }}</p>
+        </li>
+      </ul>
+      <p v-else-if="!loading" class="admin-empty-state">{{ t('uiMinorNoApproved') }}</p>
+      <button v-if="approved.length && approvedOffset !== null" type="button" class="button button-secondary"
+        :disabled="loading" @click="run(() => listApproved(false))">{{ t('more') }}</button>
+    </section>
+
     <dialog ref="registerDialog" class="member-dialog minor-registration-dialog" aria-labelledby="minor-registration-title"
       @cancel="loading && $event.preventDefault()" @close="restoreRegistrationFocus">
 <form class="access-card minor-registration-form space-y-3" @submit.prevent="register">
@@ -225,82 +303,6 @@ onMounted(() => run(async () => {
     </form>
     </dialog>
 
-    <section class="minor-pending-history" aria-labelledby="minor-pending-heading">
-      <div class="minor-list-heading">
-        <h3 id="minor-pending-heading">Autorizaciones pendientes <span class="member-ministry-counter">({{ pendingItems.length }}{{ pendingOffset !== null ? '+' : '' }})</span></h3>
-        <p>Revisa las autorizaciones que requieren validación administrativa. La inscripción por sí sola no implica consentimiento.</p>
-      </div>
-      <p v-if="pendingError" class="minor-modal-error" role="alert">{{ t(pendingError) }}
-        <button class="button button-secondary" type="button" :disabled="loading" @click="listPending()">{{ t('retry') }}</button>
-      </p>
-      <ul v-if="pendingItems.length" class="minor-authorization-cards">
-        <li v-for="item in pendingItems" :key="item.id" class="listing-card minor-approved-card">
-          <div class="minor-approved-card-head">
-            <strong>{{ item.nombre }} · {{ item.edad }}</strong>
-            <span class="account-status account-status--pendiente">{{ t('pending') }}</span>
-          </div>
-          <p>{{ t('representative') }} · {{ item.representante }} ({{ t(relationLabel[item.representante_relacion]) }})</p>
-          <p>{{ t('authorizationDate') }} · {{ dateTime.format(new Date(item.autorizada)) }}</p>
-          <button class="button button-secondary" type="button" :disabled="loading" @click="openReview(item)">{{ t('reviewMinor') }}</button>
-        </li>
-      </ul>
-      <p v-else-if="!loading && !pendingError" class="admin-empty-state">No hay autorizaciones pendientes.</p>
-      <button v-if="pendingItems.length && pendingOffset !== null" type="button" class="button button-secondary"
-        :disabled="loading" @click="listPending(false)">{{ t('more') }}</button>
-    </section>
-
-    <dialog ref="reviewDialog" class="member-dialog minor-review-dialog" aria-labelledby="minor-review-title"
-      @close="selected = null" @cancel="loading && $event.preventDefault()">
-      <form v-if="selected" class="access-card space-y-3" @submit.prevent="validateReview">
-        <div class="member-dialog-heading">
-          <h3 id="minor-review-title">{{ t('reviewMinor') }} · {{ selected.nombre }}</h3>
-          <button type="button" class="button button-secondary" :disabled="loading" :aria-label="t('cancel')" @click="closeReview">×</button>
-        </div>
-        <p v-if="formError" class="minor-modal-error" role="alert">{{ t(formError) }}</p>
-        <p>{{ t('representative') }}: {{ selected.representante }}</p>
-        <label>{{ t('result') }}
-          <select v-model="review.resultado" class="language-select block" :disabled="loading">
-            <option value="aprobado">{{ t('approveActivate') }}</option>
-            <option value="rechazado">{{ t('reject') }}</option>
-          </select>
-        </label>
-        <label v-if="review.resultado === 'rechazado'">{{ t('rejectionReason') }}
-          <textarea v-model.trim="review.motivo_rechazo" rows="3" maxlength="4000" required></textarea>
-        </label>
-        <template v-else>
-          <label class="minor-consent-check"><input v-model="review.comprobada_representacion" type="checkbox" required>
-            <span>{{ t('verifiedRepresentative') }}</span></label>
-          <label class="minor-consent-check"><input v-model="review.comprobada_autorizacion" type="checkbox" required>
-            <span>{{ t('verifiedConsent') }}</span></label>
-        </template>
-        <div class="member-dialog-actions">
-          <button class="button button-secondary" type="button" :disabled="loading" @click="closeReview">{{ t('cancel') }}</button>
-          <button class="button button-primary" type="submit"
-            :disabled="loading || (review.resultado === 'aprobado' && (!review.comprobada_representacion || !review.comprobada_autorizacion))">{{ t('save') }}</button>
-        </div>
-      </form>
-    </dialog>
-
-    <section class="minor-authorizations-approved" aria-labelledby="minor-approved-heading">
-    <div class="minor-list-heading minor-list-heading--with-action">
-      <div><h3 id="minor-approved-heading">{{ t('uiMinorApprovedTitle') }}</h3><p>{{ t('uiMinorApprovedHelp') }}</p></div>
-      <button class="button button-primary" type="button" :disabled="loading || !policies.length || !documentTypes.length"
-        @click="openRegistration">{{ t('minorIntake') }}</button>
-    </div>
-
-
-      <ul v-if="approved.length" class="minor-authorization-cards">
-        <li v-for="item in approved" :key="item.id" class="listing-card minor-approved-card">
-          <div class="minor-approved-card-head"><strong>{{ item.nombre }} · {{ item.edad }}</strong>
-            <span class="minor-approved-badge">{{ t('uiMinorApprovedBadge') }}</span></div>
-          <p>{{ t('representative') }} · {{ item.representante }} ({{ t(relationLabel[item.representante_relacion]) }})</p>
-          <p>{{ t('authorizationDate') }} · {{ dateTime.format(new Date(item.autorizada)) }}</p>
-        </li>
-      </ul>
-      <p v-else-if="!loading" class="admin-empty-state">{{ t('uiMinorNoApproved') }}</p>
-      <button v-if="approved.length && approvedOffset !== null" type="button" class="button button-secondary"
-        :disabled="loading" @click="run(() => listApproved(false))">{{ t('more') }}</button>
-    </section>
 
   </section>
 </template>
