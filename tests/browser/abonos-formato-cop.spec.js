@@ -19,11 +19,17 @@ test('Abonos: registra y corrige con formato visual COP manteniendo la entrada e
   await page.route('**/api/v1/admin/abonos/movimientos?*', route => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ total: 1, items: [{
-      id: 30, participante_id: 3, beneficiario: 'Integrante prueba', recaudo: 'Recaudo prueba',
+      id: 30, participante_id: 3, beneficiario: 'Integrante prueba', recaudo: 'Recaudo prueba con un nombre extremadamente largo que debe mostrarse completo y ocupar varias líneas sin quedar truncado',
       monto: '120000.00', moneda: 'COP', tipo: 'abono', recepcion_original: '2026-12-20T13:00:00Z',
     }] }),
   }))
   await page.goto('/admin/abonos?lang=es')
+  await expect(page.getByText('Movimientos registrados', { exact: true })).toHaveCount(0)
+  await expect(page.locator('.payments-result-count')).toHaveCount(0)
+  const fundCell = page.locator('.payments-movements-table tbody tr:first-child td:nth-child(3)')
+  await expect(fundCell).toContainText('mostrarse completo')
+  await expect(fundCell).toHaveCSS('white-space', 'normal')
+  await expect(fundCell).toHaveCSS('overflow-wrap', 'anywhere')
   await page.getByRole('button', { name: 'Gestionar abonos' }).click()
   const dialog = page.locator('.payments-dialog')
   const amount = dialog.locator('.money-control input')
