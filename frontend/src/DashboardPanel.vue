@@ -6,6 +6,7 @@ import { cop, periodOptions, periodRange, ratio, shortDate } from './analytics.j
 const emit = defineEmits(['session-ended'])
 const section = ref('resumen')
 const period = ref('este_mes')
+const zone = ref('America/Bogota')
 const range = ref(periodRange('este_mes'))
 const loading = ref(false)
 const failed = ref('')
@@ -73,14 +74,20 @@ async function load() {
     }
     if (!response.ok) throw new Error('No se pudieron consultar los indicadores.')
     const result = await response.json()
-    if (current === sequence) data.value = result
+    if (current === sequence) {
+      data.value = result
+      if (result.zona && result.zona !== zone.value) {
+        zone.value = result.zona
+        if (period.value !== 'personalizado') range.value = periodRange(period.value, new Date(), zone.value)
+      }
+    }
   } catch (e) {
     if (current === sequence) failed.value = e.message
   } finally {
     if (current === sequence) loading.value = false
   }
 }
-watch(period, value => { if (value !== 'personalizado') range.value = periodRange(value) })
+watch(period, value => { if (value !== 'personalizado') range.value = periodRange(value, new Date(), zone.value) })
 watch(range, () => load(), { deep: true })
 onMounted(load)
 </script>
