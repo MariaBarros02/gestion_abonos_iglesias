@@ -6,6 +6,8 @@ import MembersPanel from './MembersPanel.vue'
 import PaymentsPanel from './PaymentsPanel.vue'
 import ImportsPanel from './ImportsPanel.vue'
 import PastoralPanel from './PastoralPanel.vue'
+import DashboardPanel from './DashboardPanel.vue'
+import ReportsPanel from './ReportsPanel.vue'
 import TechnicalPanel from './TechnicalPanel.vue'
 import { ADMIN_PAGES, pageFor } from './adminRoutes.js'
 import { resetViewPosition } from './navigationScroll.js'
@@ -40,6 +42,7 @@ const navigationGroups = computed(() => {
   const role = session.value?.rol
   if (role === 'tecnico') return [{ key: 'technical', label: 'navTechnical', pages: pages.value }]
   const groups = [
+    { key: 'overview', label: 'Resumen', matches: page => ['dashboard', 'reports'].includes(page.module) },
     { key: 'people', label: 'navPeople', matches: page => ['members', 'minors'].includes(page.module) || page.tab === 'usuarios' },
     { key: 'institution', label: 'navInstitution', matches: page => ['politicas-privacidad', 'institucion', 'auditoria'].includes(page.tab) },
     { key: 'activity', label: 'navActivity', matches: page => ['eventos', 'codigos'].includes(page.tab) || ['payments', 'imports'].includes(page.module) },
@@ -217,7 +220,7 @@ defineExpose({ signOut })
           <button type="button" class="workspace-nav-heading" :aria-expanded="expandedGroup === group.key"
             :aria-controls="`workspace-nav-${group.key}`"
             @click="expandedGroup = expandedGroup === group.key ? '' : group.key">
-            {{ t(group.label) }} <span aria-hidden="true">{{ expandedGroup === group.key ? '−' : '+' }}</span>
+            {{ group.key === 'overview' ? group.label : t(group.label) }} <span aria-hidden="true">{{ expandedGroup === group.key ? '−' : '+' }}</span>
           </button>
           <div :id="`workspace-nav-${group.key}`" class="workspace-nav-body"
             :class="{ 'workspace-nav-body--open': expandedGroup === group.key }"
@@ -225,7 +228,7 @@ defineExpose({ signOut })
             <div class="workspace-nav-links">
               <a v-for="page in group.pages" :key="page.path" :href="`${page.path}${routeQuery}`"
                 :aria-current="activePage.path === page.path ? 'page' : undefined"
-                @click.prevent="navigate(page.path)"><span>{{ page.module === 'payments' ? 'Abonos' : page.module === 'imports' ? 'Importaciones' : t(page.label) }}</span></a>
+                @click.prevent="navigate(page.path)"><span>{{ ['dashboard', 'reports'].includes(page.module) ? page.label : page.module === 'payments' ? 'Abonos' : page.module === 'imports' ? 'Importaciones' : t(page.label) }}</span></a>
             </div>
           </div>
         </section>
@@ -255,7 +258,7 @@ defineExpose({ signOut })
       </form>
     </dialog>
     <h1 v-if="!session">{{ t('admin') }}</h1>
-    <h1 v-else class="sr-only">{{ activePage.module === 'payments' ? 'Abonos' : t(activePage.label) }}</h1>
+    <h1 v-else class="sr-only">{{ ['dashboard', 'reports'].includes(activePage.module) ? activePage.label : activePage.module === 'payments' ? 'Abonos' : t(activePage.label) }}</h1>
     <ActionNotice v-if="changeComplete" code="passwordSaved">{{ t('passwordSaved') }}</ActionNotice>
     <ActionNotice v-if="error" :code="error">{{ t(error) }}</ActionNotice>
     <div v-if="!session" class="info-panel access-card">
@@ -279,7 +282,13 @@ defineExpose({ signOut })
         </button>
       </form>
     </div>
-    <section v-if="session && activePage.module === 'members'" class="workspace-section">
+    <section v-if="session && activePage.module === 'dashboard'" class="workspace-section">
+      <DashboardPanel @session-ended="endSession" />
+    </section>
+    <section v-else-if="session && activePage.module === 'reports'" class="workspace-section">
+      <ReportsPanel :pastoral="session.rol === 'pastoral'" @session-ended="endSession" />
+    </section>
+    <section v-else-if="session && activePage.module === 'members'" class="workspace-section">
       <MembersPanel :pastoral="session.rol === 'pastoral'" @session-ended="endSession" />
     </section>
     <section v-else-if="session && activePage.module === 'payments'" class="workspace-section">
