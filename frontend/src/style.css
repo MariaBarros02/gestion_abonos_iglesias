@@ -1216,11 +1216,7 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
 .imports-flow-head h3 { color: var(--brand-primary); font-size: clamp(1.3rem,2.2vw,1.7rem); font-weight: 820; margin: .35rem 0; letter-spacing: -.02em; }
 .imports-flow-head p { font-size: .9rem; color: var(--muted); line-height: 1.6; }
 .imports-flow-badge { font-size: .74rem; font-weight: 780; padding: .35rem .8rem; border-radius: 99px; color: #236553; background: #e7f6ee; white-space: nowrap; }
-.imports-steps { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .7rem; margin: 1.3rem 0 1.4rem; }
-.imports-steps > div { display: flex; align-items: center; gap: .65rem; padding: .8rem .9rem; border: 1px solid #d9e8e1; background: #f7faf8; border-radius: .7rem; color: #355d53; font-size: .83rem; }
-.imports-steps > div span { display: grid; place-items: center; width: 2rem; height: 2rem; flex: none; border-radius: .6rem; background: #e2f2ea; color: var(--brand-secondary); font-size: .72rem; font-weight: 830; }
-.imports-steps strong { font-weight: 750; }
-.imports-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
+.imports-grid { margin-top: 1rem; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 1rem; }
 .imports-card { min-width: 0; padding: clamp(1rem,2.4vw,1.5rem); border: 1px solid #dce8e2; border-radius: .9rem; background: #fafdfb; }
 .imports-card-heading { display: flex; align-items: start; gap: .8rem; }
 .imports-icon { display: grid; place-items: center; flex: 0 0 2.35rem; width: 2.35rem; height: 2.35rem; border-radius: .65rem; background: #e0f1e9; color: var(--brand-secondary); font-size: 1.35rem; font-weight: 800; }
@@ -1236,12 +1232,6 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
 .imports-file-drop small { font-size: .75rem; color: #5a7773; }
 .imports-file-icon { font-size: 1.7rem; color: var(--brand-secondary); }
 .imports-validate { margin-top: .9rem; width: 100%; min-height: 2.8rem; border-radius: .65rem; font-weight: 780; }
-.imports-notice { display: flex; align-items: center; gap: .7rem; border: 1px solid #badacc; border-radius: .8rem; padding: .9rem 1rem; color: #1c6147; background: #ecf8f1; }
-.imports-notice > span { display: grid; place-items: center; flex: none; width: 1.6rem; height: 1.6rem; border-radius: 50%; background: #c9eeda; font-weight: 800; }
-.imports-notice > p { flex: 1; line-height: 1.55; font-size: .87rem; }
-.imports-notice > button { border: 0; color: inherit; font-size: 1.35rem; background: transparent; cursor: pointer; min-width: 2rem; min-height: 2rem; }
-.imports-notice--error { background: #fff1ec; border-color: #f1c9bf; color: #8b332b; }
-.imports-notice--error > span { background: #f9dcd1; }
 .imports-preview { margin-top: 1.5rem; padding-top: 1.5rem; border-top: 1px solid #dce8e2; }
 .imports-preview-header { display: flex; justify-content: space-between; align-items: start; flex-wrap: wrap; gap: .7rem 1.3rem; margin-bottom: 1rem; }
 .imports-preview-header h4 { margin: .3rem 0; color: var(--brand-primary); font-size: 1.16rem; font-weight: 810; }
@@ -1287,9 +1277,6 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   .imports-content { padding: 1rem; }
   .imports-tabs { gap: .35rem; }
   .imports-tabs button { padding: .55rem .35rem; gap: .4rem; }
-  .imports-steps { gap: .3rem; }
-  .imports-steps > div { flex-direction: column; text-align: center; gap: .3rem; padding: .6rem .3rem; font-size: .74rem; }
-  .imports-steps > div span { width: 1.65rem; height: 1.65rem; }
   .imports-row-main { flex-wrap: wrap; gap: .35rem .75rem; }
   .imports-row-description { flex: 1 1 70%; }
   .imports-status { margin-left: auto; }
@@ -1674,3 +1661,11 @@ body, .workspace-shell { background: var(--page-bg); }
 .minor-authorizations-approved { padding: clamp(.85rem, 2vw, 1.25rem); border: 1px solid var(--line); border-radius: .8rem; background: var(--surface); }
 .minor-pending-history { border-left: 3px solid #D97706; }
 .minor-authorizations-approved { border-left: 3px solid var(--brand-primary); }
+
+/* Extensiones del aviso global compartido: no dependen del tema institucional. */
+.action-notice--info { background: #eaf4fd; border-color: #8cb8dd; color: #194e78; }
+.action-notice--info .action-notice-icon::after { content: 'i'; }
+.action-notice-text { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.action-notice-close { display: inline-grid; place-items: center; align-self: flex-start; flex: 0 0 2rem; min-width: 2rem; min-height: 2rem; padding: 0; border: 0; border-radius: .35rem; background: transparent; color: inherit; font-size: 1.35rem; line-height: 1; cursor: pointer; }
+.action-notice-close:hover { background: #00000012; }
+.action-notice-close:focus-visible { outline: 3px solid currentColor; outline-offset: 2px; }
