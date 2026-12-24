@@ -73,6 +73,14 @@ def dashboard(request: Request, desde: date, hasta: date):
         ).fetchone()[0]
     return response_json(result)
 
+@router.get("/reportes/metadatos")
+def report_metadata(request: Request):
+    session = require_roles(request, "pastoral", "operador")
+    with psycopg.connect(**request.app.state.database) as connection:
+        return connection.execute(
+            "SELECT acceso.metadatos_reporte(%s)", (session.huella,)
+        ).fetchone()[0]
+
 @router.get("/reportes")
 def reports(
     request: Request, tipo: str, desde: date, hasta: date,
