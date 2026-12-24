@@ -310,7 +310,7 @@ onBeforeUnmount(() => {
       </div>
       <TablePagination :offset="page * pageSize" :page-size="pageSize" :total="total"
         :visible-count="rows.length" :busy="loadingMovements" pagination-label="Páginas de movimientos"
-        @page="changePage($event / pageSize)" />   </section>
+        @page="changePage" />   </section>
     <section v-if="pastoral" class="info-panel access-card payments-surplus">
       <div class="events-heading">
         <div><h3>Excedentes asociados</h3></div>
