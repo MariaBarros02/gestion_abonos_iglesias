@@ -177,6 +177,8 @@ test('Códigos: panel responsivo y estados sin alterar funcionalidades', async (
   await expect(page.locator('.codes-hero')).toBeVisible()
   await expect(page.getByRole('heading', { name: 'Crear código' })).toBeVisible()
   await expect(page.locator('.codes-card')).toHaveCount(2)
+  await expect(page.locator('.codes-card-info strong').first()).not.toContainText(/enero|January|miércoles|Wednesday/)
+  await expect(page.locator('.codes-card-info strong').first()).toContainText(/\d{1,2}\/\d{1,2}\/\d{4}/)
   await expect(page.locator('.codes-status--activo')).toHaveCount(1)
   await expect(page.locator('.codes-status--revocado')).toHaveCount(1)
   await page.locator('.codes-card').first().getByRole('button', { name: /Ver código/ }).click()
