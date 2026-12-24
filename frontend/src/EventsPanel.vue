@@ -231,24 +231,33 @@ function addStage() {
   form.value.fondo.etapas.push({ id: null, nombre: '', inicio: '', fin: '', precio: '', motivo: '', dirty: true })
 }
 async function openEvent(item = null) {
+  if (eventDialog.value?.open) return
   error.value = ''
   wizardError.value = ''
   wizardStep.value = 0
   furthestStep.value = 0
-  let fund = null
-  if (item?.tipo === 'recaudo') {
-    try { fund = await api(`recaudos/${item.id}`) }
-    catch (e) { error.value = e.message; return }
+  if (item?.tipo === 'evento' && ['cancelado', 'archivado'].includes(item.estado)) {
+    error.value = 'Este evento no admite modificaciones por su estado actual.'
+    return
   }
-  if (item?.tipo === 'evento' && item.recaudo_id) {
-    try { fund = await api(`recaudos/${item.recaudo_id}`) }
-    catch (e) { error.value = e.message; return }
+  let fund = null
+  let eventDetail = null
+  try {
+    if (item?.tipo === 'recaudo') fund = await api(`recaudos/${item.id}`)
+    if (item?.tipo === 'evento') {
+      eventDetail = selected.value?.id === item.id && detail.value
+        ? detail.value : await api(`eventos/${item.id}`)
+      if (item.recaudo_id) fund = await api(`recaudos/${item.recaudo_id}`)
+    }
+  } catch (e) {
+    error.value = `No fue posible cargar la información necesaria para editar. No se ha modificado el evento. ${e.message}`
+    return
   }
   if (fund?.participantes?.length) rememberMembers(fund.participantes.map(person => ({ id: person.integrante_id, label: person.nombre })))
   form.value = item ? {
     ...item, tipo: item.tipo || 'evento', inicio: localDate(item.inicio), fin: localDate(item.fin),
     inscripcion_inicio: localDate(item.inscripcion_inicio), inscripcion_fin: localDate(item.inscripcion_fin),
-    elegibles: [...(item.tipo === 'recaudo' ? (fund?.objetivo?.elegibles || []) : (detail.value?.elegibles || []))],
+    elegibles: [...(item.tipo === 'recaudo' ? (fund?.objetivo?.elegibles || []) : (eventDetail?.elegibles || []))],
     inscritos_iniciales: [], precios: {}, generos: [...(item.tipo === 'recaudo' ? (fund?.objetivo?.generos || []) : (item.generos || []))],
     edad_min: item.tipo === 'recaudo' ? (fund?.objetivo?.edad_min ?? '') : (item.edad_min ?? ''),
     edad_max: item.tipo === 'recaudo' ? (fund?.objetivo?.edad_max ?? '') : (item.edad_max ?? ''),
@@ -262,8 +271,12 @@ async function openEvent(item = null) {
     publicado: false, autoinscripcion: false, seleccion_individual: false, financiacion: 'gratis',
     fondo: fundFields(),
   }
-  eventDialog.value?.showModal()
+  // Cerrar el diálogo de detalle antes de abrir el editor: evita dos modales
+  // apilados y mantiene el editor en el nivel modal superior del navegador.
   await nextTick()
+  if (detailDialog.value?.open) detailDialog.value.close()
+  await nextTick()
+  eventDialog.value?.showModal()
   wizardHeading.value?.focus()
 }
 
@@ -397,7 +410,11 @@ async function choose(event) {
   try {
     selected.value = event
     detail.value = await api(`eventos/${event.id}`)
-    selectedFundMode.value = event.recaudo_id ? (await api(`recaudos/${event.recaudo_id}`)).modalidad : null
+    selectedFundMode.value = null
+    if (event.recaudo_id) {
+      try { selectedFundMode.value = (await api(`recaudos/${event.recaudo_id}`)).modalidad }
+      catch (e) { error.value = `No se pudieron cargar las condiciones financieras del recaudo: ${e.message}` }
+    }
     enrollmentPage.value = 0
     policy.value = { modalidad: detail.value.politica?.modalidad || 'inmediata',
       minimo: detail.value.politica?.minimo || '', horas: detail.value.politica?.horas || '', motivo: '' }
@@ -496,7 +513,7 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
           <div><small>Disponibles</small><strong>{{ selected.disponibles ?? '∞' }}</strong></div></div>
         <p class="events-muted">Los cupos ocupados son las reservas aseguradas y las temporales vigentes. Las demás inscripciones activas aún pueden estar sin cupo asegurado.</p>
         <div class="events-progress" v-if="selected.capacidad"><span :style="{ width: `${Math.min(100, 100 * (Number(selected.asegurados) + Number(selected.temporales)) / selected.capacidad)}%` }"></span></div>
-        <div class="events-actions"><button class="button button-secondary" type="button" :disabled="selected.estado !== 'activo'" @click="enrollmentDialog.showModal()">Inscripción manual</button>
+        <div class="events-actions"><button class="button button-secondary" type="button" :disabled="selected.estado !== 'activo' || (selected.recaudo_id && selectedFundMode == null)" @click="enrollmentDialog.showModal()">Inscripción manual</button>
           <button class="button button-secondary" type="button" :disabled="!['activo', 'borrador'].includes(selected.estado)" @click="policyDialog.showModal()">Política de reserva</button>
           <span class="events-muted">{{ reservationLabels[detail.politica?.modalidad] || 'Inmediata' }}</span></div>
         <div class="data-table-scroll"><table class="data-table"><thead><tr><th>Integrante</th><th>Inscripción</th><th>Cupo</th><th>Pago</th><th>Acciones</th></tr></thead>
