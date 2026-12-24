@@ -62,7 +62,14 @@ BEGIN
  lot:=acceso.previsualizar_lote_importacion(token,'integrantes','integrantes.xlsx',
    'sha-nuevo-integrantes',jsonb_build_array(jsonb_build_object('numero',2,'datos',row_data)),18);
  IF (lot->>'errores')::int<>0 THEN RAISE EXCEPTION 'Fila válida rechazada: %',lot; END IF;
+ IF (acceso.recuperar_vista_previa_importacion(token,'integrantes','sha-nuevo-integrantes')->>'id')::bigint
+    IS DISTINCT FROM (lot->>'id')::bigint THEN
+   RAISE EXCEPTION 'No se recuperó la vista previa propia del archivo';
+ END IF;
  confirmed:=acceso.confirmar_lote_importacion(token,(lot->>'id')::bigint,'{}'::jsonb,18,'America/Bogota');
+ IF acceso.recuperar_vista_previa_importacion(token,'integrantes','sha-nuevo-integrantes') IS NOT NULL THEN
+   RAISE EXCEPTION 'Una importación confirmada no debe recuperarse como vista previa';
+ END IF;
  IF confirmed->>'estado'<>'confirmado' OR NOT EXISTS (
     SELECT 1 FROM iglesia.persona p JOIN iglesia.integrante i ON i.id=p.id
       JOIN iglesia.consentimiento c ON c.integrante_id=i.id
