@@ -45,6 +45,9 @@ test('RF-050/RF-051: descargar plantilla, previsualizar, revisar advertencias y 
 
   await page.goto('/admin/importaciones')
   await expect(page.getByRole('heading', { name: 'Importaciones' })).toBeVisible()
+  await expect(page.locator('.imports-panel')).not.toContainText(/RF-050|RF-051|HU-050|HU-051/)
+  const importLink = page.getByRole('navigation').getByRole('link', { name: /Importaciones/ }).first()
+  await expect(importLink).toHaveAttribute('aria-current', 'page')
   const members = page.getByRole('tab', { name: /Integrantes/ })
   const payments = page.getByRole('tab', { name: /Abonos/ })
   await expect(members).toHaveAttribute('aria-selected', 'true')
