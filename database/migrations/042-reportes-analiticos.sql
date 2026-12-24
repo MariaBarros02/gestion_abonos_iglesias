@@ -4,7 +4,7 @@ SELECT pg_advisory_xact_lock(87102);
 -- p_tipo es lista blanca; jamás interpolar valores del usuario como SQL.
 CREATE OR REPLACE FUNCTION acceso.consultar_reporte_analitico(
  p_huella text, p_tipo text, p_desde date, p_hasta date,
- p_limite integer, p_offset integer)
+ p_limite integer, p_offset integer, p_busqueda text DEFAULT '')
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE consulta text; resultado jsonb; zona text;
 BEGIN
@@ -12,6 +12,7 @@ BEGIN
  THEN RAISE EXCEPTION 'acceso_denegado' USING ERRCODE='42501'; END IF;
  IF p_desde IS NULL OR p_hasta IS NULL OR p_desde>p_hasta OR p_hasta-p_desde>36525
  OR p_limite NOT BETWEEN 1 AND 500 OR p_offset NOT BETWEEN 0 AND 1000000
+ OR length(coalesce(p_busqueda,''))>200
  THEN RAISE EXCEPTION 'parametros_invalidos' USING ERRCODE='22023'; END IF;
  SELECT coalesce(zona_horaria,'America/Bogota') INTO zona FROM iglesia.instancia WHERE id=1;
  IF p_tipo='recaudacion_periodo' THEN
@@ -120,16 +121,21 @@ BEGIN
  consulta := replace(consulta, '''America/Bogota''', quote_literal(zona));
  -- El orden es estable entre páginas; nunca añadir datos identificatorios innecesarios.
  EXECUTE format($fmt$
-  WITH datos AS (%s)
+  WITH datos AS (%s),
+  filtrados AS (
+    SELECT * FROM datos d
+    WHERE nullif(btrim($5::text),'') IS NULL OR
+      lower(to_jsonb(d)::text) LIKE '%%' || lower(btrim($5::text)) || '%%'
+  )
   SELECT jsonb_build_object(
-    'total',(SELECT count(*) FROM datos),
+    'total',(SELECT count(*) FROM filtrados),
     'items',coalesce((SELECT jsonb_agg(to_jsonb(t)-'orden' ORDER BY orden)
-      FROM (SELECT * FROM datos ORDER BY orden LIMIT $3 OFFSET $4) t),'[]'::jsonb))
+      FROM (SELECT * FROM filtrados ORDER BY orden LIMIT $3 OFFSET $4) t),'[]'::jsonb))
  $fmt$,consulta)
- INTO resultado USING p_desde,p_hasta,p_limite,p_offset;
+ INTO resultado USING p_desde,p_hasta,p_limite,p_offset,p_busqueda;
  RETURN resultado;
 END $$;
 
-REVOKE ALL ON FUNCTION acceso.consultar_reporte_analitico(text,text,date,date,integer,integer) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION acceso.consultar_reporte_analitico(text,text,date,date,integer,integer) TO abonos_app;
+REVOKE ALL ON FUNCTION acceso.consultar_reporte_analitico(text,text,date,date,integer,integer,text) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION acceso.consultar_reporte_analitico(text,text,date,date,integer,integer,text) TO abonos_app;
 COMMIT;
