@@ -8,7 +8,9 @@ BEGIN
  IF NOT EXISTS (SELECT 1 FROM acceso.sesion_activa(p_huella) s WHERE s.rol IN ('pastoral','operador'))
  THEN RAISE EXCEPTION 'acceso_denegado' USING ERRCODE='42501'; END IF;
  SELECT jsonb_build_object('nombre',i.nombre,'moneda',i.moneda,'zona',i.zona_horaria,
-  'color',coalesce(i.colores->>'principal','#24476B')) INTO r
+  'color',coalesce(i.colores->>'principal','#24476B'),
+  'categorias',coalesce((SELECT jsonb_agg(jsonb_build_object('id',c.id,'nombre',c.nombre)
+    ORDER BY c.nombre) FROM iglesia.categoria c WHERE c.activo),'[]'::jsonb)) INTO r
  FROM iglesia.instancia i WHERE i.id=1;
  RETURN r;
 END $$;
