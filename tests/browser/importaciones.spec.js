@@ -113,3 +113,34 @@ test('RF-050: errores por fila bloquean confirmación y el archivo puede ser ree
   await expect(page.getByText('Documento duplicado')).toBeVisible()
   await expect(page.getByRole('button', { name: 'Confirmar importación' })).toBeDisabled()
 })
+
+test('Importaciones: recupera validación del mismo archivo después de un error de servicio', async ({ page }) => {
+  await page.route('**/api/v1/auth/sesion', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ id: 18, rol: 'operador', nombre: 'Operador de prueba' }),
+  }))
+  await page.route('**/api/v1/admin/importaciones/catalogos', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ documentos: [], medios: [], recaudos: [], ministerios: [], zona: 'America/Bogota' }),
+  }))
+  let attempts = 0
+  await page.route('**/api/v1/admin/importaciones/integrantes/vista-previa', route => {
+    attempts++
+    return route.fulfill(attempts === 1
+      ? { status: 503, contentType: 'application/json', body: '{"detail":"Servicio temporalmente no disponible"}' }
+      : { status: 200, contentType: 'application/json',
+          body: JSON.stringify({ id: 25, tipo: 'integrantes', errores: 0, advertencias: 0,
+            filas: [{ numero: 2, datos: { nombres: 'Ana', apellidos: 'Prueba', documento: '123' }, errores: [], advertencias: [] }] }) })
+  })
+  await page.goto('/admin/importaciones?lang=es')
+  const upload = { name: 'reintento.xlsx', mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
+    buffer: Buffer.from('archivo de prueba') }
+  await page.locator('input[type=file]').setInputFiles(upload)
+  await page.getByRole('button', { name: 'Validar y previsualizar' }).click()
+  await expect(page.getByText('Servicio temporalmente no disponible')).toBeVisible()
+  await expect(page.getByRole('button', { name: 'Validar y previsualizar' })).toBeEnabled()
+  await page.locator('input[type=file]').setInputFiles(upload)
+  await page.getByRole('button', { name: 'Validar y previsualizar' }).click()
+  await expect(page.getByText('Fila 2')).toBeVisible()
+  expect(attempts).toBe(2)
+})
