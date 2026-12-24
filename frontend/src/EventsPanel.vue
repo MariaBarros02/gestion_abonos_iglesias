@@ -510,6 +510,7 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
         <div class="events-stats"><div><small>Inscripciones activas</small><strong>{{ selected.inscritos }}</strong></div>
           <div><small>Asegurados</small><strong>{{ selected.asegurados }}</strong></div>
           <div><small>Temporales</small><strong>{{ selected.temporales }}</strong></div>
+          <div><small>Cupos ocupados</small><strong>{{ Number(selected.asegurados) + Number(selected.temporales) }}</strong></div>
           <div><small>Disponibles</small><strong>{{ selected.disponibles ?? '∞' }}</strong></div></div>
         <p class="events-muted">Los cupos ocupados son las reservas aseguradas y las temporales vigentes. Las demás inscripciones activas aún pueden estar sin cupo asegurado.</p>
         <div class="events-progress" v-if="selected.capacidad"><span :style="{ width: `${Math.min(100, 100 * (Number(selected.asegurados) + Number(selected.temporales)) / selected.capacidad)}%` }"></span></div>
@@ -522,7 +523,12 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
             <td>
               <div class="events-payment-breakdown" :aria-label="`Pago de ${item.nombre}`">
                 <div><span>Abonado</span><strong>{{ currency(item.abonado) }}</strong></div>
-                <div><span>Valor establecido</span><strong>{{ currency(item.compromiso) }}</strong></div>
+                <div><span>Valor del compromiso</span><strong>{{ item.compromiso == null
+                  ? selectedFundMode === 'escalonado' ? 'Pendiente de adquirir por etapa'
+                    : selectedFundMode === 'voluntario' ? 'Aporte voluntario'
+                    : selectedFundMode === 'variable' ? 'Sin precio individual asignado'
+                    : '—'
+                  : currency(item.compromiso) }}</strong></div>
                 <div><span>Pendiente</span><strong>{{ currency(item.pendiente) }}</strong></div>
                 <small v-if="Number(item.importe_por_conciliar) > 0" class="events-payment-pending-review">
                   {{ currency(item.importe_por_conciliar) }} por conciliar (hora desconocida)
