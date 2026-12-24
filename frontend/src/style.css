@@ -1689,3 +1689,9 @@ body, .workspace-shell { background: var(--page-bg); }
 .events-activity-table .data-table td:last-child .button { white-space: nowrap; flex-shrink: 0; }
 .events-activity-table .data-table th:not(:first-child),
 .events-activity-table .data-table td:not(:first-child) { white-space: nowrap; }
+
+
+/* Selector masivo compartido en el asistente de Eventos/Recaudos. */
+.events-bulk-controls { display: flex; align-items: center; flex-wrap: wrap; gap: .55rem; margin: .6rem 0; }
+.events-bulk-controls [role="status"] { font-size: .85rem; color: var(--ink-muted); font-weight: 650; }
+.events-bulk-controls .button { min-height: 2.5rem; }
