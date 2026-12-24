@@ -1645,3 +1645,9 @@ body, .workspace-shell { background: var(--page-bg); }
 .member-ministry-option:focus-within { outline: 3px solid var(--brand-secondary); outline-offset: 2px; }
 .member-ministry-option--selected { border-color: var(--brand-primary); background: var(--brand-soft); }
 .member-ministry-fieldset:disabled .member-ministry-option { cursor: not-allowed; opacity: .65; }
+
+/* Navegación: iconos visibles en el menú expandido; menú contraído sólo conserva el control. */
+.workspace-nav-links a { display: flex !important; align-items: center; gap: .55rem; min-width: 0; }
+.workspace-nav-entry-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 1.3rem; width: 1.3rem; font-size: 1rem; line-height: 1; }
+.workspace-nav-links a > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.workspace-sidebar--collapsed .workspace-nav-entry-icon { display: none; }
