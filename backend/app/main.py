@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from pydantic import BaseModel
 
 from app.account_lifecycle import router as accounts_router
+from app.analytics import router as analytics_router
 from app.administration import router as admin_router
 from app.auth import router as auth_router
 from app.catalogs import router as catalogs_router
@@ -70,6 +71,7 @@ app.include_router(technical_router)
 app.include_router(institution_router)
 app.include_router(members_router)
 app.include_router(payments_router)
+app.include_router(analytics_router)
 app.include_router(imports_router)
 app.include_router(codes_router)
 app.include_router(events_router)
