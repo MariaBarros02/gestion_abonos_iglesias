@@ -33,7 +33,16 @@ const percentages = computed(() => {
     y: 50 - (Number(item.neto || 0) / max) * 40,
   }))
 })
-const points = computed(() => percentages.value.map(p => `${p.x},${p.y}`).join(' '))
+const showNet = ref(true)
+const showReceived = ref(false)
+const showRefund = ref(false)
+const seriesScale = computed(() => Math.max(1,...timeline.value.flatMap(item =>
+  [item.neto,item.recibido,item.devuelto].map(v => Math.abs(Number(v || 0))))))
+const makePoints = key => percentages.value.map(item =>
+  `${item.x},${50 - (Number(item[key] || 0)/seriesScale.value)*40}`).join(' ')
+const points = computed(() => makePoints('neto'))
+const receivedPoints = computed(() => makePoints('recibido'))
+const refundPoints = computed(() => makePoints('devuelto'))
 const categoryTotal = computed(() => categories.value.reduce((sum, item) => sum + Math.max(0, Number(item.neto || 0)), 0))
 const categoryDonut = computed(() => {
   if (!categoryTotal.value || categories.value.some(item => Number(item.neto) < 0)) return null
@@ -134,12 +143,20 @@ onMounted(load)
             <template v-else>
               <svg class="analytics-line" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Evolución diaria del recaudo neto, disponible en tabla de datos">
                 <line x1="0" y1="50" x2="100" y2="50" stroke="currentColor" opacity=".2" stroke-dasharray="2 2" />
-                <polyline :points="points" fill="none" stroke="var(--brand-primary)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
-                <circle v-for="item in percentages" :key="item.dia" :cx="item.x" :cy="item.y" r=".9" fill="var(--brand-secondary)">
+                <polyline v-if="showNet" :points="points" fill="none" stroke="var(--brand-primary)" stroke-width="1.7" vector-effect="non-scaling-stroke" />
+                <polyline v-if="showReceived" :points="receivedPoints" fill="none" stroke="#15803d" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+                <polyline v-if="showRefund" :points="refundPoints" fill="none" stroke="#b91c1c" stroke-width="1.3" vector-effect="non-scaling-stroke" />
+                <circle v-if="showNet" v-for="item in percentages" :key="item.dia" :cx="item.x"
+                  :cy="50 - Number(item.neto || 0)/seriesScale * 40" r=".9" fill="var(--brand-secondary)">
                   <title>{{ item.dia }}: {{ currency(item.neto) }}</title>
                 </circle>
               </svg>
               <div class="analytics-chart-foot"><span>{{ timeline[0]?.dia }}</span><span>{{ timeline[timeline.length-1]?.dia }}</span></div>
+              <div class="analytics-series" role="group" aria-label="Series financieras">
+                <label><input v-model="showNet" type="checkbox" /><span class="analytics-series-dot analytics-series-net"></span>Recaudo neto</label>
+                <label><input v-model="showReceived" type="checkbox" /><span class="analytics-series-dot analytics-series-received"></span>Abonos recibidos</label>
+                <label><input v-model="showRefund" type="checkbox" /><span class="analytics-series-dot analytics-series-refund"></span>Devoluciones</label>
+              </div>
               <details class="analytics-data-details"><summary>Consultar valores diarios</summary>
                 <div class="analytics-table-scroll"><table><thead><tr><th>Fecha</th><th>Recibido</th><th>Devuelto</th><th>Neto</th></tr></thead>
                 <tbody><tr v-for="item in timeline" :key="item.dia"><td>{{ item.dia }}</td><td>{{ currency(item.recibido || 0) }}</td><td>{{ currency(item.devuelto || 0) }}</td><td>{{ currency(item.neto) }}</td></tr></tbody></table></div>
