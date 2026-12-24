@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onBeforeUnmount, onMounted, reactive, ref, watch } from 'vue'
 import { formatMoney, parseMoney } from './money.js'
+import TablePagination from './TablePagination.vue'
 
 const props = defineProps({ pastoral: { type: Boolean, default: false } })
 const emit = defineEmits(['session-ended'])
@@ -304,15 +305,9 @@ onBeforeUnmount(() => {
         </article>
         <p v-if="!rows.length" class="events-muted" role="status">{{ loadingMovements || pending ? 'Cargando movimientos…' : search.trim() ? 'No se encontraron movimientos que coincidan con la búsqueda' : 'No existen movimientos registrados.' }}</p>
       </div>
-      <nav v-if="total > pageSize" class="payments-pagination" aria-label="Páginas de movimientos">
-        <span>Mostrando {{ firstResult }}–{{ lastResult }} de {{ total }}</span>
-        <div class="payments-pagination-actions">
-          <button type="button" class="button" :disabled="page === 0 || loadingMovements" @click="changePage(page - 1)">Anterior</button>
-          <span>Página {{ page + 1 }} de {{ totalPages }}</span>
-          <button type="button" class="button" :disabled="page + 1 >= totalPages || loadingMovements" @click="changePage(page + 1)">Siguiente</button>
-        </div>
-      </nav>
-    </section>
+      <TablePagination :offset="page * pageSize" :page-size="pageSize" :total="total"
+        :visible-count="rows.length" :busy="loadingMovements" pagination-label="Páginas de movimientos"
+        @page="changePage($event / pageSize)" />   </section>
     <section v-if="pastoral" class="info-panel access-card payments-surplus">
       <div class="events-heading">
         <div><h3>Excedentes asociados</h3></div>
