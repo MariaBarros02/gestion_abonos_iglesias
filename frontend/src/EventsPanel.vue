@@ -413,9 +413,9 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
       <div class="events-actions"><button class="button button-primary" type="button" @click="openEvent()">Crear actividad</button></div></header>
     <ActionNotice v-if="notice" code="saved">{{ notice }}</ActionNotice>
     <ActionNotice v-if="error && !form" code="sessionFailed">{{ error }}</ActionNotice>
-    <div class="info-panel access-card"><DataTable :columns="columns" :rows="events" row-key="clave" :offset="offset" :next="next" :busy="busy"
+    <div class="info-panel access-card events-activity-table"><DataTable :columns="columns" :rows="events" row-key="clave" :offset="offset" :next="next" :busy="busy"
       :page-size="10" empty-label="Todavía no hay eventos ni recaudos. Crea la primera actividad." @page="changePage">
-      <template #nombre="{ row }"><strong>{{ row.nombre }}</strong><small v-if="row.recaudo" class="events-muted">Recaudo: {{ row.recaudo }}</small></template>
+      <template #nombre="{ row }"><strong class="events-name-clamp" :title="row.nombre" :aria-label="row.nombre">{{ row.nombre }}</strong><small v-if="row.recaudo" class="events-muted events-linked-fund" :title="row.recaudo">Recaudo: {{ row.recaudo }}</small></template>
       <template #tipo="{ row }">{{ row.tipo === 'recaudo' ? 'Recaudo' : 'Evento' }}</template>
       <template #fecha="{ row }">{{ dateLabel(row.inicio) }}</template>
       <template #estado="{ row }"><span class="events-badge">{{ statuses[row.estado] }}</span><small v-if="row.publicado" class="events-muted">Publicado</small></template>
@@ -433,10 +433,11 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
             <button v-if="selected.estado === 'activo'" class="button button-secondary" type="button" @click="openAction('finalizado')">Finalizar</button>
             <button v-if="['borrador', 'activo'].includes(selected.estado)" class="button button-danger" type="button" @click="openAction('cancelado')">Cancelar</button>
             <button v-if="['finalizado', 'cancelado'].includes(selected.estado)" class="button button-secondary" type="button" @click="openAction('archivado')">Archivar</button></div></div>
-        <div class="events-stats"><div><small>Inscritos</small><strong>{{ selected.inscritos }}</strong></div>
+        <div class="events-stats"><div><small>Inscripciones activas</small><strong>{{ selected.inscritos }}</strong></div>
           <div><small>Asegurados</small><strong>{{ selected.asegurados }}</strong></div>
           <div><small>Temporales</small><strong>{{ selected.temporales }}</strong></div>
           <div><small>Disponibles</small><strong>{{ selected.disponibles ?? '∞' }}</strong></div></div>
+        <p class="events-muted">Los cupos ocupados son las reservas aseguradas y las temporales vigentes. Las demás inscripciones activas aún pueden estar sin cupo asegurado.</p>
         <div class="events-progress" v-if="selected.capacidad"><span :style="{ width: `${Math.min(100, 100 * (Number(selected.asegurados) + Number(selected.temporales)) / selected.capacidad)}%` }"></span></div>
         <div class="events-actions"><button class="button button-secondary" type="button" :disabled="selected.estado !== 'activo'" @click="enrollmentDialog.showModal()">Inscripción manual</button>
           <button class="button button-secondary" type="button" :disabled="!['activo', 'borrador'].includes(selected.estado)" @click="policyDialog.showModal()">Política de reserva</button>
