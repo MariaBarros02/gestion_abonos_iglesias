@@ -327,6 +327,9 @@ def preview(tipo: str, upload: Upload, request: Request):
     if len(data) > MAX_FILE_BYTES:
         raise HTTPException(413, detail="El archivo supera el límite de tamaño")
     with psycopg.connect(**request.app.state.database) as connection:
+        # Hasta 500 filas: el timeout global de 1 s cancela lotes válidos.
+        # SET LOCAL sólo afecta esta transacción y se restaura automáticamente.
+        connection.execute("SET LOCAL statement_timeout = '15000ms'")
         context = catalogs(connection, session.huella)
         rows = parse_excel(data, tipo, context)
         try:
@@ -369,6 +372,7 @@ def confirm(lote_id: int, body: Confirmation, request: Request):
     session = authorized(request)
     with psycopg.connect(**request.app.state.database) as connection:
         try:
+            connection.execute("SET LOCAL statement_timeout = '15000ms'")
             result = connection.execute(
                 "SELECT acceso.confirmar_lote_importacion(%s,%s,%s,%s,%s)",
                 (session.huella, lote_id, Jsonb(body.advertencias_aceptadas),
