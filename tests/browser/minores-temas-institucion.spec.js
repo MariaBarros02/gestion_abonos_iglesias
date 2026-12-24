@@ -65,7 +65,8 @@ test('menor: registro exige declaración y comprobaciones; muestra autorización
   expect(registered.comprobada_representacion).toBe(true)
   expect(registered.comprobada_autorizacion).toBe(true)
   expect(registered.declaracion).toContain('autorización expresa')
-  await expect(page.locator('.minor-pending-history')).toHaveCount(0)
+  await expect(page.locator('.minor-pending-history')).toBeVisible()
+  await expect(page.locator('.minor-pending-history')).toContainText('No hay autorizaciones pendientes.')
   expect(await page.evaluate(() => document.documentElement.scrollWidth - document.documentElement.clientWidth)).toBeLessThanOrEqual(1)
 })
 
