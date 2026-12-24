@@ -31,7 +31,7 @@ test('usuarios: el correo cambia con el integrante y no retiene el anterior', as
   await expect(email).toHaveValue('ana@example.test')
 })
 
-test('menú: Importaciones tiene nombre expandido e iconos ausentes al colapsar', async ({ page }) => {
+test('menú: Importaciones conserva el nombre y ninguna entrada tiene iconos', async ({ page }) => {
   await page.route('**/api/v1/auth/sesion', route => route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ id: 18, rol: 'operador', nombre: 'Operador de prueba' }),
@@ -44,7 +44,7 @@ test('menú: Importaciones tiene nombre expandido e iconos ausentes al colapsar'
   const nav = page.locator('#workspace-navigation')
   const importLink = nav.getByRole('link', { name: 'Importaciones' })
   await expect(importLink).toBeVisible()
-  await expect(importLink.locator('.workspace-nav-entry-icon')).toBeVisible()
+  await expect(nav.locator('.workspace-nav-entry-icon')).toHaveCount(0)
   await page.getByRole('button', { name: 'Cerrar menú' }).click()
   await expect(nav).toBeHidden()
   await expect(page.locator('.workspace-nav-compact')).toHaveCount(0)
