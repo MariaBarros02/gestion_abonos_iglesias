@@ -16,7 +16,7 @@ test('usuarios: el correo cambia con el integrante y no retiene el anterior', as
     ], siguiente_offset: null }),
   }))
   await page.goto('/admin/pastoral/usuarios?lang=es')
-  const person = page.getByRole('combobox')
+  const person = page.locator('#account-document')
   const email = page.locator('#account-email')
   await person.fill('Ana')
   await page.getByRole('option', { name: /Ana Prueba/ }).click()
