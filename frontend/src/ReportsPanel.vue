@@ -29,6 +29,8 @@ const kind = ref('recaudacion_periodo')
 const period = ref('este_mes')
 const search = ref('')
 let searchTimer
+const zone = ref('America/Bogota')
+const categories = ref([])
 const range = ref(periodRange('este_mes'))
 const pageOffset = ref(0)
 const pageSize = 20
@@ -117,14 +119,27 @@ async function exportExcel() {
   } catch (e) { error.value = e.message }
   finally { downloading.value = false }
 }
-watch(period, value => { if (value !== 'personalizado') range.value = periodRange(value) })
+watch(period, value => { if (value !== 'personalizado') range.value = periodRange(value, new Date(), zone.value) })
 watch([kind, range], () => load(0), { deep: true })
 watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => load(0), 280)
 })
 onUnmounted(() => clearTimeout(searchTimer))
-onMounted(() => load())
+onMounted(async () => {
+  try {
+    const response = await fetch('/api/v1/admin/reportes/metadatos')
+    if (response.ok) {
+      const metadata = await response.json()
+      categories.value = metadata.categorias || []
+      if (metadata.zona && metadata.zona !== zone.value) {
+        zone.value = metadata.zona
+        if (period.value !== 'personalizado') range.value = periodRange(period.value, new Date(), zone.value)
+      }
+    }
+  } catch { /* la consulta principal mantiene su propio manejo de errores */ }
+  await load()
+})
 </script>
 
 <template>
