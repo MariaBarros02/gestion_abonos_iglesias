@@ -106,7 +106,6 @@ test('Eventos: selección masiva recorre todas las páginas y respeta capacidad 
   await wizard.getByRole('button', { name: 'Agregar todos los integrantes' }).click()
   await expect(wizard.locator('.events-bulk-controls [role=status]')).toContainText('115 seleccionados')
   await wizard.getByRole('button', { name: 'Agregar todos los integrantes' }).click()
-  await expect(wizard.locator('.member-picker-chip')).toHaveCount(0).catch(() => {})
   await expect(wizard.locator('.events-bulk-controls [role=status]')).toContainText('115 seleccionados')
   await wizard.getByRole('button', { name: 'Quitar todos' }).click()
   await expect(wizard.locator('.events-bulk-controls [role=status]')).toContainText('0 seleccionados')
