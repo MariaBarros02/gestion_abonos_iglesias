@@ -222,11 +222,15 @@ onMounted(() => run(async () => {
           <option v-for="(label, value) in genders" :key="value" :value="value">{{ t(label) }}</option>
         </select></label>
       </div>
-      <fieldset v-if="ministries.length">
-        <legend>{{ t('ministries') }}</legend>
-        <label v-for="item in ministries.filter((entry) => entry.activo || form.ministerio_ids.includes(entry.id))" :key="item.id" class="me-4">
-          <input v-model="form.ministerio_ids" type="checkbox" class="w-auto! min-h-0!" :value="item.id"> {{ item.nombre }}
-        </label>
+      <fieldset v-if="ministries.length" class="member-ministry-fieldset" :disabled="busy">
+        <legend>{{ t('ministries') }} <span class="member-ministry-counter" aria-live="polite">({{ form.ministerio_ids.length }})</span></legend>
+        <div class="member-ministry-grid">
+          <label v-for="item in ministries.filter((entry) => entry.activo || form.ministerio_ids.includes(entry.id))"
+            :key="item.id" class="member-ministry-option" :class="{ 'member-ministry-option--selected': form.ministerio_ids.includes(item.id) }">
+            <input v-model="form.ministerio_ids" type="checkbox" :value="item.id">
+            <span>{{ item.nombre }}</span>
+          </label>
+        </div>
       </fieldset>
       <template v-if="!form.id">
         <label>{{ t('method') }} <select v-model="form.medio" class="language-select">
