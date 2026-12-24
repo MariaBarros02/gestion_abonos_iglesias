@@ -106,10 +106,10 @@ watch(() => props.activeTab, (tab) => { void selectSection(tab) }, { immediate: 
 
 <template>
   <section class="listing space-y-4" :aria-busy="loading">
-    <h2 v-if="!['eventos', 'usuarios', 'institucion', 'codigos', 'politicas-privacidad'].includes(section)">{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
+    <h2 v-if="!['eventos', 'usuarios', 'institucion', 'codigos', 'politicas-privacidad', 'auditoria'].includes(section)">{{ t(section === 'auditoria' ? 'audit' : section === 'politicas-privacidad' ? 'privacy' : section === 'usuarios' ? 'users' : section === 'institucion' ? 'institution' : section === 'codigos' ? 'codes' : 'publications') }}</h2>
     <p v-if="loading" role="status">{{ t('loading') }}</p>
     <ActionNotice v-else-if="error" :code="error">{{ t(error) }}</ActionNotice>
-    <p v-else-if="!['usuarios', 'institucion', 'codigos', 'auditoria', 'eventos'].includes(section) && !items.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
+    <p v-else-if="!['usuarios', 'institucion', 'codigos', 'auditoria', 'eventos', 'politicas-privacidad'].includes(section) && !items.length" class="admin-empty-state">{{ t('noAdminItems') }}</p>
 
     <AccountManagement v-if="section === 'usuarios'" :account-id="accountId" @session-ended="emit('session-ended')" />
     <InstitutionSettings v-else-if="section === 'institucion'" @session-ended="emit('session-ended')"
