@@ -151,7 +151,7 @@ test('Configuración institucional: secciones visuales y controles conservados',
   await page.locator('input[autocomplete=organization]').fill('Institución editada para prueba')
   await expect(page.getByRole('button', { name: 'Guardar información institucional' })).toBeEnabled()
   await page.getByRole('button', { name: /Violeta espiritual/ }).click()
-  await expect(page.locator('#institution-primary-color')).toHaveValue('#5B21B6')
+  await expect(page.locator('#institution-primary-color')).toHaveValue('#63458A')
   await expect(page.getByRole('button', { name: 'Guardar colores' })).toBeEnabled()
   await page.locator('#institution-primary-color').fill('#1E3A5F')
   await expect(page.getByText('Personalizado', { exact: true })).toBeVisible()
