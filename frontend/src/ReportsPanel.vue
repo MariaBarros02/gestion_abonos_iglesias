@@ -1,5 +1,5 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import ActionNotice from './ActionNotice.vue'
 import DataTable from './DataTable.vue'
 import { cop, periodOptions, periodRange, shortDate } from './analytics.js'
@@ -27,6 +27,8 @@ const groups = [
 const category = ref('financieros')
 const kind = ref('recaudacion_periodo')
 const period = ref('este_mes')
+const search = ref('')
+let searchTimer
 const range = ref(periodRange('este_mes'))
 const pageOffset = ref(0)
 const pageSize = 20
@@ -69,7 +71,7 @@ async function load(offset = 0) {
   try {
     const query = new URLSearchParams({
       tipo:kind.value, desde:range.value.desde,hasta:range.value.hasta,
-      limite:String(pageSize),offset:String(offset),
+      limite:String(pageSize),offset:String(offset),q:search.value.trim(),
     })
     const response = await fetch('/api/v1/admin/reportes?' + query)
     if ([401,403].includes(response.status)) { emit('session-ended'); return }
@@ -95,6 +97,7 @@ async function exportExcel() {
     const query = new URLSearchParams({
       tipo:kind.value, desde:range.value.desde,hasta:range.value.hasta,
       columnas:downloadCols.value.join(','), resumen:String(includeSummary.value),
+      q:search.value.trim(),
     })
     const response = await fetch('/api/v1/admin/reportes/exportar?' + query, {
       headers: { 'X-Abonos-Request': '1' },
@@ -116,6 +119,11 @@ async function exportExcel() {
 }
 watch(period, value => { if (value !== 'personalizado') range.value = periodRange(value) })
 watch([kind, range], () => load(0), { deep: true })
+watch(search, () => {
+  clearTimeout(searchTimer)
+  searchTimer = setTimeout(() => load(0), 280)
+})
+onUnmounted(() => clearTimeout(searchTimer))
 onMounted(() => load())
 </script>
 
@@ -146,6 +154,10 @@ onMounted(() => load())
             <option v-for="[id,label] in section.reports" :key="id" :value="id">{{ label }}</option>
           </select>
         </label>
+        <label for="report-search">Buscar en el reporte
+          <input id="report-search" v-model.trim="search" type="search"
+            maxlength="200" placeholder="Buscar en todos los registros" />
+        </label>
         <button v-if="pastoral && finance" class="button button-primary" type="button"
           :disabled="loading" @click="beginExport">Exportar reporte</button>
       </div>
@@ -167,6 +179,7 @@ onMounted(() => load())
         <h3 id="export-report-title">Exportar reporte</h3>
         <p><strong>{{ title }}</strong> · {{ range.desde }} a {{ range.hasta }}</p>
         <p class="analytics-note">El Excel contendrá todos los registros del reporte, no únicamente la página visible.</p>
+        <p v-if="search" class="analytics-note">Búsqueda aplicada: {{ search }}</p>
         <fieldset class="analytics-export-fields">
           <legend>Columnas que deseas incluir</legend>
           <label v-for="col in columns" :key="col.key">
