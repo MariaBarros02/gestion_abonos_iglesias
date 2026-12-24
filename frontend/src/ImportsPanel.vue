@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, reactive, ref } from 'vue'
 import { resetViewPosition } from './navigationScroll.js'
+import ActionNotice from './ActionNotice.vue'
 
 const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/admin/importaciones'
@@ -18,6 +19,7 @@ const loadingCatalogs = ref(true)
 const catalog = ref(null)
 const message = ref('')
 const messageType = ref('info')
+const notificationId = ref(0)
 const progress = ref('idle')
 const selected = computed(() => tabs.find(tab => tab.id === active.value))
 const preview = computed(() => previews[active.value])
@@ -40,8 +42,11 @@ const fieldLabels = {
 }
 function clearMessage() { message.value = '' }
 function inform(text, kind = 'info') {
+  // Una sola notificación por operación: actualizarla, no apilar duplicados.
+  if (message.value === text && messageType.value === kind) return
   message.value = text
   messageType.value = kind
+  notificationId.value += 1
 }
 async function api(path, opts = {}) {
   const response = await fetch(endpoint + path, {
@@ -196,11 +201,8 @@ onMounted(loadCatalogs)
       <span class="imports-heading-art" aria-hidden="true">↥</span>
     </header>
 
-    <div v-if="message" class="imports-notice" :class="'imports-notice--' + messageType" role="status" aria-live="polite">
-      <span aria-hidden="true">{{ messageType === 'error' ? '!' : messageType === 'success' ? '✓' : 'i' }}</span>
-      <p>{{ message }}</p>
-      <button type="button" aria-label="Cerrar mensaje" @click="clearMessage">×</button>
-    </div>
+    <ActionNotice v-if="message" :key="notificationId" code="importsNotification"
+      :severity="messageType" dismissible @dismiss="clearMessage">{{ message }}</ActionNotice>
 
     <div class="imports-tabs" role="tablist" aria-label="Tipo de importación">
       <button v-for="(tab, index) in tabs" :id="'imports-tab-' + tab.id" :key="tab.id"
@@ -221,12 +223,6 @@ onMounted(loadCatalogs)
           <p>{{ selected.subtitle }} El proceso solo añade registros nuevos.</p>
         </div>
         <span class="imports-flow-badge">Excel .xlsx</span>
-      </div>
-
-      <div class="imports-steps" aria-label="Etapas del proceso">
-        <div><span>01</span><strong>Plantilla</strong></div>
-        <div><span>02</span><strong>Validación</strong></div>
-        <div><span>03</span><strong>Confirmación</strong></div>
       </div>
 
       <div class="imports-grid">
