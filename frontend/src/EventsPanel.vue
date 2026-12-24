@@ -140,6 +140,7 @@ async function allActiveMembers() {
   let pageOffset = 0
   while (pageOffset !== null) {
     const result = await api(`integrantes?limite=50&offset=${pageOffset}&estado=activo`)
+    if (Number(result.total) > 10000) throw new Error('La selección masiva supera el máximo permitido de 10.000 integrantes. Utiliza los filtros o selección individual.')
     found.push(...result.items.filter(item => item.estado === 'activo'))
     if (found.length > 10000) throw new Error('La selección masiva supera el máximo permitido de 10.000 integrantes.')
     pageOffset = result.siguiente_offset
