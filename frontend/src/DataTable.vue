@@ -2,6 +2,8 @@
 import TablePagination from './TablePagination.vue'
 import { t } from './i18n.js'
 
+const emit = defineEmits(['page'])
+
 defineProps({
   columns: { type: Array, required: true },
   rows: { type: Array, required: true },
@@ -31,5 +33,5 @@ defineProps({
     </table>
   </div>
   <TablePagination :offset="offset" :next="next" :total="total" :page-size="pageSize"
-    :visible-count="rows.length" :busy="busy" :pagination-label="paginationLabel" @page="$emit('page', $event)" />
+    :visible-count="rows.length" :busy="busy" :pagination-label="paginationLabel" @page="emit('page', $event)" />
 </template>
