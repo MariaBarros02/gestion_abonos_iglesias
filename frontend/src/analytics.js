@@ -1,4 +1,5 @@
 /** Pure presentation helpers; financial aggregation is exclusively server-side. */
+import { formatMoney } from './money.js'
 const iso = date => date.toISOString().slice(0, 10)
 const day = (date, offset) => new Date(date.getTime() + offset * 86400000)
 const monday = date => day(date, -((date.getUTCDay() + 6) % 7))
@@ -42,6 +43,11 @@ export const periodOptions = [
 ]
 export function cop(amount, currency = 'COP') {
   if (amount === null || amount === undefined || amount === '') return '—'
+  // numeric(18,2): formatear COP como texto evita pérdida de precisión por floats.
+  if (currency === 'COP') {
+    const formatted = formatMoney(String(amount))
+    return formatted ? `$ ${formatted}` : '—'
+  }
   return new Intl.NumberFormat('es-CO', {
     style: 'currency', currency, minimumFractionDigits: 2, maximumFractionDigits: 2,
   }).format(amount)
