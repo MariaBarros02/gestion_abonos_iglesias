@@ -96,11 +96,19 @@ async def validation_error(_request: Request, error: RequestValidationError):
 
 @app.exception_handler(psycopg.Error)
 async def database_error(_request: Request, error: psycopg.Error):
-    logger.warning("Falló una consulta a PostgreSQL (%s).", type(error).__name__)
-    return JSONResponse(
-        status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
-        content={"detail": "Base de datos no disponible."},
-    )
+    # Distinguir desconexiones de fallos de consultas/validación.
+    # No revelar SQL, nombres de tablas ni parámetros al cliente.
+    sqlstate = error.sqlstate or ""
+    logger.error("Error PostgreSQL: tipo=%s sqlstate=%s", type(error).__name__, sqlstate or "unknown")
+    if isinstance(error, (psycopg.OperationalError, psycopg.InterfaceError)) or sqlstate.startswith("08") or sqlstate in {"53300", "57P01", "57P02", "57P03", "57014"}:
+        code, detail = status.HTTP_503_SERVICE_UNAVAILABLE, "Base de datos temporalmente no disponible."
+    elif sqlstate.startswith("23"):
+        code, detail = status.HTTP_409_CONFLICT, "El registro entra en conflicto con datos existentes."
+    elif sqlstate.startswith("22"):
+        code, detail = status.HTTP_422_UNPROCESSABLE_ENTITY, "Los datos enviados no cumplen las validaciones requeridas."
+    else:
+        code, detail = status.HTTP_500_INTERNAL_SERVER_ERROR, "No fue posible procesar la operación. Contacta con soporte."
+    return JSONResponse(status_code=code, content={"detail": detail})
 
 
 @app.get("/api/health", response_model=ServiceStatus)
