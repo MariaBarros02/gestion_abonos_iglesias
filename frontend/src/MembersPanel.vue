@@ -229,9 +229,9 @@ onMounted(async () => {
         <button v-if="pastoral" class="button button-secondary member-export-trigger" type="button" :disabled="busy" @click="openExport"><span aria-hidden="true">↓</span> {{ t('exportMembers') }}</button>
       </div>
     </div>
-    <ActionNotice v-if="!busy && policyLoadError" code="failedContent">No se pudo consultar la política de privacidad. Intenta nuevamente.</ActionNotice>
+    <ActionNotice v-if="!busy && policyLoadError" code="failedContent">{{ t('policyLoadFailed') }}</ActionNotice>
     <ActionNotice v-else-if="!busy && policiesLoaded && !policies.length" code="currentPolicyRequired">{{ t('currentPolicyRequired') }}</ActionNotice>
-    <ActionNotice v-if="!busy && membersLoadError" code="failedContent">No se pudo consultar el listado de integrantes. Intenta nuevamente.</ActionNotice>
+    <ActionNotice v-if="!busy && membersLoadError" code="failedContent">{{ t('membersLoadFailed') }}</ActionNotice>
     <ActionNotice v-if="notice && !membersLoadError" :code="notice">{{ t(notice) }}</ActionNotice>
     <dialog ref="memberDialog" class="member-dialog" @close="form = null" @cancel="form = null">
       <form v-if="form" class="space-y-3 access-card" @submit.prevent="save">
