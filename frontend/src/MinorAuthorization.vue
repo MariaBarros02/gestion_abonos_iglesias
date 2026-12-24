@@ -14,19 +14,13 @@ const blank = () => ({
   representante_documento: '', representante_relacion: 'madre', representante_telefono: '',
 })
 const data = reactive(blank())
-const review = reactive({
-  resultado: 'aprobado', motivo_rechazo: '', comprobada_representacion: false, comprobada_autorizacion: false,
-})
 const documentTypes = ref([])
 const policies = ref([])
-const items = ref([])
 const approved = ref([])
 const approvedOffset = ref(0)
 const attest = reactive({ declaracion: '', comprobada_representacion: false, comprobada_autorizacion: false })
-const offset = ref(0)
-const selected = ref(null)
-const reviewDialog = ref(null)
-const editing = ref(false)
+const registerDialog = ref(null)
+const formError = ref('')
 const loading = ref(false)
 const feedback = ref('')
 const effectivePolicy = computed(() => policyAt(policies.value, data.autorizada))
@@ -61,12 +55,6 @@ async function call(path, body) {
   return result
 }
 
-async function list(reset = true) {
-  const page = await call(`solicitudes?offset=${reset ? 0 : offset.value}`)
-  items.value = reset ? page.items : [...items.value, ...page.items]
-  offset.value = page.siguiente_offset
-}
-
 async function listApproved(reset = true) {
   const page = await call(`autorizaciones?offset=${reset ? 0 : approvedOffset.value}`)
   approved.value = reset ? page.items : [...approved.value, ...page.items]
@@ -85,23 +73,17 @@ async function run(action) {
   }
 }
 
-async function select(item) {
-  feedback.value = ''
-  selected.value = item
-  Object.assign(review, {
-    resultado: 'aprobado', motivo_rechazo: '', comprobada_representacion: false, comprobada_autorizacion: false,
-  })
+async function openRegistration() {
+  formError.value = ''
   await nextTick()
-  reviewDialog.value?.showModal()
+  registerDialog.value?.showModal()
 }
-
-function closeReview() {
-  reviewDialog.value?.close()
-  selected.value = null
-}
-
+function closeRegistration() { if (!loading.value) registerDialog.value?.close() }
 function register() {
-  return run(async () => {
+  if (loading.value) return
+  loading.value = true
+  formError.value = ''
+  return (async () => {
     if (!effectivePolicy.value) throw new Error('noPolicyAtAuthorizationDate')
     if (!attest.comprobada_representacion || !attest.comprobada_autorizacion || !attest.declaracion.trim()) {
       throw new Error('evidenceIncomplete')
@@ -113,25 +95,15 @@ function register() {
     Object.assign(attest, { declaracion: '', comprobada_representacion: false, comprobada_autorizacion: false })
     Object.assign(data, blank())
     data.autorizada = currentLocalDateTime()
-    editing.value = false
-    await Promise.all([list(), listApproved()])
+    registerDialog.value?.close()
     feedback.value = 'saved'
-  })
-}
-
-function validate() {
-  return run(async () => {
-    await call(`solicitudes/${selected.value.id}/validacion`, {
-      ...review, motivo_rechazo: review.resultado === 'rechazado' ? review.motivo_rechazo : null,
-    })
-    closeReview()
-    await Promise.all([list(), listApproved()])
-    feedback.value = 'saved'
-  })
+    await listApproved()
+  })().catch(error => { formError.value = error.message || 'sessionFailed' })
+    .finally(() => { loading.value = false })
 }
 
 onMounted(() => run(async () => {
-  await Promise.all([list(), listApproved()])
+  await listApproved()
   const [documents, versions] = await Promise.all([call('tipos-documento'), call('politicas')])
   documentTypes.value = documents
   policies.value = versions
@@ -145,13 +117,18 @@ onMounted(() => run(async () => {
       <span class="admin-info-banner-icon" aria-hidden="true">♧</span>
       <div><h2>{{ t('minorAuthorization') }}</h2><p>{{ t('uiMinorBannerLead') }}</p></div>
     </header>
-    <div class="minor-heading-actions">
-        <button class="button button-primary" type="button" :disabled="loading || !policies.length || !documentTypes.length"
-          @click="editing = !editing">{{ t('minorIntake') }}</button>
-      </div>
+    <div class="minor-list-heading minor-list-heading--with-action">
+      <div><h3 id="minor-approved-heading">{{ t('uiMinorApprovedTitle') }}</h3><p>{{ t('uiMinorApprovedHelp') }}</p></div>
+      <button class="button button-primary" type="button" :disabled="loading || !policies.length || !documentTypes.length"
+        @click="openRegistration">{{ t('minorIntake') }}</button>
+    </div>
     <ActionNotice v-if="feedback" :code="feedback">{{ t(feedback) }}</ActionNotice>
-
-    <form v-if="editing" class="info-panel access-card space-y-3" @submit.prevent="register">
+    <dialog ref="registerDialog" class="member-dialog minor-registration-dialog" aria-labelledby="minor-registration-title"
+      @cancel="loading && $event.preventDefault()">
+<form class="access-card minor-registration-form space-y-3" @submit.prevent="register">
+      <div class="member-dialog-heading minor-registration-heading"><div><h3 id="minor-registration-title">{{ t('minorIntake') }}</h3><p>{{ t('uiMinorConsentHelp') }}</p></div>
+        <button type="button" class="button button-secondary" :aria-label="t('cancel')" :disabled="loading" @click="closeRegistration">×</button></div>
+      <p v-if="formError" class="minor-modal-error" role="alert">{{ t(formError) }}</p>
       <div class="grid gap-4 sm:grid-cols-2">
         <label>{{ t('firstNames') }} <input v-model.trim="data.nombres" maxlength="160" required></label>
         <label>{{ t('lastNames') }} <input v-model.trim="data.apellidos" maxlength="160" required></label>
@@ -198,13 +175,16 @@ onMounted(() => run(async () => {
           <textarea v-model.trim="attest.declaracion" rows="3" minlength="8" maxlength="4000" required
             :placeholder="t('uiMinorConsentPlaceholder')"></textarea></label>
       </fieldset>
-      <button class="button button-primary" type="submit"
-        :disabled="loading || !effectivePolicy || !attest.comprobada_representacion || !attest.comprobada_autorizacion || !attest.declaracion.trim()">{{ t('uiMinorRegisterAuthorized') }}</button>
+      <div class="member-dialog-actions">
+        <button type="button" class="button button-secondary" :disabled="loading" @click="closeRegistration">{{ t('cancel') }}</button>
+        <button class="button button-primary" type="submit"
+          :disabled="loading || !effectivePolicy || !attest.comprobada_representacion || !attest.comprobada_autorizacion || !attest.declaracion.trim()">{{ t('uiMinorRegisterAuthorized') }}</button>
+      </div>
     </form>
+    </dialog>
 
     <section class="minor-authorizations-approved" aria-labelledby="minor-approved-heading">
-      <div class="minor-list-heading"><h3 id="minor-approved-heading">{{ t('uiMinorApprovedTitle') }}</h3>
-        <p>{{ t('uiMinorApprovedHelp') }}</p></div>
+
       <ul v-if="approved.length" class="minor-authorization-cards">
         <li v-for="item in approved" :key="item.id" class="listing-card minor-approved-card">
           <div class="minor-approved-card-head"><strong>{{ item.nombre }} · {{ item.edad }}</strong>
@@ -217,48 +197,6 @@ onMounted(() => run(async () => {
       <button v-if="approved.length && approvedOffset !== null" type="button" class="button button-secondary"
         :disabled="loading" @click="run(() => listApproved(false))">{{ t('more') }}</button>
     </section>
-    <section class="minor-pending-history" aria-labelledby="minor-history-heading">
-      <div class="minor-list-heading"><h3 id="minor-history-heading">{{ t('uiMinorLegacyTitle') }}</h3>
-        <p>{{ t('uiMinorLegacyHelp') }}</p></div>
-    <ul v-if="items.length" class="space-y-3">
-      <li v-for="item in items" :key="item.id" class="listing-card">
-        <h3>{{ item.nombre }} · {{ item.edad }}</h3>
-        <p>{{ t('representative') }} · {{ item.representante }} ({{ t(relationLabel[item.representante_relacion]) }})</p>
-        <p>{{ t('authorizationDate') }} · {{ dateTime.format(new Date(item.autorizada)) }}</p>
-        <p v-if="item.ultimo_resultado === 'rechazado'">{{ t('rejected') }}</p>
-        <button v-else type="button" class="text-button" :disabled="loading" @click="select(item)">{{ t('reviewMinor') }}</button>
-      </li>
-    </ul>
-    <p v-else-if="!loading" class="admin-empty-state">{{ t('noAdminItems') }}</p>
-    <button v-if="items.length && offset !== null" type="button" class="text-button" :disabled="loading"
-      @click="run(() => list(false))">{{ t('more') }}</button>
-    </section>
 
-    <dialog ref="reviewDialog" class="member-dialog minor-review-dialog" aria-labelledby="minor-review-title"
-      @close="selected = null" @cancel="selected = null">
-      <form v-if="selected" class="access-card space-y-3" @submit.prevent="validate">
-        <div class="member-dialog-heading"><h3 id="minor-review-title">{{ t('reviewMinor') }} · {{ selected.nombre }}</h3>
-          <button type="button" class="button button-secondary" :aria-label="t('cancel')" @click="closeReview">×</button></div>
-        <p v-if="feedback" class="minor-modal-error" role="alert">{{ t(feedback) }}</p>
-        <label>{{ t('result') }}
-          <select v-model="review.resultado" class="language-select block">
-            <option value="aprobado">{{ t('approveActivate') }}</option><option value="rechazado">{{ t('reject') }}</option>
-          </select>
-        </label>
-        <label v-if="review.resultado === 'rechazado'">{{ t('rejectionReason') }}
-          <textarea v-model.trim="review.motivo_rechazo" maxlength="4000" required rows="3"></textarea>
-        </label>
-        <template v-else>
-          <label class="flex! items-center gap-2"><input v-model="review.comprobada_representacion" type="checkbox"
-              class="w-auto! min-h-0!" required> {{ t('verifiedRepresentative') }}</label>
-          <label class="flex! items-center gap-2"><input v-model="review.comprobada_autorizacion" type="checkbox"
-              class="w-auto! min-h-0!" required> {{ t('verifiedConsent') }}</label>
-        </template>
-        <div class="member-dialog-actions">
-          <button class="button button-secondary" type="button" :disabled="loading" @click="closeReview">{{ t('cancel') }}</button>
-          <button class="button button-primary" type="submit" :disabled="loading">{{ t('save') }}</button>
-        </div>
-      </form>
-    </dialog>
   </section>
 </template>
