@@ -1808,3 +1808,25 @@ body, .workspace-shell { background: var(--page-bg); }
 @media (prefers-reduced-motion: reduce) {
   .analytics-shell * { scroll-behavior: auto; animation: none !important; }
 }
+
+
+.analytics-donut-layout { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 1.1rem; }
+.analytics-donut { width: min(13rem,45vw); aspect-ratio: 1; border-radius: 50%;
+  display: grid; place-items: center; flex: 0 0 auto; }
+.analytics-donut-hole { width: 64%; aspect-ratio: 1; border-radius: 50%; background: #fff;
+  display: flex; flex-direction: column; gap: .25rem; align-items: center; justify-content: center; padding: .4rem; text-align: center; }
+.analytics-donut-hole strong { font-size: clamp(.88rem,1.5vw,1.1rem); color: #1e293b; overflow-wrap: anywhere; }
+.analytics-donut-hole small { font-size: .68rem; color: #64748b; }
+.analytics-donut-legend { flex: 1 1 10rem; padding: 0; margin: 0; list-style: none; display: grid; gap: .55rem; }
+.analytics-donut-legend li { display: grid; grid-template-columns: .75rem minmax(0,1fr) auto; gap: .55rem; align-items: center; font-size: .77rem; }
+.analytics-donut-legend li strong { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.analytics-legend-dot { width: .65rem; height: .65rem; border-radius: 50%; }
+.analytics-stack { display: flex; align-items: stretch; height: .72rem; overflow: hidden; border-radius: 99px; background: #e2e8f0; }
+.analytics-stack-paid { background: #15803d; flex-shrink: 0; }
+.analytics-stack-pending { background: #b45309; flex-shrink: 0; }
+.analytics-export-fields { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: .45rem;
+  padding: .75rem; border: 1px solid #e2e8f0; border-radius: .6rem; margin: .8rem 0; }
+.analytics-export-fields legend { font-weight: 700; color: #334155; }
+.analytics-export-fields label, .analytics-export-summary { display: flex; align-items: center; gap: .45rem; font-size: .85rem; }
+.analytics-export-fields input, .analytics-export-summary input { width: 1rem; height: 1rem; }
+@media (max-width: 480px) { .analytics-export-fields { grid-template-columns: minmax(0,1fr); } }
