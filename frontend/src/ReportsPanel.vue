@@ -45,13 +45,15 @@ const columns = computed(() => Object.keys(data.value.items[0] || { detalle: '' 
     class: /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key) ? 'analytics-money' : '' })))
 const finance = computed(() => ['recaudacion_periodo','recaudacion_concepto','metodos','anulaciones','devoluciones',
   'traslados','operadores','pendientes','personas'].includes(kind.value))
-const formatted = computed(() => data.value.items.map(row =>
-  Object.fromEntries(Object.entries(row).map(([key,value]) => [key,
+const formatted = computed(() => data.value.items.map((row,index) => ({
+  __id: `${pageOffset.value}-${index}`,
+  ...Object.fromEntries(Object.entries(row).map(([key,value]) => [key,
     value == null ? '—' : /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key)
       ? cop(value) : /fecha|inicio|creado|confirmado/i.test(key)
         ? shortDate(value) : value,
-  ]))
-))
+  ])),
+}))
+
 function changeCategory(value) {
   category.value = value
   kind.value = section.value.reports[0][0]
@@ -89,7 +91,11 @@ async function exportExcel() {
   downloading.value = true
   error.value = ''
   try {
-    const query = new URLSearchParams({ tipo:kind.value, desde:range.value.desde,hasta:range.value.hasta })
+    if (!downloadCols.value.length && columns.value.length) throw new Error('Selecciona al menos una columna.')
+    const query = new URLSearchParams({
+      tipo:kind.value, desde:range.value.desde,hasta:range.value.hasta,
+      columnas:downloadCols.value.join(','), resumen:String(includeSummary.value),
+    })
     const response = await fetch('/api/v1/admin/reportes/exportar?' + query)
     if ([401,403].includes(response.status)) throw new Error('No tienes permiso para exportar este reporte.')
     if (!response.ok) throw new Error('No se pudo generar el archivo Excel.')
@@ -148,7 +154,7 @@ onMounted(() => load())
       </p>
       <ActionNotice v-if="error" code="sessionFailed">{{ error }}</ActionNotice>
       <p v-if="loading" role="status" class="analytics-empty">Consultando información…</p>
-      <DataTable :columns="columns" :rows="formatted" row-key="id"
+      <DataTable :columns="columns" :rows="formatted" row-key="__id"
         :total="data.total" :offset="pageOffset" :page-size="pageSize" :busy="loading"
         empty-label="No se encontraron registros para esta consulta." @page="load">
         <template #detalle><span>—</span></template>
@@ -159,6 +165,15 @@ onMounted(() => load())
         <h3 id="export-report-title">Exportar reporte</h3>
         <p><strong>{{ title }}</strong> · {{ range.desde }} a {{ range.hasta }}</p>
         <p class="analytics-note">El Excel contendrá todos los registros del reporte, no únicamente la página visible.</p>
+        <fieldset class="analytics-export-fields">
+          <legend>Columnas que deseas incluir</legend>
+          <label v-for="col in columns" :key="col.key">
+            <input v-model="downloadCols" type="checkbox" :value="col.key" /> {{ col.label }}
+          </label>
+        </fieldset>
+        <label class="analytics-export-summary">
+          <input v-model="includeSummary" type="checkbox" /> Incluir datos de institución, periodo y generación
+        </label>
         <div class="member-dialog-actions">
           <button class="button button-secondary" type="button" :disabled="downloading" @click="exportDialog.close()">Cancelar</button>
           <button class="button button-primary" type="button" :disabled="downloading" @click="exportExcel">
