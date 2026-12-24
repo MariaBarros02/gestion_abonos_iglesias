@@ -4,7 +4,8 @@ SELECT pg_advisory_xact_lock(87102);
 -- p_tipo es lista blanca; jamás interpolar valores del usuario como SQL.
 CREATE OR REPLACE FUNCTION acceso.consultar_reporte_analitico(
  p_huella text, p_tipo text, p_desde date, p_hasta date,
- p_limite integer, p_offset integer, p_busqueda text DEFAULT '')
+ p_limite integer, p_offset integer, p_busqueda text DEFAULT '',
+ p_categoria bigint DEFAULT NULL)
 RETURNS jsonb LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
 DECLARE consulta text; resultado jsonb; zona text;
 BEGIN
@@ -66,6 +67,63 @@ BEGIN
    FROM iglesia.movimiento m JOIN iglesia.usuario u ON u.id=m.registrador_id
    WHERE (m.registrado AT TIME ZONE 'America/Bogota')::date BETWEEN $1 AND $2
    GROUP BY u.id$q$;
+ ELSIF p_tipo='diezmos' THEN
+  IF p_categoria IS NULL OR NOT EXISTS (SELECT 1 FROM iglesia.categoria WHERE id=p_categoria)
+  THEN RAISE EXCEPTION 'categoria_requerida' USING ERRCODE='22023'; END IF;
+  -- Identificación explícita por categoría configurada, no por textos en nombres.
+  -- RN-040: diezmos modelados como recaudos permanentes y fecha de recepción.
+  consulta := $q$SELECT row_number() over (ORDER BY mes DESC) orden,
+    mes, count(*) FILTER (WHERE m.tipo='abono') AS abonos,
+    sum(caja.monto_caja) AS neto,
+    coalesce(sum(m.monto) FILTER (WHERE m.tipo='abono'),0) AS recibido
+   FROM (SELECT m.*,
+     to_char(coalesce(m.fecha_recepcion,
+       (m.recepcion_original AT TIME ZONE 'America/Bogota')::date),'YYYY-MM') mes
+     FROM iglesia.movimiento m) m
+   JOIN iglesia.movimiento_firmado caja ON caja.id=m.id
+   JOIN iglesia.recaudo r ON r.id=m.recaudo_id
+   WHERE r.categoria_id=$6 AND r.permanente
+     AND coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
+       BETWEEN $1 AND $2
+   GROUP BY mes$q$;
+ ELSIF p_tipo='participantes' THEN
+  consulta := $q$SELECT row_number() over (ORDER BY i.creada DESC,i.id DESC) orden,
+   i.id AS inscripcion_id,e.nombre AS evento,i.integrante_id,
+   i.estado,i.cupo,coalesce(s.abonado,0) AS abonado,
+   s.compromiso,s.pendiente
+   FROM iglesia.inscripcion i
+   JOIN iglesia.evento e ON e.id=i.evento_id
+   LEFT JOIN iglesia.participante p ON p.inscripcion_id=i.id
+   LEFT JOIN iglesia.saldo_participante s ON s.id=p.id
+   WHERE (i.creada AT TIME ZONE 'America/Bogota')::date BETWEEN $1 AND $2$q$;
+ ELSIF p_tipo='finanzas_eventos' THEN
+  consulta := $q$SELECT row_number() over (ORDER BY coalesce(x.neto,0) DESC,e.id) orden,
+   e.id AS evento_id,e.nombre AS evento,r.nombre AS recaudo,r.modalidad,
+   coalesce(x.neto,0) AS neto_periodo,
+   coalesce(s.compromiso,0) AS compromiso_actual,
+   coalesce(s.pendiente,0) AS pendiente_actual,
+   coalesce(s.excedente,0) AS excedente_actual
+   FROM iglesia.evento e JOIN iglesia.recaudo r ON r.id=e.recaudo_id
+   LEFT JOIN (SELECT m.recaudo_id,sum(caja.monto_caja) AS neto
+      FROM iglesia.movimiento m JOIN iglesia.movimiento_firmado caja ON caja.id=m.id
+      WHERE (CASE WHEN m.tipo='abono' THEN
+        coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
+        ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END) BETWEEN $1 AND $2
+      GROUP BY m.recaudo_id) x ON x.recaudo_id=r.id
+   LEFT JOIN (SELECT recaudo_id,sum(compromiso) FILTER (WHERE estado='activo') AS compromiso,
+      sum(pendiente) FILTER (WHERE estado='activo') AS pendiente,
+      sum(excedente) FILTER (WHERE estado='activo') AS excedente
+      FROM iglesia.saldo_participante GROUP BY recaudo_id) s ON s.recaudo_id=r.id$q$;
+ ELSIF p_tipo='estados_integrantes' THEN
+  consulta := $q$SELECT row_number() over (ORDER BY count(*) DESC) orden,
+    i.estado,count(*) AS integrantes
+    FROM iglesia.integrante i GROUP BY i.estado$q$;
+ ELSIF p_tipo='generos' THEN
+  consulta := $q$SELECT row_number() over (ORDER BY count(*) DESC) orden,
+    p.genero,count(*) AS integrantes
+    FROM iglesia.integrante i JOIN iglesia.persona p ON p.id=i.id
+    WHERE i.estado='activo' AND NOT i.tratamiento_restringido
+    GROUP BY p.genero$q$;
  ELSIF p_tipo='pendientes' THEN
   consulta := $q$SELECT row_number() over (ORDER BY s.pendiente DESC,s.id) orden,
    s.id AS participante_id,r.nombre AS recaudo, s.compromiso,
@@ -132,10 +190,10 @@ BEGIN
     'items',coalesce((SELECT jsonb_agg(to_jsonb(t)-'orden' ORDER BY orden)
       FROM (SELECT * FROM filtrados ORDER BY orden LIMIT $3 OFFSET $4) t),'[]'::jsonb))
  $fmt$,consulta)
- INTO resultado USING p_desde,p_hasta,p_limite,p_offset,p_busqueda;
+ INTO resultado USING p_desde,p_hasta,p_limite,p_offset,p_busqueda,p_categoria;
  RETURN resultado;
 END $$;
 
-REVOKE ALL ON FUNCTION acceso.consultar_reporte_analitico(text,text,date,date,integer,integer,text) FROM PUBLIC;
-GRANT EXECUTE ON FUNCTION acceso.consultar_reporte_analitico(text,text,date,date,integer,integer,text) TO abonos_app;
+REVOKE ALL ON FUNCTION acceso.consultar_reporte_analitico(text,text,date,date,integer,integer,text,bigint) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION acceso.consultar_reporte_analitico(text,text,date,date,integer,integer,text,bigint) TO abonos_app;
 COMMIT;
