@@ -5,7 +5,7 @@ import { t } from './i18n.js'
 import ActionNotice from './ActionNotice.vue'
 import { DEFAULT_CODE_LENGTH, MAX_CODE_LENGTH, MIN_CODE_LENGTH, normalizeCode, randomCode } from './code-utils.js'
 
-defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
+
 const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/admin/codigos'
 const busy = ref(false)
@@ -19,6 +19,15 @@ const canvas = ref(null)
 const revoke = ref(null)
 const reason = ref('')
 const zone = Intl.DateTimeFormat().resolvedOptions().timeZone
+const props = defineProps({ dateTime: { type: Intl.DateTimeFormat, required: true } })
+const compactDate = computed(() => {
+  const opts = props.dateTime.resolvedOptions()
+  return new Intl.DateTimeFormat(opts.locale, { timeZone: opts.timeZone,
+    day: '2-digit', month: '2-digit', year: 'numeric', hour: 'numeric', minute: '2-digit' })
+})
+function shortDate(value) {
+  return value ? compactDate.value.format(new Date(value)).replace(/,\s*/, ' · ') : '—'
+}
 function codeState(item) {
   if (item.revocado) return 'revocado'
   if (new Date(item.fin).getTime() <= Date.now()) return 'vencido'
@@ -241,8 +250,8 @@ onMounted(() => run(async () => {
           </div>
           <h5>{{ item.evento || t('selfRegistration') }}</h5>
           <div class="codes-card-info">
-            <div><span>{{ t('uiCodesStart') }}</span><strong>{{ dateTime.format(new Date(item.inicio)) }}</strong></div>
-            <div><span>{{ t('uiCodesEnd') }}</span><strong>{{ dateTime.format(new Date(item.fin)) }}</strong></div>
+            <div><span>{{ t('uiCodesStart') }}</span><strong>{{ shortDate(item.inicio) }}</strong></div>
+            <div><span>{{ t('uiCodesEnd') }}</span><strong>{{ shortDate(item.fin) }}</strong></div>
           </div>
           <div class="codes-usage">
             <div><span>{{ t('codeUses') }}</span><strong>{{ item.usos }}{{ item.limite ? ' / ' + item.limite : ' · ∞' }}</strong></div>
@@ -250,7 +259,7 @@ onMounted(() => run(async () => {
               <span :style="{ width: Math.min(100, item.usos / item.limite * 100) + '%' }"></span>
             </div>
           </div>
-          <p v-if="item.revocado" class="codes-revoked-note">{{ t('disabled') }} · {{ dateTime.format(new Date(item.revocado)) }}</p>
+          <p v-if="item.revocado" class="codes-revoked-note">{{ t('disabled') }} · {{ shortDate(item.revocado) }}</p>
           <div class="code-list-actions">
             <button type="button" class="button button-secondary" :disabled="busy" @click="showDetails(item)">◉ {{ t('viewCodeDetails') }}</button>
             <button v-if="!item.revocado" type="button" class="button button-secondary codes-revoke-button"
