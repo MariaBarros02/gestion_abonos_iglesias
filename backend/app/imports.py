@@ -336,7 +336,16 @@ def preview(tipo: str, upload: Upload, request: Request):
                  Jsonb(rows), request.app.state.settings.minor_age),
             ).fetchone()[0]
         except psycopg.errors.UniqueViolation as exc:
-            raise HTTPException(409, detail="Este archivo ya fue cargado previamente") from exc
+            # El archivo puede tener una vista previa sin confirmar. Recuperarla
+            # evita un segundo lote y permite reintentar desde la misma pantalla.
+            connection.rollback()
+            previous = connection.execute(
+                "SELECT acceso.recuperar_vista_previa_importacion(%s,%s,%s)",
+                (session.huella, tipo, hashlib.sha256(data).hexdigest()),
+            ).fetchone()[0]
+            if previous is not None:
+                return previous
+            raise HTTPException(409, detail="Este archivo ya fue importado o está reservado por otro usuario") from exc
         except psycopg.errors.RaiseException as exc:
             raise HTTPException(422, detail=str(exc).split("\n", 1)[0]) from exc
     return result
