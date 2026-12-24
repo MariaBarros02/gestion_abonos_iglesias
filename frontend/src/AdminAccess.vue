@@ -225,7 +225,10 @@ defineExpose({ signOut })
             <div class="workspace-nav-links">
               <a v-for="page in group.pages" :key="page.path" :href="`${page.path}${routeQuery}`"
                 :aria-current="activePage.path === page.path ? 'page' : undefined"
-                @click.prevent="navigate(page.path)"><span v-if="page.module === 'imports'" class="workspace-nav-import-icon" aria-hidden="true">⇧</span>{{ page.module === 'payments' ? 'Abonos' : page.module === 'imports' ? 'Importaciones' : t(page.label) }}</a>
+                @click.prevent="navigate(page.path)"><span class="workspace-nav-entry-icon" aria-hidden="true">{{ page.module === 'imports' ? '⇧' : page.module === 'payments' ? '▣'
+                  : page.module === 'members' ? '♙' : page.module === 'minors' ? '♡'
+                  : page.tab === 'auditoria' ? '◷' : page.tab === 'eventos' ? '▦' : page.tab === 'codigos' ? '#'
+                  : page.tab === 'institucion' ? '⌂' : page.tab === 'usuarios' ? '♧' : '•' }}</span><span>{{ page.module === 'payments' ? 'Abonos' : page.module === 'imports' ? 'Importaciones' : t(page.label) }}</span></a>
             </div>
           </div>
         </section>
