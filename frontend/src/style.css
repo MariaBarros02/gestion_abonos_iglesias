@@ -1673,7 +1673,7 @@ body, .workspace-shell { background: var(--page-bg); }
 .events-activity-table .data-table th,
 .events-activity-table .data-table td { vertical-align: middle; padding: .65rem clamp(.45rem,.7vw,.8rem); white-space: nowrap; }
 .events-activity-table .data-table th:first-child,
-.events-activity-table .data-table td:first-child { width: 14rem; min-width: 14rem; max-width: 14rem; }
+.events-activity-table .data-table td:first-child { width: 17rem; min-width: 17rem; max-width: 17rem; }
 .events-activity-table .events-name-clamp {
   display: block; width: 100%; max-width: 100%;
   white-space: normal; overflow-wrap: anywhere;
