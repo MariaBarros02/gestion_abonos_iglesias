@@ -56,10 +56,10 @@ def report_check(kind: str):
     if kind not in TITLES:
         raise HTTPException(422, detail="reporte_no_disponible")
 
-def fetch_report(connection, fingerprint: str, kind: str, start: date, end: date, limit: int, offset: int):
+def fetch_report(connection, fingerprint: str, kind: str, start: date, end: date, limit: int, offset: int, q: str = ""):
     return connection.execute(
-        "SELECT acceso.consultar_reporte_analitico(%s,%s,%s,%s,%s,%s)",
-        (fingerprint, kind, start, end, limit, offset)
+        "SELECT acceso.consultar_reporte_analitico(%s,%s,%s,%s,%s,%s,%s)",
+        (fingerprint, kind, start, end, limit, offset, q)
     ).fetchone()[0]
 
 @router.get("/dashboard")
@@ -78,13 +78,14 @@ def reports(
     request: Request, tipo: str, desde: date, hasta: date,
     limite: int = Query(default=20, ge=1, le=100),
     offset: int = Query(default=0, ge=0, le=1000000),
+    q: str = Query(default="", max_length=200),
 ):
     session = require_roles(request, "pastoral", "operador")
     period_check(desde, hasta)
     report_check(tipo)
     with psycopg.connect(**request.app.state.database) as connection:
         precise_json(connection)
-        return response_json(fetch_report(connection, session.huella, tipo, desde, hasta, limite, offset))
+        return response_json(fetch_report(connection, session.huella, tipo, desde, hasta, limite, offset, q))
 
 def spreadsheet_safe(value):
     """Evita inyección de fórmulas y preserva identificadores como texto."""
@@ -100,7 +101,9 @@ def spreadsheet_safe(value):
     return value
 
 @router.get("/reportes/exportar")
-def export_report(request: Request, tipo: str, desde: date, hasta: date, columnas: str = "", resumen: bool = True):
+def export_report(request: Request, tipo: str, desde: date, hasta: date,
+                  columnas: str = Query(default="", max_length=1000),
+                  resumen: bool = True, q: str = Query(default="", max_length=200)):
     # Autorización en servidor: el operador no puede exportar ni por URL directa.
     session = require_roles(request, "pastoral")
     require_same_origin(request)
@@ -119,7 +122,7 @@ def export_report(request: Request, tipo: str, desde: date, hasta: date, columna
         offset = 0
         total = None
         while total is None or offset < total:
-            page = fetch_report(connection, session.huella, tipo, desde, hasta, 500, offset)
+            page = fetch_report(connection, session.huella, tipo, desde, hasta, 500, offset, q)
             total = int(page["total"])
             batch = page["items"]
             rows.extend(batch)
