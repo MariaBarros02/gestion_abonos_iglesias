@@ -225,23 +225,11 @@ defineExpose({ signOut })
             <div class="workspace-nav-links">
               <a v-for="page in group.pages" :key="page.path" :href="`${page.path}${routeQuery}`"
                 :aria-current="activePage.path === page.path ? 'page' : undefined"
-                @click.prevent="navigate(page.path)"><span v-if="page.module === 'imports'" class="workspace-nav-import-icon" aria-hidden="true">⇧</span>{{ page.module === 'payments' ? 'Abonos' : t(page.label) }}</a>
+                @click.prevent="navigate(page.path)"><span v-if="page.module === 'imports'" class="workspace-nav-import-icon" aria-hidden="true">⇧</span>{{ page.module === 'payments' ? 'Abonos' : page.module === 'imports' ? 'Importaciones' : t(page.label) }}</a>
             </div>
           </div>
         </section>
         <a v-if="session.rol === 'tecnico'" href="/api/docs">{{ t('apiDocs') }}</a>
-      </nav>
-      <nav v-if="!sidebarOpen" class="workspace-nav-compact" :aria-label="t('navigation')">
-        <a v-for="page in pages" :key="page.path" :href="`${page.path}${routeQuery}`"
-          :title="page.module === 'payments' ? 'Abonos' : t(page.label)"
-          :aria-label="page.module === 'payments' ? 'Abonos' : t(page.label)"
-          :aria-current="activePage.path === page.path ? 'page' : undefined"
-          @click.prevent="navigate(page.path)">
-          <span aria-hidden="true">{{ page.module === 'imports' ? '⇧' : page.module === 'payments' ? '▣'
-            : page.module === 'members' ? '♙' : page.module === 'minors' ? '♡'
-            : page.tab === 'auditoria' ? '◷' : page.tab === 'eventos' ? '▦' : page.tab === 'codigos' ? '#'
-            : page.tab === 'institucion' ? '⌂' : page.tab === 'usuarios' ? '♧' : '•' }}</span>
-        </a>
       </nav>
       <div v-show="sidebarOpen" class="workspace-sidebar-identity">
         <p>{{ session.nombre }}<br><small>{{ t(session.rol) }}</small></p>
