@@ -1,0 +1,183 @@
+<script setup>
+import { computed, onMounted, ref, watch } from 'vue'
+import ActionNotice from './ActionNotice.vue'
+import { cop, periodOptions, periodRange, ratio, shortDate } from './analytics.js'
+
+const emit = defineEmits(['session-ended'])
+const section = ref('resumen')
+const period = ref('este_mes')
+const range = ref(periodRange('este_mes'))
+const loading = ref(false)
+const failed = ref('')
+const data = ref(null)
+const tabs = [
+  { id: 'resumen', label: 'Resumen general' },
+  { id: 'eventos', label: 'Eventos' },
+  { id: 'recaudos', label: 'Recaudos' },
+  { id: 'abonos', label: 'Abonos' },
+]
+let sequence = 0
+const kpis = computed(() => data.value?.kpis || {})
+const events = computed(() => data.value?.eventos || [])
+const funds = computed(() => data.value?.recaudos || [])
+const timeline = computed(() => data.value?.evolucion || [])
+const categories = computed(() => data.value?.categorias || [])
+const currency = value => cop(value, data.value?.moneda || 'COP')
+const formatInt = n => Number(n || 0).toLocaleString('es-CO')
+const percentages = computed(() => {
+  const values = timeline.value.map(item => Number(item.neto || 0))
+  const max = Math.max(1, ...values.map(v => Math.abs(v)))
+  return timeline.value.map((item, index) => ({
+    ...item, x: timeline.value.length < 2 ? 50 : 5 + 90 * index / (timeline.value.length - 1),
+    y: 50 - (Number(item.neto || 0) / max) * 40,
+  }))
+})
+const points = computed(() => percentages.value.map(p => `${p.x},${p.y}`).join(' '))
+const categoryTotal = computed(() => categories.value.reduce((sum, item) => sum + Math.max(0, Number(item.neto || 0)), 0))
+const nextEvents = computed(() => [...events.value].filter(e => e.estado === 'activo' && new Date(e.inicio) >= new Date())
+  .sort((a,b) => new Date(a.inicio) - new Date(b.inicio)).slice(0, 6))
+const attention = computed(() => events.value.filter(e => e.estado === 'activo' && e.capacidad != null &&
+  Number(e.disponibles) <= Math.max(1, Math.ceil(Number(e.capacidad) * 0.1))).slice(0,5))
+
+async function load() {
+  if (!range.value.desde || !range.value.hasta || range.value.desde > range.value.hasta) {
+    failed.value = 'Selecciona un periodo válido.'
+    return
+  }
+  const current = ++sequence
+  loading.value = true
+  failed.value = ''
+  try {
+    const query = new URLSearchParams(range.value)
+    const response = await fetch('/api/v1/admin/dashboard?' + query)
+    if (response.status === 401 || response.status === 403) {
+      emit('session-ended')
+      return
+    }
+    if (!response.ok) throw new Error('No se pudieron consultar los indicadores.')
+    const result = await response.json()
+    if (current === sequence) data.value = result
+  } catch (e) {
+    if (current === sequence) failed.value = e.message
+  } finally {
+    if (current === sequence) loading.value = false
+  }
+}
+watch(period, value => { if (value !== 'personalizado') range.value = periodRange(value) })
+watch(range, () => load(), { deep: true })
+onMounted(load)
+</script>
+
+<template>
+  <div class="analytics-shell" :aria-busy="loading">
+    <header class="analytics-header">
+      <div>
+        <h2>Dashboard</h2>
+        <p class="analytics-subtitle">Situación económica y operativa de la institución</p>
+      </div>
+      <div class="analytics-period">
+        <label for="dashboard-period">Periodo</label>
+        <select id="dashboard-period" v-model="period">
+          <option v-for="item in periodOptions" :key="item.value" :value="item.value">{{ item.label }}</option>
+        </select>
+        <button class="button button-secondary" type="button" :disabled="loading" @click="load">Actualizar</button>
+      </div>
+    </header>
+    <div v-if="period === 'personalizado'" class="analytics-range">
+      <label>Desde <input v-model="range.desde" type="date" :max="range.hasta" /></label>
+      <label>Hasta <input v-model="range.hasta" type="date" :min="range.desde" /></label>
+    </div>
+    <p class="analytics-dates">Movimientos del {{ range.desde }} al {{ range.hasta }} · Los saldos y estados indican la situación actual.</p>
+    <ActionNotice v-if="failed" code="sessionFailed">{{ failed }}</ActionNotice>
+    <div v-if="loading && !data" class="analytics-skeleton" role="status">Cargando indicadores…</div>
+    <template v-if="data">
+      <div class="analytics-tabs" role="tablist" aria-label="Vistas del Dashboard">
+        <button v-for="tab in tabs" :key="tab.id" type="button" role="tab"
+          :aria-selected="section === tab.id" :class="{ selected: section === tab.id }"
+          @click="section = tab.id">{{ tab.label }}</button>
+      </div>
+      <section v-if="section === 'resumen'">
+        <div class="analytics-kpis">
+          <a class="analytics-kpi" href="/admin/reportes"><span>Recaudado neto · periodo</span><strong>{{ currency(kpis.recaudado_neto) }}</strong><small>Ingresos menos anulaciones y devoluciones; sin traslados internos.</small></a>
+          <a class="analytics-kpi" href="/admin/reportes"><span>Saldo pendiente · actual</span><strong>{{ currency(kpis.pendiente_actual) }}</strong><small>Compromisos activos sin cubrir.</small></a>
+          <a class="analytics-kpi" href="/admin/pastoral/eventos"><span>Recaudos activos · actual</span><strong>{{ formatInt(kpis.recaudos_activos) }}</strong></a>
+          <a class="analytics-kpi" href="/admin/pastoral/eventos"><span>Eventos activos · actual</span><strong>{{ formatInt(kpis.eventos_activos) }}</strong></a>
+        </div>
+        <div class="analytics-main-grid">
+          <section class="analytics-card analytics-card-wide">
+            <div class="analytics-card-head"><h3>Evolución del recaudo neto</h3><small>Según fecha real de recepción</small></div>
+            <div v-if="!timeline.length" class="analytics-empty">No existen movimientos para el periodo seleccionado.</div>
+            <template v-else>
+              <svg class="analytics-line" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Evolución diaria del recaudo neto, disponible en tabla de datos">
+                <line x1="0" y1="50" x2="100" y2="50" stroke="currentColor" opacity=".2" stroke-dasharray="2 2" />
+                <polyline :points="points" fill="none" stroke="var(--brand-primary)" stroke-width="1.5" vector-effect="non-scaling-stroke" />
+                <circle v-for="item in percentages" :key="item.dia" :cx="item.x" :cy="item.y" r=".9" fill="var(--brand-secondary)">
+                  <title>{{ item.dia }}: {{ currency(item.neto) }}</title>
+                </circle>
+              </svg>
+              <div class="analytics-chart-foot"><span>{{ timeline[0]?.dia }}</span><span>{{ timeline[timeline.length-1]?.dia }}</span></div>
+              <details class="analytics-data-details"><summary>Consultar valores diarios</summary>
+                <div class="analytics-table-scroll"><table><thead><tr><th>Fecha</th><th>Recibido</th><th>Devuelto</th><th>Neto</th></tr></thead>
+                <tbody><tr v-for="item in timeline" :key="item.dia"><td>{{ item.dia }}</td><td>{{ currency(item.recibido || 0) }}</td><td>{{ currency(item.devuelto || 0) }}</td><td>{{ currency(item.neto) }}</td></tr></tbody></table></div>
+              </details>
+            </template>
+          </section>
+          <section class="analytics-card">
+            <div class="analytics-card-head"><h3>Recaudación por categoría</h3><small>Periodo seleccionado</small></div>
+            <div v-if="!categories.length" class="analytics-empty">No hay categorías con movimientos en el periodo.</div>
+            <div v-else class="analytics-bars">
+              <div v-for="item in categories" :key="item.categoria_id" class="analytics-bar-row">
+                <div class="analytics-bar-label"><strong>{{ item.categoria }}</strong><span>{{ currency(item.neto) }}</span></div>
+                <div class="analytics-track"><span :style="{ width: `${Math.min(100, ratio(Math.max(0,Number(item.neto)),categoryTotal) || 0)}%` }"></span></div>
+              </div>
+              <p class="analytics-note" v-if="categories.some(i => Number(i.neto) < 0)">Se representan los valores netos positivos; las categorías negativas se muestran en sus cifras exactas.</p>
+            </div>
+          </section>
+        </div>
+        <div class="analytics-main-grid">
+          <section class="analytics-card"><h3>Metas de recaudo</h3>
+            <div class="analytics-bars" v-if="funds.some(f => Number(f.meta) > 0)">
+              <div v-for="fund in funds.filter(f => Number(f.meta) > 0).slice(0,8)" :key="fund.id" class="analytics-bar-row">
+                <div class="analytics-bar-label"><strong>{{ fund.nombre }}</strong><span>{{ currency(fund.acumulado_neto) }} / {{ currency(fund.meta) }}</span></div>
+                <div class="analytics-track"><span :style="{ width: `${Math.min(100,Math.max(0,ratio(fund.acumulado_neto,fund.meta) || 0))}%` }"></span></div>
+                <small>{{ (ratio(fund.acumulado_neto,fund.meta) || 0).toFixed(1) }}% alcanzado</small>
+              </div>
+            </div><p v-else class="analytics-empty">No hay metas configuradas.</p>
+          </section>
+          <section class="analytics-card"><h3>Próximos eventos</h3>
+            <ul v-if="nextEvents.length" class="analytics-simple-list">
+              <li v-for="item in nextEvents" :key="item.id"><strong>{{ item.nombre }}</strong><span>{{ shortDate(item.inicio) }}</span></li>
+            </ul><p v-else class="analytics-empty">No hay próximos eventos activos.</p>
+            <h4>Atención</h4><p v-if="!attention.length" class="analytics-empty">No hay eventos próximos a completar sus cupos.</p>
+            <ul v-else class="analytics-simple-list"><li v-for="item in attention" :key="item.id">{{ item.nombre }} · {{ item.disponibles }} cupos disponibles</li></ul>
+          </section>
+        </div>
+      </section>
+      <section v-if="section === 'eventos'" class="analytics-card">
+        <div class="analytics-card-head"><h3>Ocupación de eventos</h3><a href="/admin/pastoral/eventos">Abrir gestión de eventos</a></div>
+        <p class="analytics-note">Inscripciones activas y cupos ocupados no siempre representan el mismo conjunto.</p>
+        <div v-if="!events.length" class="analytics-empty">Todavía no hay eventos.</div>
+        <div v-else class="analytics-table-scroll"><table><thead><tr><th>Evento</th><th>Estado</th><th>Inscritos</th><th>Ocupados</th><th>Capacidad</th><th>Disponibles</th><th>Recaudado · periodo</th><th>Pendiente · actual</th></tr></thead>
+          <tbody><tr v-for="e in events" :key="e.id"><td class="analytics-name">{{ e.nombre }}</td><td>{{ e.estado }}</td><td>{{ e.inscritos }}</td><td>{{ e.ocupados }}</td><td>{{ e.capacidad ?? 'Sin límite' }}</td><td>{{ e.disponibles ?? 'Sin límite' }}</td><td>{{ e.recaudo_id ? currency(e.periodo_neto) : 'No aplica' }}</td><td>{{ e.recaudo_id ? currency(e.pendiente) : 'No aplica' }}</td></tr></tbody></table></div>
+      </section>
+      <section v-if="section === 'recaudos'" class="analytics-card">
+        <div class="analytics-card-head"><h3>Recaudos y compromisos</h3><a href="/admin/reportes">Consultar reportes</a></div>
+        <div v-if="!funds.length" class="analytics-empty">Todavía no hay recaudos.</div>
+        <div v-else class="analytics-table-scroll"><table><thead><tr><th>Recaudo</th><th>Categoría</th><th>Estado</th><th>Modalidad</th><th>Recibido neto · periodo</th><th>Compromiso · actual</th><th>Pendiente · actual</th><th>Meta</th></tr></thead>
+          <tbody><tr v-for="f in funds" :key="f.id"><td class="analytics-name">{{ f.nombre }}</td><td>{{ f.categoria }}</td><td>{{ f.estado }}</td><td>{{ f.modalidad }}</td><td>{{ currency(f.periodo_neto) }}</td><td>{{ currency(f.compromiso) }}</td><td>{{ currency(f.pendiente) }}</td><td>{{ f.meta == null ? 'Sin meta' : currency(f.meta) }}</td></tr></tbody></table></div>
+      </section>
+      <section v-if="section === 'abonos'">
+        <div class="analytics-kpis"><div class="analytics-kpi"><span>Recibido · periodo</span><strong>{{ currency(kpis.recibido) }}</strong></div>
+          <div class="analytics-kpi"><span>Devuelto · periodo</span><strong>{{ currency(kpis.devuelto) }}</strong></div>
+          <div class="analytics-kpi"><span>Abonos registrados</span><strong>{{ formatInt(kpis.abonos) }}</strong></div>
+          <div class="analytics-kpi"><span>Anulaciones</span><strong>{{ formatInt(kpis.anulaciones) }}</strong></div></div>
+        <section class="analytics-card"><div class="analytics-card-head"><h3>Movimientos recientes del periodo</h3><a href="/admin/abonos">Abrir Abonos</a></div>
+          <p v-if="!data.recientes.length" class="analytics-empty">Sin movimientos en el periodo.</p>
+          <div v-else class="analytics-table-scroll"><table><thead><tr><th>Fecha</th><th>Recaudo</th><th>Movimiento</th><th>Importe</th><th>Medio</th></tr></thead>
+            <tbody><tr v-for="item in data.recientes" :key="item.id"><td>{{ item.fecha }}</td><td class="analytics-name">{{ item.recaudo }}</td><td>{{ item.tipo }}</td><td>{{ currency(item.monto) }}</td><td>{{ item.medio || '—' }}</td></tr></tbody>
+          </table></div>
+        </section>
+      </section>
+    </template>
+  </div>
+</template>
