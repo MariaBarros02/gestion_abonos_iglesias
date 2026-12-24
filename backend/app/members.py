@@ -10,7 +10,7 @@ from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
-from pydantic import AwareDatetime, BaseModel, Field, StringConstraints
+from pydantic import AwareDatetime, BaseModel, Field, StringConstraints, field_validator
 
 from app.account_lifecycle import Email, Language
 from app.auth import require_roles, require_same_origin
@@ -39,6 +39,13 @@ class MemberFields(BaseModel):
     correo: Email | None = None
     ingreso: date | None = None
     ministerio_ids: list[Identifier] = Field(default_factory=list, max_length=100)
+
+    @field_validator("telefono", "correo", mode="before")
+    @classmethod
+    def normalize_optional_contact(cls, value):
+        # Compatibilidad con lotes antiguos: el importador guardaba "" en
+        # campos opcionales que el formulario manual almacena como NULL.
+        return None if isinstance(value, str) and not value.strip() else value
 
 
 class NewMember(MemberFields):
