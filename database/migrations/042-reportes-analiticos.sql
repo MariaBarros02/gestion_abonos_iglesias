@@ -19,7 +19,9 @@ BEGIN
    fecha, sum(monto_caja) AS neto,
    coalesce(sum(monto) FILTER (WHERE tipo='abono'),0) AS recibido,
    coalesce(sum(monto) FILTER (WHERE tipo='devolucion'),0) AS devuelto
-   FROM (SELECT m.*,caja.monto_caja,coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) fecha
+   FROM (SELECT m.*,caja.monto_caja,CASE WHEN m.tipo='abono' THEN
+    coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
+    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END fecha
     FROM iglesia.movimiento m JOIN iglesia.movimiento_firmado caja ON caja.id=m.id) x
    WHERE fecha BETWEEN $1 AND $2 GROUP BY fecha$q$;
  ELSIF p_tipo='recaudacion_concepto' THEN
@@ -29,22 +31,30 @@ BEGIN
    FROM iglesia.movimiento_firmado caja JOIN iglesia.movimiento m ON m.id=caja.id
    JOIN iglesia.recaudo r ON r.id=m.recaudo_id
    JOIN iglesia.categoria c ON c.id=r.categoria_id
-   WHERE coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) BETWEEN $1 AND $2
+   WHERE CASE WHEN m.tipo='abono' THEN
+    coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
+    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END BETWEEN $1 AND $2
    GROUP BY r.id,r.nombre,c.nombre$q$;
  ELSIF p_tipo='metodos' THEN
   consulta := $q$SELECT row_number() over (ORDER BY sum(caja.monto_caja) DESC) orden,
    mp.nombre AS metodo,count(*) AS operaciones,sum(caja.monto_caja) AS neto
    FROM iglesia.movimiento_firmado caja JOIN iglesia.movimiento m ON m.id=caja.id
    JOIN iglesia.medio_pago mp ON mp.id=m.medio_id
-   WHERE coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) BETWEEN $1 AND $2
+   WHERE CASE WHEN m.tipo='abono' THEN
+    coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
+    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END BETWEEN $1 AND $2
    GROUP BY mp.nombre$q$;
  ELSIF p_tipo IN ('anulaciones','devoluciones','traslados') THEN
   consulta := $q$SELECT row_number() over (ORDER BY m.registrado DESC,m.id DESC) orden,
    m.id, m.tipo, r.nombre AS recaudo,m.monto,m.moneda,
-   coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) AS fecha,
+   CASE WHEN m.tipo='abono' THEN
+    coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
+    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END AS fecha,
    m.motivo,m.origen_id
    FROM iglesia.movimiento m JOIN iglesia.recaudo r ON r.id=m.recaudo_id
-   WHERE coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) BETWEEN $1 AND $2$q$;
+   WHERE CASE WHEN m.tipo='abono' THEN
+    coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
+    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END BETWEEN $1 AND $2$q$;
   IF p_tipo='anulaciones' THEN consulta:=consulta||' AND m.tipo=''anulacion''';
   ELSIF p_tipo='devoluciones' THEN consulta:=consulta||' AND m.tipo=''devolucion''';
   ELSE consulta:=consulta||' AND m.tipo IN (''traslado_salida'',''traslado_entrada'')'; END IF;
@@ -53,7 +63,7 @@ BEGIN
    u.id AS operador_id,count(*) AS operaciones,
    sum(m.monto) FILTER (WHERE m.tipo='abono') AS importes_registrados
    FROM iglesia.movimiento m JOIN iglesia.usuario u ON u.id=m.registrador_id
-   WHERE coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) BETWEEN $1 AND $2
+   WHERE (m.registrado AT TIME ZONE 'America/Bogota')::date BETWEEN $1 AND $2
    GROUP BY u.id$q$;
  ELSIF p_tipo='pendientes' THEN
   consulta := $q$SELECT row_number() over (ORDER BY s.pendiente DESC,s.id) orden,
