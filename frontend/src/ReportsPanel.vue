@@ -105,7 +105,7 @@ async function exportExcel() {
   downloading.value = true
   error.value = ''
   try {
-    if (!downloadCols.value.length && columns.value.length) throw new Error('Selecciona al menos una columna.')
+    if (!downloadCols.value.length && Number(data.value.total) > 0) throw new Error('Selecciona al menos una columna.')
     const query = new URLSearchParams({
       tipo:kind.value, desde:range.value.desde,hasta:range.value.hasta,
       columnas:downloadCols.value.join(','), resumen:String(includeSummary.value),
@@ -191,7 +191,7 @@ onMounted(async () => {
             maxlength="200" placeholder="Buscar en todos los registros" />
         </label>
         <button v-if="pastoral && finance" class="button button-primary" type="button"
-          :disabled="loading" @click="beginExport">Exportar reporte</button>
+          :disabled="loading || (kind === 'diezmos' && !categoryId)" @click="beginExport">Exportar reporte</button>
       </div>
       <p class="analytics-note">{{ title }} · {{ range.desde }} al {{ range.hasta }}.
         <span v-if="['pendientes','personas','eventos','cupos','ministerios','cumpleanos','estados_integrantes','generos'].includes(kind)">
