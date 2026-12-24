@@ -34,6 +34,23 @@ const percentages = computed(() => {
 })
 const points = computed(() => percentages.value.map(p => `${p.x},${p.y}`).join(' '))
 const categoryTotal = computed(() => categories.value.reduce((sum, item) => sum + Math.max(0, Number(item.neto || 0)), 0))
+const categoryDonut = computed(() => {
+  if (!categoryTotal.value || categories.value.some(item => Number(item.neto) < 0)) return null
+  const ordered = [...categories.value].sort((x,y) => Number(y.neto) - Number(x.neto))
+  const leading = ordered.slice(0,5).map(item => ({ name:item.categoria, value:Number(item.neto) }))
+  if (ordered.length > 5) leading.push({ name:'Otros',
+    value:ordered.slice(5).reduce((sum,item) => sum + Number(item.neto), 0) })
+  const palette = ['var(--brand-primary)', 'var(--brand-secondary)', '#15803d', '#b45309', '#64748b', '#7c3aed']
+  let start = 0
+  const legend = leading.map((item,index) => {
+    const end = start + (100 * item.value / categoryTotal.value)
+    const entry = { ...item, color:palette[index], start, end }
+    start = end
+    return entry
+  })
+  return { background:'conic-gradient(' + legend.map(item =>
+    `${item.color} ${item.start}% ${item.end}%`).join(',') + ')', legend }
+})
 const nextEvents = computed(() => [...events.value].filter(e => e.estado === 'activo' && new Date(e.inicio) >= new Date())
   .sort((a,b) => new Date(a.inicio) - new Date(b.inicio)).slice(0, 6))
 const attention = computed(() => events.value.filter(e => e.estado === 'activo' && e.capacidad != null &&
@@ -125,6 +142,18 @@ onMounted(load)
           <section class="analytics-card">
             <div class="analytics-card-head"><h3>Recaudación por categoría</h3><small>Periodo seleccionado</small></div>
             <div v-if="!categories.length" class="analytics-empty">No hay categorías con movimientos en el periodo.</div>
+            <div v-else-if="categoryDonut" class="analytics-donut-layout">
+              <div class="analytics-donut" :style="{ background:categoryDonut.background }"
+                role="img" aria-label="Distribución del recaudo neto por categoría, detalle en la leyenda">
+                <div class="analytics-donut-hole"><strong>{{ currency(categoryTotal) }}</strong><small>Total del periodo</small></div>
+              </div>
+              <ul class="analytics-donut-legend">
+                <li v-for="(item,index) in categoryDonut.legend" :key="index">
+                  <span class="analytics-legend-dot" :style="{ background:item.color }"></span>
+                  <span>{{ item.name }}</span><strong>{{ currency(item.value) }}</strong>
+                </li>
+              </ul>
+            </div>
             <div v-else class="analytics-bars">
               <div v-for="item in categories" :key="item.categoria_id" class="analytics-bar-row">
                 <div class="analytics-bar-label"><strong>{{ item.categoria }}</strong><span>{{ currency(item.neto) }}</span></div>
@@ -132,6 +161,34 @@ onMounted(load)
               </div>
               <p class="analytics-note" v-if="categories.some(i => Number(i.neto) < 0)">Se representan los valores netos positivos; las categorías negativas se muestran en sus cifras exactas.</p>
             </div>
+          </section>
+        </div>
+        <div class="analytics-main-grid">
+          <section class="analytics-card"><h3>Compromisos cubiertos y pendientes · estado actual</h3>
+            <p class="analytics-note">Valores comprometidos, no precios configurados.</p>
+            <div class="analytics-bars" v-if="funds.some(f => Number(f.compromiso)>0)">
+              <div v-for="f in funds.filter(f => Number(f.compromiso)>0).slice(0,6)" :key="f.id" class="analytics-bar-row">
+                <div class="analytics-bar-label"><strong>{{ f.nombre }}</strong><span>Pendiente {{ currency(f.pendiente) }}</span></div>
+                <div class="analytics-stack">
+                  <span class="analytics-stack-paid" :style="{ width: `${Math.min(100,Math.max(0,ratio(Math.max(0,Number(f.compromiso)-Number(f.pendiente)),f.compromiso) || 0))}%` }"></span>
+                  <span class="analytics-stack-pending" :style="{ width: `${Math.min(100,Math.max(0,ratio(f.pendiente,f.compromiso) || 0))}%` }"></span>
+                </div>
+                <small>Compromiso {{ currency(f.compromiso) }} · Excedente {{ currency(f.excedente) }}</small>
+              </div>
+            </div>
+            <p v-else class="analytics-empty">No existen compromisos activos con precio definido.</p>
+          </section>
+          <section class="analytics-card"><h3>Cupos de eventos · estado actual</h3>
+            <div class="analytics-bars" v-if="events.some(e => e.estado==='activo')">
+              <div v-for="e in events.filter(e => e.estado==='activo').slice(0,6)" :key="e.id" class="analytics-bar-row">
+                <div class="analytics-bar-label"><strong>{{ e.nombre }}</strong><span>{{ e.capacidad == null ? 'Sin límite' : `${e.ocupados} / ${e.capacidad} cupos` }}</span></div>
+                <div v-if="e.capacidad != null" class="analytics-stack">
+                  <span class="analytics-stack-paid" :style="{width: `${Math.min(100,ratio(e.asegurados,e.capacidad) || 0)}%` }"></span>
+                  <span class="analytics-stack-pending" :style="{width: `${Math.min(100,ratio(e.temporales,e.capacidad) || 0)}%` }"></span>
+                </div>
+                <small>{{ e.inscritos }} inscripciones activas · {{ e.sin_cupo }} sin cupo</small>
+              </div>
+            </div><p v-else class="analytics-empty">No existen eventos activos.</p>
           </section>
         </div>
         <div class="analytics-main-grid">
