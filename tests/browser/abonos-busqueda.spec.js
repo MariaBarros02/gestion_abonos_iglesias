@@ -23,6 +23,7 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
     registrado: '2026-12-01T12:30:00-05:00', precision_recepcion: 'EXACT', participante_id: 4 }))
   const normalize = value => String(value || '').normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase()
   let requests = 0
+  const requestedOffsets = []
   await page.route('**/api/v1/admin/abonos/movimientos?**', route => {
     requests++
     const { searchParams } = new URL(route.request().url())
@@ -35,6 +36,7 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
       return !q || text.includes(q)
     })
     const offset = Number(searchParams.get('offset') || 0)
+    requestedOffsets.push(offset)
     const limit = Number(searchParams.get('limite') || 100)
     return route.fulfill({ status: 200, contentType: 'application/json',
       body: JSON.stringify({ total: available.length, items: available.slice(offset, offset + limit) }) })
@@ -72,7 +74,8 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
   await expect(area.locator(test.info().project.name === 'mobile' ? '.payments-mobile-card' : 'tbody tr')).toHaveCount(20)
   for (let nextPage = 1; nextPage <= 6; nextPage++) {
     await pagination.getByRole('button', { name: 'Siguiente' }).click()
-    await expect(pagination).toContainText(`Página ${nextPage + 1} de 7`)
+    await expect(pagination.getByRole('button', { name: `Página ${nextPage + 1}` })).toHaveAttribute('aria-current', 'page')
+    expect(requestedOffsets).toContain(nextPage * 20)
   }
   await expect(pagination).toContainText('Mostrando 121–125 de 125')
   await expect(pagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
