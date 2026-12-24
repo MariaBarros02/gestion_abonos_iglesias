@@ -1,8 +1,9 @@
 """Consultas analíticas: las agregaciones residen en funciones PostgreSQL autorizadas."""
-from datetime import date
+from datetime import date, datetime, timezone
 from decimal import Decimal
 from io import BytesIO
 
+import re
 import psycopg
 from fastapi import APIRouter, HTTPException, Query, Request, Response
 from openpyxl import Workbook
@@ -83,7 +84,7 @@ def spreadsheet_safe(value):
     return value
 
 @router.get("/reportes/exportar")
-def export_report(request: Request, tipo: str, desde: date, hasta: date):
+def export_report(request: Request, tipo: str, desde: date, hasta: date, columnas: str = "", resumen: bool = True):
     # Autorización en servidor: el operador no puede exportar ni por URL directa.
     session = require_roles(request, "pastoral")
     period_check(desde, hasta)
@@ -93,8 +94,8 @@ def export_report(request: Request, tipo: str, desde: date, hasta: date):
 
     with psycopg.connect(**request.app.state.database) as connection:
         info = connection.execute(
-            "SELECT nombre,moneda FROM iglesia.instancia WHERE id=1"
-        ).fetchone() if False else None
+            "SELECT acceso.metadatos_reporte(%s)", (session.huella,)
+        ).fetchone()[0]
         # El rol de aplicación no tiene SELECT directo sobre el esquema privado.
         rows = []
         offset = 0
@@ -111,20 +112,29 @@ def export_report(request: Request, tipo: str, desde: date, hasta: date):
     book = Workbook()
     sheet = book.active
     sheet.title = "Detalle"
-    sheet.append([TITLES[tipo]])
-    sheet.append([f"Periodo: {desde.isoformat()} a {hasta.isoformat()}"])
-    sheet.append([f"Registros filtrados: {total}"])
-    sheet.append([])
     cols = list(rows[0].keys()) if rows else ["resultado"]
+    if columnas:
+        wanted = list(dict.fromkeys(part.strip() for part in columnas.split(",") if part.strip()))
+        if not wanted or len(wanted)>40 or any(part not in cols for part in wanted):
+            raise HTTPException(422, detail="columnas_invalidas")
+        cols = wanted
+    if resumen:
+        sheet.append([info.get("nombre") or "Institución"])
+        sheet.append([TITLES[tipo]])
+        sheet.append([f"Periodo: {desde.isoformat()} a {hasta.isoformat()} · Moneda: {info.get('moneda','COP')}"])
+        sheet.append([f"Generado: {datetime.now(timezone.utc).isoformat(timespec='seconds')} · Registros: {total}"])
+    header_row = 5 if resumen else 1
+    if resumen: sheet.append([])
     sheet.append([key.replace("_", " ").capitalize() for key in cols])
     for values in rows:
         sheet.append([spreadsheet_safe(values.get(key)) for key in cols])
-    primary = "24476B"
-    for row in (1, 5):
+    chosen = str(info.get("color") or "#24476B").strip().lstrip("#")
+    primary = chosen.upper() if re.fullmatch(r"[0-9A-Fa-f]{6}", chosen) else "24476B"
+    for row in ((1, header_row) if resumen else (header_row,)):
         for cell in sheet[row][:max(1,len(cols))]:
             cell.fill = PatternFill("solid", fgColor=primary)
             cell.font = Font(bold=True, color="FFFFFF")
-    for row in sheet.iter_rows(min_row=6):
+    for row in sheet.iter_rows(min_row=header_row + 1):
         for cell in row:
             if isinstance(cell.value, (int, float, Decimal)) and any(
                 word in cols[cell.column - 1] for word in
@@ -139,11 +149,17 @@ def export_report(request: Request, tipo: str, desde: date, hasta: date):
             len(str(rows[n].get(key) or "")) for n in range(min(len(rows),100))
         ])
         sheet.column_dimensions[get_column_letter(col)].width = min(48, max(15, max_width + 2))
-    sheet.freeze_panes = "A6"
+    sheet.freeze_panes = f"A{header_row+1}"
     if rows:
-        sheet.auto_filter.ref = f"A5:{get_column_letter(len(cols))}{5+len(rows)}"
+        sheet.auto_filter.ref = f"A{header_row}:{get_column_letter(len(cols))}{header_row+len(rows)}"
     content = BytesIO()
     book.save(content)
+    # Auditoría de la operación, nunca del contenido del Excel.
+    with psycopg.connect(**request.app.state.database) as connection:
+        connection.execute(
+            "SELECT acceso.auditar_exportacion_reporte(%s,%s,%s,%s,%s)",
+            (session.huella, tipo, desde, hasta, total)
+        )
     return Response(
         content=content.getvalue(),
         media_type="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
