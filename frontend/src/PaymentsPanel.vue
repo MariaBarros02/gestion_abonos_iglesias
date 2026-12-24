@@ -160,9 +160,12 @@ async function load() {
   } catch (e) { error.value = e.message }
   finally { pending.value = false }
 }
-function changePage(next) {
-  if (next < 0 || next >= totalPages.value || loadingMovements.value) return
-  page.value = next
+function changePage(nextOffset) {
+  // TablePagination emite un desplazamiento de registros, no un número de página.
+  if (!Number.isInteger(nextOffset) || nextOffset < 0 || nextOffset % pageSize !== 0 || loadingMovements.value) return
+  const nextPage = nextOffset / pageSize
+  if (nextPage >= totalPages.value || nextPage === page.value) return
+  page.value = nextPage
   loadMovements()
 }
 function clearSearch() { search.value = '' }
