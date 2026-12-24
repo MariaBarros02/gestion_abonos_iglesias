@@ -7,6 +7,8 @@ export const ADMIN_PAGES = {
     { path: '/admin/tecnico/respaldos', label: 'backups', module: 'technical', tab: 'backups' },
   ],
   pastoral: [
+    { path: '/admin/dashboard', label: 'Dashboard', module: 'dashboard' },
+    { path: '/admin/reportes', label: 'Reportes', module: 'reports' },
     { path: '/admin/integrantes', label: 'members', module: 'members' },
     { path: '/admin/abonos', label: 'Abonos', module: 'payments' },
     { path: '/admin/importaciones', label: 'Importaciones', module: 'imports' },
@@ -17,6 +19,8 @@ export const ADMIN_PAGES = {
     ].map(([tab, label]) => ({ path: `/admin/pastoral/${tab}`, label, module: 'pastoral', tab })),
   ],
   operador: [
+    { path: '/admin/dashboard', label: 'Dashboard', module: 'dashboard' },
+    { path: '/admin/reportes', label: 'Reportes', module: 'reports' },
     { path: '/admin/integrantes', label: 'members', module: 'members' },
     { path: '/admin/abonos', label: 'Abonos', module: 'payments' },
     { path: '/admin/importaciones', label: 'Importaciones', module: 'imports' },
