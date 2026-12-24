@@ -19,21 +19,23 @@ BEGIN
    fecha, sum(monto_caja) AS neto,
    coalesce(sum(monto) FILTER (WHERE tipo='abono'),0) AS recibido,
    coalesce(sum(monto) FILTER (WHERE tipo='devolucion'),0) AS devuelto
-   FROM (SELECT m.*,coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) fecha
-    FROM iglesia.movimiento_firmado m) x
+   FROM (SELECT m.*,caja.monto_caja,coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) fecha
+    FROM iglesia.movimiento m JOIN iglesia.movimiento_firmado caja ON caja.id=m.id) x
    WHERE fecha BETWEEN $1 AND $2 GROUP BY fecha$q$;
  ELSIF p_tipo='recaudacion_concepto' THEN
-  consulta := $q$SELECT row_number() over (ORDER BY sum(m.monto_caja) DESC,r.id) orden,
+  consulta := $q$SELECT row_number() over (ORDER BY sum(caja.monto_caja) DESC,r.id) orden,
    r.id AS recaudo_id, r.nombre AS recaudo,c.nombre AS categoria,
-   sum(m.monto_caja) AS neto
-   FROM iglesia.movimiento_firmado m JOIN iglesia.recaudo r ON r.id=m.recaudo_id
+   sum(caja.monto_caja) AS neto
+   FROM iglesia.movimiento_firmado caja JOIN iglesia.movimiento m ON m.id=caja.id
+   JOIN iglesia.recaudo r ON r.id=m.recaudo_id
    JOIN iglesia.categoria c ON c.id=r.categoria_id
    WHERE coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) BETWEEN $1 AND $2
    GROUP BY r.id,r.nombre,c.nombre$q$;
  ELSIF p_tipo='metodos' THEN
-  consulta := $q$SELECT row_number() over (ORDER BY sum(m.monto_caja) DESC) orden,
-   mp.nombre AS metodo,count(*) AS operaciones,sum(m.monto_caja) AS neto
-   FROM iglesia.movimiento_firmado m JOIN iglesia.medio_pago mp ON mp.id=m.medio_id
+  consulta := $q$SELECT row_number() over (ORDER BY sum(caja.monto_caja) DESC) orden,
+   mp.nombre AS metodo,count(*) AS operaciones,sum(caja.monto_caja) AS neto
+   FROM iglesia.movimiento_firmado caja JOIN iglesia.movimiento m ON m.id=caja.id
+   JOIN iglesia.medio_pago mp ON mp.id=m.medio_id
    WHERE coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date) BETWEEN $1 AND $2
    GROUP BY mp.nombre$q$;
  ELSIF p_tipo IN ('anulaciones','devoluciones','traslados') THEN
@@ -104,6 +106,8 @@ BEGIN
  ELSE
   RAISE EXCEPTION 'reporte_no_disponible' USING ERRCODE='22023';
  END IF;
+ -- La zona procede de la instancia, no de los parámetros del usuario.
+ consulta := replace(consulta, '''America/Bogota''', quote_literal(zona));
  -- El orden es estable entre páginas; nunca añadir datos identificatorios innecesarios.
  EXECUTE format($fmt$
   WITH datos AS (%s)
