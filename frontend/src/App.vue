@@ -34,7 +34,8 @@ function textOn(hex) {
   const rgb = [1, 3, 5].map((index) => parseInt(hex.slice(index, index + 2), 16) / 255)
     .map((channel) => channel <= 0.04045 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4)
   const luminance = rgb[0] * 0.2126 + rgb[1] * 0.7152 + rgb[2] * 0.0722
-  return luminance > 0.179 ? '#172e28' : '#ffffff'
+  const inkContrast = (luminance + 0.05) / 0.064
+  return inkContrast >= 4.5 ? '#1E293B' : luminance <= 0.1833 ? '#FFFFFF' : '#000000'
 }
 watchEffect(() => {
   const title = isAdmin ? t('admin') : isPrivacy ? t('privacy') : isRegistration ? t('selfRegistration') : tokenPurpose ? t(tokenPurpose === 'activar' ? 'activateAccount' : 'resetPassword') : ''
