@@ -4,7 +4,7 @@ DECLARE actor_persona bigint; actor_id bigint; tipo bigint; tipo_nombre text;
   categoria bigint; medio bigint; recaudo bigint; event_id bigint;
   policy bigint; pa bigint; pb bigint; ia bigint; ib bigint; ppa bigint; ppb bigint;
   lot jsonb; confirmed jsonb; batch bigint; row_data jsonb; payload jsonb;
-  ministerio_prueba bigint; contador int;
+  ministerio_prueba bigint; segundo_ministerio bigint; contador int;
   token text := 'importaciones-sesion-actor';
 BEGIN
  INSERT INTO iglesia.tipo_documento(nombre) VALUES('Documento para importación') RETURNING id,nombre INTO tipo,tipo_nombre;
@@ -85,13 +85,14 @@ BEGIN
 
  -- Regresión: la plantilla permite dejar ingreso vacío. Conservar NULL en SQL.
  INSERT INTO iglesia.ministerio(nombre) VALUES('Música de prueba') RETURNING id INTO ministerio_prueba;
+ INSERT INTO iglesia.ministerio(nombre) VALUES('Enseñanza de prueba') RETURNING id INTO segundo_ministerio;
  payload:='[]'::jsonb;
  FOR contador IN 1..5 LOOP
    row_data:=jsonb_build_object(
      'tipo_documento',tipo_nombre,'documento',lpad(contador::text,8,'0'),
      'nombres','María','apellidos','Importación '||contador,
      'nacimiento','1992-03-01','genero','NR','telefono','','correo','',
-     'ingreso','', 'ministerios',CASE WHEN contador=1 THEN 'Música de prueba' ELSE '' END,
+     'ingreso','', 'ministerios',CASE WHEN contador=1 THEN 'Música de prueba, Enseñanza de prueba' ELSE '' END,
      'medio','presencial','aceptacion','SI');
    payload:=payload||jsonb_build_array(jsonb_build_object('numero',contador+1,'datos',row_data));
  END LOOP;
@@ -178,7 +179,10 @@ ROLLBACK;
  IF NOT EXISTS(
     SELECT 1 FROM iglesia.persona p JOIN iglesia.integrante_ministerio im ON im.integrante_id=p.id
     WHERE p.documento='00000001' AND im.ministerio_id=ministerio_prueba
- ) THEN RAISE EXCEPTION 'No se guardó la relación con el ministerio'; END IF;
+ ) OR NOT EXISTS(
+    SELECT 1 FROM iglesia.persona p JOIN iglesia.integrante_ministerio im ON im.integrante_id=p.id
+    WHERE p.documento='00000001' AND im.ministerio_id=segundo_ministerio
+ ) THEN RAISE EXCEPTION 'No se guardaron las relaciones con ambos ministerios'; END IF;
 
  -- Un lote mixto no puede persistir parcialmente.
  row_data:=jsonb_build_object('tipo_documento',tipo_nombre,'documento','00000100',
