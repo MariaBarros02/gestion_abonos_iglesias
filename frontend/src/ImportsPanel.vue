@@ -89,6 +89,8 @@ async function downloadTemplate() {
 }
 function onFileChange(event) {
   const file = event.target.files?.[0] || null
+  // Permitir elegir de nuevo exactamente el mismo archivo después de un error.
+  event.target.value = ''
   files[active.value] = file
   fileNames[active.value] = file?.name || ''
   previews[active.value] = null
@@ -131,6 +133,8 @@ async function previewFile() {
         ? 'Revisa las advertencias y justifica su aceptación antes de confirmar.'
         : 'Validación completada. Revisa las filas y confirma la importación.', result.errores ? 'error' : 'success')
   } catch (error) {
+    previews[type] = null
+    reasons[type] = {}
     progress.value = 'idle'
     inform(error.message, 'error')
   } finally { busy.value = false }
