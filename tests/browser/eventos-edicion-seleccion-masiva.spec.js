@@ -112,3 +112,55 @@ test('Eventos: selección masiva recorre todas las páginas y respeta capacidad 
   expect(offsets).toContain(50)
   expect(offsets).toContain(100)
 })
+
+test('Eventos: editar un evento gratuito sin recaudo abre el modal y guarda sin datos financieros', async ({ page }) => {
+  await setup(page)
+  const free = {
+    tipo: 'evento', id: 11, nombre: 'Actividad comunitaria gratuita',
+    descripcion: 'Encuentro sin cobro', inicio: '2030-02-05T12:00:00Z',
+    fin: '2030-02-06T12:00:00Z', inscripcion_inicio: '2030-01-01T12:00:00Z',
+    inscripcion_fin: '2030-02-01T12:00:00Z', capacidad: 150,
+    estado: 'activo', publicado: false, publico: false, autoinscripcion: false,
+    edad_min: null, edad_max: null, generos: [], seleccion_individual: false,
+    recaudo_id: null, recaudo: null, inscritos: 0, asegurados: 0,
+    temporales: 0, disponibles: 150,
+  }
+  await page.route('**/api/v1/admin/eventos/gestion?*', route => route.fulfill({
+    status: 200, contentType: 'application/json',
+    body: JSON.stringify({ items: [free], siguiente_offset: null }),
+  }))
+  await page.route('**/api/v1/admin/eventos/11', async route => {
+    if (route.request().method() === 'PUT') {
+      const payload = route.request().postDataJSON()
+      expect(payload.recaudo_id).toBeNull()
+      expect(payload.recaudo_datos).toBeNull()
+      expect(payload.nombre).toBe('Actividad gratuita editada')
+      return route.fulfill({
+        status: 200, contentType: 'application/json', body: '{"id":11}',
+      })
+    }
+    return route.fulfill({
+      status: 200, contentType: 'application/json',
+      body: '{"politica":{"modalidad":"inmediata"},"elegibles":[],"inscripciones":[]}',
+    })
+  })
+  const errors = []
+  page.on('pageerror', error => errors.push(error.message))
+  await page.goto('/admin/pastoral/eventos?lang=es')
+  await page.getByRole('button', { name: 'Ver detalles' }).click()
+  await page.locator('.events-detail-dialog').getByRole('button', { name: 'Editar' }).click()
+  const editor = page.locator('.activity-wizard-dialog')
+  await expect(editor).toBeVisible()
+  await expect(editor.getByLabel('Nombre')).toHaveValue('Actividad comunitaria gratuita')
+  await expect(editor.locator('select').filter({ has: page.locator('option[value="vinculado"]') })).toHaveCount(0)
+  await editor.getByLabel('Nombre').fill('Actividad gratuita editada')
+  await editor.getByRole('button', { name: 'Siguiente' }).click()
+  await editor.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(editor.getByText('Gratuito, sin recaudo')).toBeVisible()
+  await editor.getByRole('button', { name: 'Siguiente' }).click()
+  await editor.getByRole('button', { name: 'Siguiente' }).click()
+  await expect(editor.getByText(/Nuevos inscritos/)).toBeVisible()
+  await editor.getByRole('button', { name: 'Guardar evento' }).click()
+  await expect(editor).toBeHidden()
+  expect(errors).toEqual([])
+})
