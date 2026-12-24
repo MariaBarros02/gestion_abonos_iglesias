@@ -15,9 +15,10 @@ BEGIN
  SELECT coalesce(i.zona_horaria,'America/Bogota') INTO zona FROM iglesia.instancia i WHERE i.id=1;
  WITH movimientos AS (
    SELECT m.id, m.recaudo_id, r.nombre AS recaudo, r.categoria_id, c.nombre AS categoria,
-     m.tipo, m.monto, m.monto_caja, m.moneda, m.medio_id, mp.nombre AS medio,
+     m.tipo, m.monto, caja.monto_caja, m.moneda, m.medio_id, mp.nombre AS medio,
      coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE zona)::date) AS fecha
-   FROM iglesia.movimiento_firmado m
+   FROM iglesia.movimiento_firmado caja
+   JOIN iglesia.movimiento m ON m.id=caja.id
    JOIN iglesia.recaudo r ON r.id=m.recaudo_id
    JOIN iglesia.categoria c ON c.id=r.categoria_id
    LEFT JOIN iglesia.medio_pago mp ON mp.id=m.medio_id
