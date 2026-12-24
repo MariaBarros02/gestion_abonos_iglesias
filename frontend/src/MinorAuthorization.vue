@@ -20,6 +20,7 @@ const approved = ref([])
 const approvedOffset = ref(0)
 const attest = reactive({ declaracion: '', comprobada_representacion: false, comprobada_autorizacion: false })
 const registerDialog = ref(null)
+let registrationTrigger = null
 const formError = ref('')
 const loading = ref(false)
 const feedback = ref('')
@@ -74,9 +75,15 @@ async function run(action) {
 }
 
 async function openRegistration() {
+  registrationTrigger = document.activeElement
   formError.value = ''
   await nextTick()
   registerDialog.value?.showModal()
+  registerDialog.value?.querySelector('input, select, textarea')?.focus()
+}
+function restoreRegistrationFocus() {
+  registrationTrigger?.focus?.()
+  registrationTrigger = null
 }
 function closeRegistration() { if (!loading.value) registerDialog.value?.close() }
 function register() {
@@ -124,7 +131,7 @@ onMounted(() => run(async () => {
     </div>
     <ActionNotice v-if="feedback" :code="feedback">{{ t(feedback) }}</ActionNotice>
     <dialog ref="registerDialog" class="member-dialog minor-registration-dialog" aria-labelledby="minor-registration-title"
-      @cancel="loading && $event.preventDefault()">
+      @cancel="loading && $event.preventDefault()" @close="restoreRegistrationFocus">
 <form class="access-card minor-registration-form space-y-3" @submit.prevent="register">
       <div class="member-dialog-heading minor-registration-heading"><div><h3 id="minor-registration-title">{{ t('minorIntake') }}</h3><p>{{ t('uiMinorConsentHelp') }}</p></div>
         <button type="button" class="button button-secondary" :aria-label="t('cancel')" :disabled="loading" @click="closeRegistration">×</button></div>
