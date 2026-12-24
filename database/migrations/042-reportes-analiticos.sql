@@ -90,9 +90,14 @@ BEGIN
   consulta := $q$SELECT row_number() over (ORDER BY i.creada DESC,i.id DESC) orden,
    i.id AS inscripcion_id,e.nombre AS evento,i.integrante_id,
    i.estado,i.cupo,coalesce(s.abonado,0) AS abonado,
-   s.compromiso,s.pendiente
+   coalesce(s.compromiso,CASE WHEN r.modalidad='fijo' THEN r.precio END) AS compromiso,
+   CASE WHEN s.id IS NOT NULL AND s.compromiso IS NULL AND r.modalidad='fijo'
+     AND p.estado='activo'
+     THEN greatest(0,r.precio-coalesce(s.abonado,0))
+     ELSE s.pendiente END AS pendiente
    FROM iglesia.inscripcion i
    JOIN iglesia.evento e ON e.id=i.evento_id
+   LEFT JOIN iglesia.recaudo r ON r.id=e.recaudo_id
    LEFT JOIN iglesia.participante p ON p.inscripcion_id=i.id
    LEFT JOIN iglesia.saldo_participante s ON s.id=p.id
    WHERE (i.creada AT TIME ZONE 'America/Bogota')::date BETWEEN $1 AND $2$q$;
