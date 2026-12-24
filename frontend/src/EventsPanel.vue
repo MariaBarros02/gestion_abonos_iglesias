@@ -222,6 +222,10 @@ function chooseEnrollmentMember(member) {
   enrollmentResultsOpen.value = false
 }
 function fundFields(source = {}) {
+  // Los eventos gratuitos no tienen recaudo: null es un estado legítimo.
+  // La estructura financiera vacía solo inicializa el formulario; no se envía
+  // ni se exige cuando la financiación del evento es «gratis».
+  source = source ?? {}
   return { categoria_id: source.categoria_id || '', modalidad: source.modalidad || 'fijo',
     precio: source.precio ?? '', meta: source.meta ?? '', responsable_id: source.responsable_id || '',
     permanente: Boolean(source.permanente),
