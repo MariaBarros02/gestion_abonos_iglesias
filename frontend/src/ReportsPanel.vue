@@ -13,12 +13,15 @@ const groups = [
     ['personas','Compromisos por integrante'], ['pendientes','Saldos pendientes'],
     ['metodos','Métodos de pago'], ['anulaciones','Anulaciones'],
     ['devoluciones','Devoluciones'], ['traslados','Traslados'],
+    ['diezmos','Diezmos por mes'],
   ]},
   { id: 'eventos', label: 'Eventos', reports: [
     ['eventos','Eventos'],['inscripciones','Inscripciones'],['cupos','Ocupación y cupos'],
+    ['participantes','Participantes'],['finanzas_eventos','Finanzas de eventos de pago'],
   ]},
   { id: 'integrantes', label: 'Integrantes', reports: [
     ['ministerios','Integrantes por ministerio'],['cumpleanos','Cumpleaños'],
+    ['estados_integrantes','Estados de integrantes'],['generos','Distribución por género'],
   ]},
   { id: 'operativos', label: 'Operativos', reports: [
     ['operadores','Movimientos por operador'],['importaciones','Importaciones'],
@@ -31,6 +34,7 @@ const search = ref('')
 let searchTimer
 const zone = ref('America/Bogota')
 const categories = ref([])
+const categoryId = ref('')
 const range = ref(periodRange('este_mes'))
 const pageOffset = ref(0)
 const pageSize = 20
@@ -48,7 +52,7 @@ const columns = computed(() => Object.keys(data.value.items[0] || { detalle: '' 
   .map(key => ({ key, label: key.replaceAll('_', ' ').replace(/^./, v => v.toUpperCase()),
     class: /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key) ? 'analytics-money' : '' })))
 const finance = computed(() => ['recaudacion_periodo','recaudacion_concepto','metodos','anulaciones','devoluciones',
-  'traslados','operadores','pendientes','personas'].includes(kind.value))
+  'traslados','operadores','pendientes','personas','diezmos'].includes(kind.value))
 const formatted = computed(() => data.value.items.map((row,index) => ({
   __id: `${pageOffset.value}-${index}`,
   ...Object.fromEntries(Object.entries(row).map(([key,value]) => [key,
@@ -63,6 +67,11 @@ function changeCategory(value) {
   kind.value = section.value.reports[0][0]
 }
 async function load(offset = 0) {
+  if (kind.value === 'diezmos' && !categoryId.value) {
+    data.value = { items:[], total:0 }
+    error.value = 'Selecciona la categoría institucional de diezmos para consultar el reporte.'
+    return
+  }
   if (!range.value.desde || !range.value.hasta || range.value.desde > range.value.hasta) {
     error.value = 'Selecciona un periodo válido.'
     return
@@ -74,6 +83,7 @@ async function load(offset = 0) {
     const query = new URLSearchParams({
       tipo:kind.value, desde:range.value.desde,hasta:range.value.hasta,
       limite:String(pageSize),offset:String(offset),q:search.value.trim(),
+      ...(kind.value === 'diezmos' ? { categoria_id:String(categoryId.value) } : {}),
     })
     const response = await fetch('/api/v1/admin/reportes?' + query)
     if ([401,403].includes(response.status)) { emit('session-ended'); return }
@@ -100,6 +110,7 @@ async function exportExcel() {
       tipo:kind.value, desde:range.value.desde,hasta:range.value.hasta,
       columnas:downloadCols.value.join(','), resumen:String(includeSummary.value),
       q:search.value.trim(),
+      ...(kind.value === 'diezmos' ? { categoria_id:String(categoryId.value) } : {}),
     })
     const response = await fetch('/api/v1/admin/reportes/exportar?' + query, {
       headers: { 'X-Abonos-Request': '1' },
@@ -120,7 +131,7 @@ async function exportExcel() {
   finally { downloading.value = false }
 }
 watch(period, value => { if (value !== 'personalizado') range.value = periodRange(value, new Date(), zone.value) })
-watch([kind, range], () => load(0), { deep: true })
+watch([kind, range, categoryId], () => load(0), { deep: true })
 watch(search, () => {
   clearTimeout(searchTimer)
   searchTimer = setTimeout(() => load(0), 280)
@@ -169,6 +180,12 @@ onMounted(async () => {
             <option v-for="[id,label] in section.reports" :key="id" :value="id">{{ label }}</option>
           </select>
         </label>
+        <label v-if="kind === 'diezmos'" for="report-category">Categoría configurada de diezmos
+          <select id="report-category" v-model="categoryId">
+            <option value="">Seleccionar categoría</option>
+            <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.nombre }}</option>
+          </select>
+        </label>
         <label for="report-search">Buscar en el reporte
           <input id="report-search" v-model.trim="search" type="search"
             maxlength="200" placeholder="Buscar en todos los registros" />
@@ -177,7 +194,7 @@ onMounted(async () => {
           :disabled="loading" @click="beginExport">Exportar reporte</button>
       </div>
       <p class="analytics-note">{{ title }} · {{ range.desde }} al {{ range.hasta }}.
-        <span v-if="['pendientes','personas','eventos','cupos','ministerios','cumpleanos'].includes(kind)">
+        <span v-if="['pendientes','personas','eventos','cupos','ministerios','cumpleanos','estados_integrantes','generos'].includes(kind)">
           Este informe refleja el estado actual y no una reconstrucción histórica del periodo.
         </span>
       </p>
@@ -195,6 +212,9 @@ onMounted(async () => {
         <p><strong>{{ title }}</strong> · {{ range.desde }} a {{ range.hasta }}</p>
         <p class="analytics-note">El Excel contendrá todos los registros del reporte, no únicamente la página visible.</p>
         <p v-if="search" class="analytics-note">Búsqueda aplicada: {{ search }}</p>
+        <p v-if="kind === 'diezmos'" class="analytics-note">
+          Categoría: {{ categories.find(c => String(c.id) === String(categoryId))?.nombre || 'Sin seleccionar' }}
+        </p>
         <fieldset class="analytics-export-fields">
           <legend>Columnas que deseas incluir</legend>
           <label v-for="col in columns" :key="col.key">
