@@ -37,6 +37,10 @@ test('menor: registro exige declaración y comprobaciones; muestra autorización
   })
   await page.goto('/admin/menores?lang=es')
   await expect(page.locator('.admin-info-banner--minor')).toContainText('Autorización de menores')
+  const sections = await page.locator('.minor-pending-history, .minor-authorizations-approved').evaluateAll(
+    elements => elements.map(element => element.classList.contains('minor-pending-history') ? 'pendientes' : 'registradas'),
+  )
+  expect(sections).toEqual(['pendientes', 'registradas'])
   const openRegistration = page.getByRole('button', { name: 'Registrar solicitud' })
   await openRegistration.click()
   await expect(page.getByRole('dialog', { name: 'Registrar solicitud' })).toBeVisible()
