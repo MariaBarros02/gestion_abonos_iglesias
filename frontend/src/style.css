@@ -1830,3 +1830,13 @@ body, .workspace-shell { background: var(--page-bg); }
 .analytics-export-fields label, .analytics-export-summary { display: flex; align-items: center; gap: .45rem; font-size: .85rem; }
 .analytics-export-fields input, .analytics-export-summary input { width: 1rem; height: 1rem; }
 @media (max-width: 480px) { .analytics-export-fields { grid-template-columns: minmax(0,1fr); } }
+
+
+.analytics-series { display: flex; flex-wrap: wrap; align-items: center; gap: .55rem 1rem; margin: .65rem 0; }
+.analytics-series label { display: inline-flex; gap: .4rem; align-items: center; font-size: .77rem;
+  color: #334155; cursor: pointer; }
+.analytics-series input { width: 1rem; height: 1rem; accent-color: var(--brand-primary); }
+.analytics-series-dot { display: inline-block; width: .7rem; height: .7rem; border-radius: 50%; }
+.analytics-series-net { background: var(--brand-primary); }
+.analytics-series-received { background: #15803d; }
+.analytics-series-refund { background: #b91c1c; }
