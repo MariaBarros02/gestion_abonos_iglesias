@@ -4,17 +4,19 @@
 
 :root {
   font-family: system-ui, sans-serif;
-  color: #172e28;
-  background: #f8f7f2;
-  --ink-muted: #4c625a;
-  --surface: #fffefa;
-  --line: #dce3da;
+  color: var(--ink, #1E293B);
+  background: var(--page-bg, #F8FAFC);
+  --page-bg: #F8FAFC;
+  --surface: #FFFFFF;
+  --ink: #1E293B;
+  --ink-muted: #64748B;
+  --line: #E2E8F0;
   --green: #123a34;
   --serif: Georgia, 'Times New Roman', serif;
 }
 
 :focus-visible {
-  outline: 3px solid #267e68;
+  outline: 3px solid var(--brand-primary, #24476B);
   outline-offset: 4px;
 }
 
@@ -142,21 +144,23 @@
 
 /* Shell and surface system derived from the attached Iglesia UX mockup. */
 :root {
-  color: #203b46;
-  background: #f3f6f7;
-  --brand-primary: #143b47;
-  --brand-secondary: #08776d;
-  --on-primary: white;
-  --on-secondary: white;
-  --ink-muted: #58727c;
-  --surface: #fff;
-  --line: #dce6e8;
+  color: var(--ink);
+  background: var(--page-bg);
+  --brand-primary: #24476B;
+  --brand-secondary: #6B9AC4;
+  --on-primary: #FFFFFF;
+  --on-secondary: #1E293B;
+  --ink-muted: #64748B;
+  --surface: #FFFFFF;
+  --line: #E2E8F0;
+  --brand-soft: color-mix(in srgb, var(--brand-secondary) 13%, white);
+  --brand-soft-border: color-mix(in srgb, var(--brand-secondary) 32%, white);
   --green: var(--brand-primary);
   --serif: system-ui, sans-serif;
 }
 
 html { scroll-behavior: smooth; }
-body { background: #f3f6f7; }
+body { background: var(--page-bg); }
 .page-width { width: min(100% - 2rem, 88rem); }
 .site-header { position: sticky; top: 0; z-index: 20; border-top: 3px solid var(--brand-primary); border-bottom: 2px solid var(--brand-secondary); box-shadow: 0 2px 8px #1737440d; }
 .brand img { width: 40px; height: 40px; background: #e4f4ec; border-radius: 11px; }
@@ -1543,3 +1547,24 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
   .admin-info-banner-icon { display: none; }
   .institution-settings-section-actions .button { width: 100%; }
 }
+
+
+/* Shared neutral system (60), institutional primary (30), secondary accents (10). */
+body, .workspace-shell, .payments-panel, .imports-panel { color: var(--ink); }
+body, .workspace-shell { background: var(--page-bg); }
+:is(.access-card,.info-panel,.member-dialog,.payments-mobile-card,.codes-card,.institution-settings-card,
+  .imports-content,.data-table,.payments-table,.listing-card) { background-color: var(--surface); }
+:is(.data-table th,.payments-table th,.account-table th) { background: var(--page-bg); color: var(--ink-muted); }
+:is(.data-table td,.payments-table td,.account-table td) { border-bottom-color: var(--line); }
+:is(.button-primary,.payments-manage-trigger) { background: var(--brand-primary); color: var(--on-primary); border: 1px solid var(--brand-primary); }
+:is(.button-primary,.payments-manage-trigger):hover:not(:disabled) { background: color-mix(in srgb, var(--brand-primary) 85%, #000); }
+:is(.button-primary,.payments-manage-trigger):active:not(:disabled) { background: color-mix(in srgb, var(--brand-primary) 74%, #000); transform: translateY(1px); }
+:is(.button-secondary,.data-table-pagination-controls .button,.payments-link):focus-visible,
+:is(input,select,textarea,button,a,summary):focus-visible { outline: 3px solid var(--brand-primary); outline-offset: 3px; }
+:is(.button-secondary,.data-table-pagination-controls .button):hover:not(:disabled) { background: var(--brand-soft); }
+:is(.data-table-page-button--current,.data-table-page-button--current:disabled) { background: var(--brand-primary); color: var(--on-primary); border-color: var(--brand-primary); }
+:is(.imports-tab--selected,.institution-theme-card--selected) { border-color: var(--brand-primary); background: var(--brand-soft); }
+:is(.admin-info-banner,.imports-heading,.codes-hero,.institution-settings-hero,.institution-settings-catalogs-title) { background: var(--brand-primary); color: var(--on-primary); }
+:is(.workspace-sidebar nav a:hover,.workspace-sidebar nav a:focus-visible,.workspace-sidebar nav a[aria-current="page"]) { background: var(--brand-secondary); color: var(--on-secondary); }
+:is(.codes-stat--active,.institution-settings-save,.institution-settings-preview,.activity-review-hint) { background: var(--brand-soft); border-color: var(--brand-soft-border); }
+:is(.institution-settings-card,.codes-section,.member-export-dialog,.password-dialog,.data-table-pagination) { border-color: var(--line); }
