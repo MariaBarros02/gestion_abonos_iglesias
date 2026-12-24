@@ -974,10 +974,6 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
 
 
 /* Abonos: buscador global y navegación paginada de todo el historial. */
-.payments-history-header { display: flex; flex-wrap: wrap; gap: .65rem 1rem; align-items: start; justify-content: space-between; margin-bottom: 1rem; }
-.payments-history-header h3 { margin: 0 0 .25rem; }
-.payments-history-header p { font-size: .84rem; line-height: 1.5; }
-.payments-result-count { border: 1px solid #cee1da; border-radius: 99px; padding: .34rem .75rem; color: var(--brand-primary); background: #eef7f3; font-size: .78rem; font-weight: 750; white-space: nowrap; font-variant-numeric: tabular-nums; }
 .payments-search-control { position: relative; display: flex; align-items: center; margin-bottom: 1.2rem; width: 100%; max-width: 44rem; }
 .payments-search-control input { display: block; width: 100%; min-width: 0; min-height: 46px; padding: .72rem 2.9rem .72rem 2.85rem; background: var(--surface); color: var(--ink); border: 1px solid #a3bdb4; border-radius: .8rem; font: inherit; font-size: .9rem; transition: border-color .15s, box-shadow .15s; }
 .payments-search-control input::placeholder { color: #647a78; opacity: 1; }
@@ -992,7 +988,6 @@ main:not(.enrollment-page) > .hero::after { content: ""; position: absolute; z-i
 .payments-pagination-actions { display: flex; align-items: center; gap: .7rem; flex-wrap: wrap; }
 .payments-pagination-actions .button { min-height: 2.55rem; padding: .5rem .85rem; }
 @media (max-width: 720px) {
-  .payments-history-header { align-items: stretch; }
   .payments-search-control { max-width: 100%; }
   .payments-search-control input { font-size: 16px; }
   .payments-pagination { align-items: stretch; }
