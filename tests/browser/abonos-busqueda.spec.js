@@ -88,6 +88,8 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
   await page.keyboard.press('Escape')
   await search.fill('maria')
   await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
-  await expect(pagination).toHaveCount(0)
+  // Se conserva el resumen de registros aun cuando solo existe una página.
+  await expect(pagination).toContainText('Mostrando 1–1 de 1')
+  await expect(pagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
   expect(requests).toBeLessThan(22)
 })
