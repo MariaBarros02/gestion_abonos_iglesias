@@ -19,17 +19,17 @@ const saved = reactive({ informacion: '', horarios: '', colores: '' })
 const catalogs = [['ministerios', 'ministries'], ['categorias', 'categories'], ['medios-pago', 'paymentMethods']]
 const colorPattern = /^#[0-9a-fA-F]{6}$/
 const themes = Object.freeze([
-  { id: 'azul', label: 'Azul institucional', primary: '#1E3A5F', secondary: '#3B82F6', accent: '#DBEAFE' },
-  { id: 'verde', label: 'Verde esperanza', primary: '#166534', secondary: '#16A34A', accent: '#DCFCE7' },
-  { id: 'violeta', label: 'Violeta espiritual', primary: '#5B21B6', secondary: '#8B5CF6', accent: '#EDE9FE' },
-  { id: 'terracota', label: 'Terracota cálido', primary: '#9A3412', secondary: '#EA580C', accent: '#FFEDD5' },
-  { id: 'turquesa', label: 'Turquesa armonía', primary: '#115E59', secondary: '#0D9488', accent: '#CCFBF1' },
+  { id: 'azul', label: 'Azul institucional', primary: '#24476B', secondary: '#6B9AC4', accent: '#DBEAFE' },
+  { id: 'verde', label: 'Verde esperanza', primary: '#326B50', secondary: '#A3C9A8', accent: '#DCFCE7' },
+  { id: 'violeta', label: 'Violeta espiritual', primary: '#63458A', secondary: '#B9A3D5', accent: '#EDE9FE' },
+  { id: 'terracota', label: 'Terracota cálido', primary: '#A6533D', secondary: '#E6B89C', accent: '#FFEDD5' },
+  { id: 'turquesa', label: 'Turquesa armonía', primary: '#237C80', secondary: '#92D1CC', accent: '#CCFBF1' },
 ])
 function pickerColor(value, fallback) { return colorPattern.test(value) ? value : fallback }
 function setColor(key, value) { details[key] = value.toUpperCase() }
 const chosenTheme = computed(() => themes.find(theme =>
-  theme.primary === details.color_principal.toUpperCase() &&
-  theme.secondary === details.color_secundario.toUpperCase(),
+  theme.primary === (details.color_principal || '').toUpperCase() &&
+  theme.secondary === (details.color_secundario || '').toUpperCase(),
 )?.id || 'personalizado')
 const accent = computed(() => themes.find(theme => theme.id === chosenTheme.value)?.accent || '#EFF6F3')
 function contrastOn(hex) {
@@ -220,7 +220,7 @@ onMounted(load)
             <div class="institution-color-field">
               <label for="institution-primary-color">{{ t('primaryColor') }}</label>
               <div class="institution-color-control">
-                <input type="color" :value="pickerColor(details.color_principal, '#143B47')"
+                <input type="color" :value="pickerColor(details.color_principal, '#24476B')"
                   :aria-label="`${t('pickColor')} · ${t('primaryColor')}`"
                   @input="setColor('color_principal', $event.target.value)">
                 <input id="institution-primary-color" v-model.trim="details.color_principal"
@@ -230,7 +230,7 @@ onMounted(load)
             <div class="institution-color-field">
               <label for="institution-secondary-color">{{ t('secondaryColor') }}</label>
               <div class="institution-color-control">
-                <input type="color" :value="pickerColor(details.color_secundario, '#08776D')"
+                <input type="color" :value="pickerColor(details.color_secundario, '#6B9AC4')"
                   :aria-label="`${t('pickColor')} · ${t('secondaryColor')}`"
                   @input="setColor('color_secundario', $event.target.value)">
                 <input id="institution-secondary-color" v-model.trim="details.color_secundario"
@@ -239,12 +239,12 @@ onMounted(load)
             </div>
           </div>
           <div class="institution-settings-preview institution-theme-live-preview" aria-label="Vista previa del tema seleccionado">
-            <div class="institution-theme-live-header" :style="{ background: pickerColor(details.color_principal, '#143B47'), color: contrastOn(pickerColor(details.color_principal, '#143B47')) }">
+            <div class="institution-theme-live-header" :style="{ background: pickerColor(details.color_principal, '#24476B'), color: contrastOn(pickerColor(details.color_principal, '#24476B')) }">
               <span>✦ {{ t('uiPreviewTitle') }}</span><small>{{ t('uiPreviewHeader') }}</small>
             </div>
             <div class="institution-theme-live-content" :style="{ background: accent }">
               <span>{{ t('uiPreviewContent') }}</span>
-              <span class="institution-theme-live-button" :style="{ background: pickerColor(details.color_secundario, '#08776D'), color: contrastOn(pickerColor(details.color_secundario, '#08776D')) }">{{ t('uiPreviewButton') }}</span>
+              <span class="institution-theme-live-button" :style="{ background: pickerColor(details.color_secundario, '#6B9AC4'), color: contrastOn(pickerColor(details.color_secundario, '#6B9AC4')) }">{{ t('uiPreviewButton') }}</span>
             </div>
           </div>
           <div class="institution-settings-section-actions">
