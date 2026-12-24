@@ -1648,9 +1648,6 @@ body, .workspace-shell { background: var(--page-bg); }
 
 /* Navegación: iconos visibles en el menú expandido; menú contraído sólo conserva el control. */
 .workspace-nav-links a { display: block !important; min-width: 0; }
-.workspace-nav-entry-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 1.3rem; width: 1.3rem; font-size: 1rem; line-height: 1; }
-.workspace-nav-links a > span:last-child { min-width: 0; overflow-wrap: anywhere; }
-.workspace-sidebar--collapsed .workspace-nav-entry-icon { display: none; }
 
 /* Tabla de integrantes: aprovechar el ancho disponible sin cortar información. */
 .member-table-panel { padding-right: 0; min-width: 0; }
