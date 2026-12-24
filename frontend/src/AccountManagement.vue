@@ -56,6 +56,7 @@ const labels = {
 watch(personQuery, (query) => {
   if (documento.value && query === personLabel.value) return
   documento.value = ''
+  correo.value = ''
   clearTimeout(lookupTimer)
   lookupController?.abort()
   people.value = []
@@ -95,6 +96,7 @@ function selectPerson(person) {
   lookupController?.abort()
   peopleBusy.value = false
   documento.value = person.documento
+  correo.value = (person.correo || '').trim()
   personLabel.value = `${person.nombres} ${person.apellidos} · ${person.documento}`
   personQuery.value = personLabel.value
   peopleOpen.value = false
