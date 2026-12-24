@@ -164,11 +164,6 @@ onMounted(() => run(async () => {
       <span class="admin-info-banner-icon" aria-hidden="true">♧</span>
       <div><h2>{{ t('minorAuthorization') }}</h2><p>{{ t('uiMinorBannerLead') }}</p></div>
     </header>
-    <div class="minor-list-heading minor-list-heading--with-action">
-      <div><h3 id="minor-approved-heading">{{ t('uiMinorApprovedTitle') }}</h3><p>{{ t('uiMinorApprovedHelp') }}</p></div>
-      <button class="button button-primary" type="button" :disabled="loading || !policies.length || !documentTypes.length"
-        @click="openRegistration">{{ t('minorIntake') }}</button>
-    </div>
     <ActionNotice v-if="feedback" :code="feedback">{{ t(feedback) }}</ActionNotice>
     <dialog ref="registerDialog" class="member-dialog minor-registration-dialog" aria-labelledby="minor-registration-title"
       @cancel="loading && $event.preventDefault()" @close="restoreRegistrationFocus">
@@ -287,6 +282,12 @@ onMounted(() => run(async () => {
     </dialog>
 
     <section class="minor-authorizations-approved" aria-labelledby="minor-approved-heading">
+    <div class="minor-list-heading minor-list-heading--with-action">
+      <div><h3 id="minor-approved-heading">{{ t('uiMinorApprovedTitle') }}</h3><p>{{ t('uiMinorApprovedHelp') }}</p></div>
+      <button class="button button-primary" type="button" :disabled="loading || !policies.length || !documentTypes.length"
+        @click="openRegistration">{{ t('minorIntake') }}</button>
+    </div>
+
 
       <ul v-if="approved.length" class="minor-authorization-cards">
         <li v-for="item in approved" :key="item.id" class="listing-card minor-approved-card">
