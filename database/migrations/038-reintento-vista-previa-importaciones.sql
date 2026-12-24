@@ -6,7 +6,7 @@ SELECT pg_advisory_xact_lock(87102);
 -- bloqueadas contra reinserción por la misma huella SHA-256.
 CREATE OR REPLACE FUNCTION acceso.recuperar_vista_previa_importacion(
   p_sesion text, p_tipo text, p_sha text)
-RETURNS jsonb LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
+RETURNS jsonb LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
   SELECT jsonb_build_object(
     'id', l.id, 'tipo', l.tipo,
     'filas', (
