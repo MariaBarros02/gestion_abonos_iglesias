@@ -1620,7 +1620,7 @@ body, .workspace-shell { background: var(--page-bg); }
 
 /* Integrantes: tabla con anchuras estables y desbordamiento horizontal controlado. */
 .member-table-panel .data-table-scroll { overflow-x: auto; overscroll-behavior-inline: contain; }
-.member-table-panel .data-table { width: 100%; min-width: 1060px; table-layout: auto; }
+.member-table-panel .data-table { width: 100%; min-width: 0; table-layout: auto; }
 .member-table-panel .data-table th,
 .member-table-panel .data-table td { white-space: nowrap; vertical-align: middle; }
 .member-table-panel .data-table th:nth-child(1),
@@ -1647,7 +1647,33 @@ body, .workspace-shell { background: var(--page-bg); }
 .member-ministry-fieldset:disabled .member-ministry-option { cursor: not-allowed; opacity: .65; }
 
 /* Navegación: iconos visibles en el menú expandido; menú contraído sólo conserva el control. */
-.workspace-nav-links a { display: flex !important; align-items: center; gap: .55rem; min-width: 0; }
+.workspace-nav-links a { display: block !important; min-width: 0; }
 .workspace-nav-entry-icon { display: inline-flex; align-items: center; justify-content: center; flex: 0 0 1.3rem; width: 1.3rem; font-size: 1rem; line-height: 1; }
 .workspace-nav-links a > span:last-child { min-width: 0; overflow-wrap: anywhere; }
 .workspace-sidebar--collapsed .workspace-nav-entry-icon { display: none; }
+
+/* Tabla de integrantes: aprovechar el ancho disponible sin cortar información. */
+.member-table-panel { padding-right: 0; min-width: 0; }
+.member-table-panel .data-table-scroll { max-width: 100%; padding-right: 0; }
+.member-table-panel .data-table { max-width: 100%; }
+.member-table-panel .data-table th,
+.member-table-panel .data-table td { padding-inline: clamp(.35rem, .65vw, .75rem); }
+.member-table-panel .data-table th:last-child,
+.member-table-panel .data-table td:last-child { padding-right: .35rem; }
+.member-table-panel .data-table th:nth-child(1),
+.member-table-panel .data-table td:nth-child(1) { min-width: 9rem; max-width: 17rem; }
+.member-table-panel .data-table th:nth-child(5),
+.member-table-panel .data-table td:nth-child(5) { min-width: 9rem; max-width: 17rem; }
+.member-table-panel .data-table th:nth-child(2) { min-width: 8rem; }
+.member-table-panel .data-table th:nth-child(3) { min-width: 3.4rem; }
+.member-table-panel .data-table th:nth-child(4) { min-width: 8rem; }
+.member-table-panel .data-table th:nth-child(6) { min-width: 7rem; }
+.member-table-panel .data-table th:nth-child(7) { min-width: 15rem; }
+/* El scroll se mantiene sólo cuando el ancho real de los datos lo exige. */
+@media (max-width: 820px) {
+  .member-table-panel .data-table { min-width: 850px; }
+}
+.minor-pending-history,
+.minor-authorizations-approved { padding: clamp(.85rem, 2vw, 1.25rem); border: 1px solid var(--line); border-radius: .8rem; background: var(--surface); }
+.minor-pending-history { border-left: 3px solid #D97706; }
+.minor-authorizations-approved { border-left: 3px solid var(--brand-primary); }
