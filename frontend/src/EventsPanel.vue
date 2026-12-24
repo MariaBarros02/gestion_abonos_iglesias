@@ -33,6 +33,7 @@ const enrollmentChange = ref({ id: null, accion: '', motivo: '', horas: null })
 const notice = ref('')
 const error = ref('')
 const busy = ref(false)
+const bulkLoading = ref(false)
 const eventDialog = ref(null)
 const wizardStep = ref(0)
 const furthestStep = ref(0)
@@ -132,6 +133,62 @@ async function load(page = 0) {
     detail.value = await api(`eventos/${selected.value.id}`)
   }
 }
+// El selector individual busca por página. La selección masiva recorre todas
+// las páginas autorizadas; nunca utiliza sólo los 50 resultados iniciales.
+async function allActiveMembers() {
+  const found = []
+  let pageOffset = 0
+  while (pageOffset !== null) {
+    const result = await api(`integrantes?limite=50&offset=${pageOffset}&estado=activo`)
+    found.push(...result.items.filter(item => item.estado === 'activo'))
+    if (found.length > 10000) throw new Error('La selección masiva supera el máximo permitido de 10.000 integrantes.')
+    pageOffset = result.siguiente_offset
+  }
+  return found
+}
+function eligibleForActivity(person) {
+  const item = form.value
+  return item && person.estado === 'activo' &&
+    (!item.generos.length || item.generos.includes(person.genero)) &&
+    (item.edad_min === '' || item.edad_min == null || Number(person.edad) >= Number(item.edad_min)) &&
+    (item.edad_max === '' || item.edad_max == null || Number(person.edad) <= Number(item.edad_max))
+}
+async function selectAllEligible(section) {
+  if (!form.value || busy.value || bulkLoading.value) return
+  bulkLoading.value = true
+  wizardError.value = ''
+  try {
+    const people = (await allActiveMembers()).filter(eligibleForActivity)
+    const eligible = section === 'participantes' && form.value.seleccion_individual
+      ? people.filter(item => form.value.elegibles.includes(item.id))
+      : people
+    const ids = [...new Set(eligible.map(item => item.id))]
+    if (section === 'participantes' && form.value.tipo === 'evento' &&
+      form.value.capacidad !== '' && form.value.capacidad != null &&
+      ids.length > Number(form.value.capacidad)) {
+      throw new Error(`Hay ${ids.length} integrantes elegibles y solo ${form.value.capacidad} cupos configurados. Ajusta la selección manualmente; no se asignaron cupos adicionales.`)
+    }
+    rememberMembers(eligible.map(item => ({
+      id: item.id, label: `${item.nombres} ${item.apellidos} · ${item.documento}`,
+    })))
+    if (section === 'publico') {
+      form.value.seleccion_individual = true
+      form.value.elegibles = ids
+    } else {
+      form.value.inscritos_iniciales = ids
+    }
+  } catch (e) {
+    wizardError.value = e.message
+  } finally {
+    bulkLoading.value = false
+  }
+}
+function clearBulkSelection(section) {
+  if (!form.value || busy.value || bulkLoading.value) return
+  if (section === 'publico') form.value.elegibles = []
+  else form.value.inscritos_iniciales = []
+}
+
 async function catalogs() {
   const [memberPage, categoryList] = await Promise.all([
     api('integrantes?limite=50&offset=0'), api('catalogos/categorias'),
@@ -591,6 +648,11 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
           <MultiChoice v-model="form.generos" :options="genderOptions" /></FormField>
         <label class="events-toggle"><input v-model="form.seleccion_individual" type="checkbox"><span class="events-toggle-copy"><strong>Selección individual</strong><small>Restringe la actividad a los integrantes elegidos.</small></span></label>
         <div v-if="form.seleccion_individual" class="events-span">
+          <div class="events-bulk-controls">
+            <button type="button" class="button button-secondary" :disabled="busy || bulkLoading" @click="selectAllEligible('publico')">Agregar todos los integrantes</button>
+            <button type="button" class="button" :disabled="busy || bulkLoading || !form.elegibles.length" @click="clearBulkSelection('publico')">Quitar todos</button>
+            <span role="status" aria-live="polite">{{ form.elegibles.length }} seleccionados</span>
+          </div>
           <MemberPicker id="activity-audience-search" v-model="form.elegibles" label="Integrantes elegibles"
             :initial-options="pickerOptions" @found="rememberMembers" @session-ended="emit('session-ended')" />
         </div>
@@ -598,6 +660,11 @@ onUnmounted(() => clearTimeout(enrollmentTimer))
       </section>
       <section v-if="currentStep === 'participantes'" ref="wizardHeading" class="activity-wizard-panel" tabindex="-1" :aria-label="wizardSteps[wizardStep]?.title">
         <p>Selecciona a quienes se inscribirán al guardar. Los aspirantes del paso anterior solo definen quiénes son elegibles.</p>
+        <div v-if="form.tipo === 'recaudo' || !form.id" class="events-bulk-controls">
+          <button type="button" class="button button-secondary" :disabled="busy || bulkLoading" @click="selectAllEligible('participantes')">Agregar todos los integrantes</button>
+          <button type="button" class="button" :disabled="busy || bulkLoading || !form.inscritos_iniciales.length" @click="clearBulkSelection('participantes')">Quitar todos</button>
+          <span role="status" aria-live="polite">{{ form.inscritos_iniciales.length }} seleccionados</span>
+        </div>
         <MemberPicker v-if="form.tipo === 'recaudo' || !form.id" id="activity-participant-search"
           v-model="form.inscritos_iniciales" label="Inscribir integrantes"
           :initial-options="pickerOptions" @found="rememberMembers" @session-ended="emit('session-ended')" />
