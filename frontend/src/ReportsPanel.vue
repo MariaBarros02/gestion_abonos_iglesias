@@ -33,6 +33,7 @@ const period = ref('este_mes')
 const search = ref('')
 let searchTimer
 const zone = ref('America/Bogota')
+const institutionalCurrency = ref('COP')
 const categories = ref([])
 const categoryId = ref('')
 const range = ref(periodRange('este_mes'))
@@ -57,7 +58,7 @@ const formatted = computed(() => data.value.items.map((row,index) => ({
   __id: `${pageOffset.value}-${index}`,
   ...Object.fromEntries(Object.entries(row).map(([key,value]) => [key,
     value == null ? '—' : /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key)
-      ? cop(value) : /fecha|inicio|creado|confirmado/i.test(key)
+      ? cop(value, institutionalCurrency.value) : /fecha|inicio|creado|confirmado/i.test(key)
         ? shortDate(value) : value,
   ])),
 }))
@@ -143,6 +144,7 @@ onMounted(async () => {
     if (response.ok) {
       const metadata = await response.json()
       categories.value = metadata.categorias || []
+      institutionalCurrency.value = metadata.moneda || 'COP'
       if (metadata.zona && metadata.zona !== zone.value) {
         zone.value = metadata.zona
         if (period.value !== 'personalizado') range.value = periodRange(period.value, new Date(), zone.value)
