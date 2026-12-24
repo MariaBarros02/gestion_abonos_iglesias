@@ -3,14 +3,18 @@ from datetime import date, datetime, timezone
 from decimal import Decimal
 from io import BytesIO
 
+import json
 import re
 import psycopg
 from fastapi import APIRouter, HTTPException, Query, Request, Response
+from fastapi.encoders import jsonable_encoder
+from fastapi.responses import JSONResponse
+from psycopg.types.json import set_json_loads
 from openpyxl import Workbook
 from openpyxl.styles import Alignment, Font, PatternFill
 from openpyxl.utils import get_column_letter
 
-from app.auth import require_roles
+from app.auth import require_roles, require_same_origin
 
 router = APIRouter(prefix="/api/v1/admin", tags=["Dashboard y reportes"])
 
@@ -37,6 +41,13 @@ FINANCIAL = {
     "pendientes", "personas",
 }
 
+def precise_json(connection):
+    # Evitar que el decodificador JSON convierta importes numeric a floats.
+    set_json_loads(lambda raw: json.loads(raw, parse_float=Decimal), connection)
+
+def response_json(data):
+    return JSONResponse(jsonable_encoder(data, custom_encoder={Decimal: str}))
+
 def period_check(start: date, end: date):
     if start > end or (end - start).days > 36525:
         raise HTTPException(422, detail="periodo_invalido")
@@ -56,10 +67,11 @@ def dashboard(request: Request, desde: date, hasta: date):
     session = require_roles(request, "pastoral", "operador")
     period_check(desde, hasta)
     with psycopg.connect(**request.app.state.database) as connection:
+        precise_json(connection)
         result = connection.execute(
             "SELECT acceso.panel_analitico(%s,%s,%s)", (session.huella, desde, hasta)
         ).fetchone()[0]
-    return result
+    return response_json(result)
 
 @router.get("/reportes")
 def reports(
@@ -71,11 +83,15 @@ def reports(
     period_check(desde, hasta)
     report_check(tipo)
     with psycopg.connect(**request.app.state.database) as connection:
-        return fetch_report(connection, session.huella, tipo, desde, hasta, limite, offset)
+        precise_json(connection)
+        return response_json(fetch_report(connection, session.huella, tipo, desde, hasta, limite, offset))
 
 def spreadsheet_safe(value):
     """Evita inyección de fórmulas y preserva identificadores como texto."""
     if isinstance(value, Decimal):
+        # Excel solo conserva 15 dígitos significativos; evitar redondear importes enormes.
+        if len(value.as_tuple().digits) > 15:
+            return str(value)
         return value
     if isinstance(value, str):
         if value.lstrip().startswith(("=", "+", "-", "@", "\t", "\r")):
@@ -87,12 +103,14 @@ def spreadsheet_safe(value):
 def export_report(request: Request, tipo: str, desde: date, hasta: date, columnas: str = "", resumen: bool = True):
     # Autorización en servidor: el operador no puede exportar ni por URL directa.
     session = require_roles(request, "pastoral")
+    require_same_origin(request)
     period_check(desde, hasta)
     report_check(tipo)
     if tipo not in FINANCIAL:
         raise HTTPException(403, detail="exportacion_no_autorizada")
 
     with psycopg.connect(**request.app.state.database) as connection:
+        precise_json(connection)
         info = connection.execute(
             "SELECT acceso.metadatos_reporte(%s)", (session.huella,)
         ).fetchone()[0]
