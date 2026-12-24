@@ -53,7 +53,7 @@ const columns = computed(() => Object.keys(data.value.items[0] || { detalle: '' 
   .map(key => ({ key, label: key.replaceAll('_', ' ').replace(/^./, v => v.toUpperCase()),
     class: /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key) ? 'analytics-money' : '' })))
 const finance = computed(() => ['recaudacion_periodo','recaudacion_concepto','metodos','anulaciones','devoluciones',
-  'traslados','operadores','pendientes','personas','diezmos'].includes(kind.value))
+  'traslados','operadores','pendientes','personas','diezmos','finanzas_eventos'].includes(kind.value))
 const formatted = computed(() => data.value.items.map((row,index) => ({
   __id: `${pageOffset.value}-${index}`,
   ...Object.fromEntries(Object.entries(row).map(([key,value]) => [key,
