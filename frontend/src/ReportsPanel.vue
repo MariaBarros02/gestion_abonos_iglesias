@@ -61,7 +61,7 @@ const formatted = computed(() => data.value.items.map((row,index) => ({
       ? cop(value, institutionalCurrency.value) : /fecha|inicio|creado|confirmado/i.test(key)
         ? shortDate(value) : value,
   ])),
-}))
+})))
 
 function changeCategory(value) {
   category.value = value
