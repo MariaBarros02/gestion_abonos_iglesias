@@ -96,7 +96,9 @@ async function exportExcel() {
       tipo:kind.value, desde:range.value.desde,hasta:range.value.hasta,
       columnas:downloadCols.value.join(','), resumen:String(includeSummary.value),
     })
-    const response = await fetch('/api/v1/admin/reportes/exportar?' + query)
+    const response = await fetch('/api/v1/admin/reportes/exportar?' + query, {
+      headers: { 'X-Abonos-Request': '1' },
+    })
     if ([401,403].includes(response.status)) throw new Error('No tienes permiso para exportar este reporte.')
     if (!response.ok) throw new Error('No se pudo generar el archivo Excel.')
     const blob = await response.blob()
