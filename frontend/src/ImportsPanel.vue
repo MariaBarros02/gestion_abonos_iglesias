@@ -6,8 +6,8 @@ const emit = defineEmits(['session-ended'])
 const endpoint = '/api/v1/admin/importaciones'
 const active = ref('integrantes')
 const tabs = [
-  { id: 'integrantes', rf: 'RF-050', title: 'Integrantes', subtitle: 'Incorpora integrantes nuevos a la comunidad.' },
-  { id: 'abonos', rf: 'RF-051', title: 'Abonos', subtitle: 'Registra pagos históricos o actuales en recaudos existentes.' },
+  { id: 'integrantes', title: 'Integrantes', subtitle: 'Incorpora integrantes nuevos a la comunidad.' },
+  { id: 'abonos', title: 'Abonos', subtitle: 'Registra pagos históricos o actuales en recaudos existentes.' },
 ]
 const previews = reactive({ integrantes: null, abonos: null })
 const fileNames = reactive({ integrantes: '', abonos: '' })
@@ -204,7 +204,7 @@ onMounted(loadCatalogs)
         :aria-controls="'imports-section-' + tab.id" :tabindex="active === tab.id ? 0 : -1"
         :disabled="busy" :class="{ 'imports-tab--selected': active === tab.id }"
         @click="changeTab(tab.id)" @keydown="onTabKeydown($event, index)">
-        <small>{{ tab.rf }}</small><strong>{{ tab.title }}</strong>
+        <strong>{{ tab.title }}</strong>
       </button>
     </div>
 
@@ -212,7 +212,7 @@ onMounted(loadCatalogs)
       class="imports-content">
       <div class="imports-flow-head">
         <div>
-          <span class="imports-section-overline">{{ selected.rf }}</span>
+          
           <h3>Importar {{ selected.title.toLowerCase() }}</h3>
           <p>{{ selected.subtitle }} El proceso solo añade registros nuevos.</p>
         </div>
