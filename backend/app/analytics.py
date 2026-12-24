@@ -43,7 +43,7 @@ TITLES = {
 FINANCIAL = {
     "recaudacion_periodo", "recaudacion_concepto", "metodos",
     "anulaciones", "devoluciones", "traslados", "operadores",
-    "pendientes", "personas", "diezmos",
+    "pendientes", "personas", "diezmos", "finanzas_eventos",
 }
 
 def precise_json(connection):
