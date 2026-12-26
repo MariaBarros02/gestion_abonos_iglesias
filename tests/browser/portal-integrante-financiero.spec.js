@@ -46,17 +46,25 @@ async function setup(page, active=true){
   await page.route('**'+prefix+'/resumen',r=>r.fulfill({
     contentType:'application/json',body:JSON.stringify(state),
   }))
-  await page.route('**'+prefix+'/movimientos?*',r=>{
+  const history=[
+    {id:1,nombre:'Retiro de prueba',tipo:'abono',tipo_visible:'Abono',fecha:'2026-12-20',
+      monto:'30000.00',moneda:'COP',metodo:'Efectivo',estado:'Aplicado',naturaleza:'propio'},
+    {id:2,nombre:'Retiro de prueba',tipo:'abono',tipo_visible:'Abono',fecha:'2026-12-20',
+      monto:'50000.00',moneda:'COP',metodo:'Efectivo',estado:'Aplicado',naturaleza:'para_otros'},
+    {id:3,nombre:'Retiro de prueba',tipo:'abono',tipo_visible:'Abono',fecha:'2026-12-20',
+      monto:'10000.00',moneda:'COP',metodo:'Efectivo',estado:'Aplicado',naturaleza:'recibido'},
+    {id:4,nombre:'Campaña voluntaria',tipo:'abono',tipo_visible:'Abono',fecha:'2026-12-20',
+      monto:'12000.00',moneda:'COP',metodo:'Efectivo',estado:'Aplicado',naturaleza:'voluntario'},
+  ]
+  await page.route('**'+prefix+'/historial?*',r=>{
     const query=new URL(r.request().url()).searchParams
-    const kind=query.get('seccion')
-    const isReceived=kind==='recibidos'
+    const nature=query.get('naturaleza') || ''
+    const selected=history.filter(m=>(!nature||nature===m.naturaleza) &&
+      (!query.get('q') || m.nombre.toLowerCase().includes(query.get('q').toLowerCase())))
+    const start=Number(query.get('offset')||0)
+    const limit=Number(query.get('limite')||10)
     return r.fulfill({contentType:'application/json',body:JSON.stringify({
-      total:1,items:[{
-        id:1,nombre:'Retiro de prueba',tipo:'abono',fecha:'2026-12-20',
-        monto:isReceived?'10000.00':'30000.00',moneda:'COP',metodo:'Efectivo',
-        estado:'Aplicado',destino:'Mi compromiso',
-        origen:isReceived?'Aporte recibido de un tercero':'Propio',
-      }],
+      total:selected.length,items:selected.slice(start,start+limit),
     })})
   })
   await page.route('**'+prefix+'/salir',r=>r.fulfill({status:204,body:''}))
@@ -68,16 +76,22 @@ test('Portal personal: identificación, resumen, abonos, aportes y salir',async(
   await page.getByLabel('Tipo de documento').selectOption('1')
   await page.getByLabel('Número de documento').fill('00000123')
   await page.getByRole('button',{name:'Consultar información'}).click()
-  await expect(page.getByRole('heading',{name:'Hola, Persona Ejemplo'})).toBeVisible()
-  await expect(page.getByText('Retiro de prueba')).toBeVisible()
-  await page.getByRole('button',{name:'Mis abonos'}).click()
-  await expect(page.getByRole('cell',{name:'30.000,00',exact:false})).toBeVisible()
-  await page.getByRole('button',{name:'Mis aportes'}).click()
-  await expect(page.getByText('Para otras personas')).toBeVisible()
-  await page.getByRole('button',{name:'Aportes recibidos de terceros'}).click()
-  await expect(page.getByText('Aporte recibido de un tercero')).toBeVisible()
+  await expect(page.getByRole('heading',{name:'Persona Ejemplo'})).toBeVisible()
+  await expect(page.getByText('Retiro de prueba').first()).toBeVisible()
+  await expect(page.getByRole('navigation',{name:'Secciones de consulta'}).getByRole('button')).toHaveCount(2)
+  await expect(page.getByRole('button',{name:'Mis abonos'})).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Mis aportes'})).toHaveCount(0)
+  await page.getByRole('button',{name:'Abonos y aportes'}).click()
+  await expect(page.getByRole('heading',{name:'Historial de movimientos'})).toBeVisible()
+  await expect(page.locator('.member-desktop-history tbody tr')).toHaveCount(4)
+  await expect(page.locator('.member-history-panel .member-kpis')).toHaveCount(0)
+  await page.getByLabel('Naturaleza del aporte').selectOption('recibido')
+  await expect(page.locator('.member-desktop-history tbody tr')).toHaveCount(1)
+  await expect(page.locator('.member-desktop-history')).toContainText('Aporte recibido')
+  await page.getByLabel('Naturaleza del aporte').selectOption('')
+  await expect(page.locator('.member-desktop-history tbody tr')).toHaveCount(4)
   await expect(page.getByText('Nombre privado de tercero')).toHaveCount(0)
-  await page.getByRole('button',{name:'Salir'}).click()
+  await page.getByRole('button',{name:'Finalizar consulta'}).click()
   await expect(page.getByRole('heading',{name:'Consulta tus aportes'})).toBeVisible()
   await expect(page.getByText('Persona Ejemplo')).toHaveCount(0)
 })
