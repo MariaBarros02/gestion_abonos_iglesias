@@ -272,6 +272,7 @@ onMounted(async () => {
     </dialog>
 
     <form class="info-panel access-card member-filter-card" @submit.prevent="run(() => load(0, true))">
+      <div class="member-filter-layout">
       <div class="member-filters">
         <label>{{ t('searchMembers') }} <input v-model.trim="filters.q" type="search" maxlength="120"></label>
         <label>{{ t('birthMonth') }} <select v-model="filters.mes" class="language-select">
@@ -293,6 +294,7 @@ onMounted(async () => {
       <div class="member-filter-actions">
           <button class="button button-primary" type="submit" :disabled="busy">{{ t('search') }}</button>
           <button class="button button-secondary" type="button" :disabled="busy || !hasFilters" @click="clearFilters">{{ t('clearFilters') }}</button>
+      </div>
       </div>
     </form>
     <dialog v-if="pastoral" ref="exportDialog" class="member-dialog member-export-dialog" aria-labelledby="members-export-heading" @close="exportError = ''">
