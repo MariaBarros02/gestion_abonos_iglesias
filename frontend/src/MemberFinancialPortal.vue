@@ -182,6 +182,11 @@ async function list(offsetValue=0) {
   try {
     const result=await request('/movimientos?'+query)
     if(order===requestSequence){
+      const lastOffset=Math.max(0,(Math.ceil(result.total/10)-1)*10)
+      if(offsetValue>lastOffset) {
+        await list(lastOffset)
+        return
+      }
       movements.value=result
       offset.value=offsetValue
       expiryAt.value=Date.now()+600000
@@ -201,6 +206,11 @@ async function loadDetail(nextOffset=0) {
   try {
     const result=await request('/compromisos/'+selection.value.participante_id+
       '/movimientos?limite=10&offset='+nextOffset)
+    const lastOffset=Math.max(0,(Math.ceil(result.total/10)-1)*10)
+    if(nextOffset>lastOffset){
+      await loadDetail(lastOffset)
+      return
+    }
     detailTransactions.value=result
     detailOffset.value=nextOffset
     expiryAt.value=Date.now()+600000
@@ -218,6 +228,8 @@ function choose(next) {
 }
 watch([search,type,fund,startDate,endDate,subsection],()=>{
   if(!identified.value || page.value==='resumen') return
+  offset.value=0
+  movements.value={items:[],total:0}
   clearTimeout(timer)
   timer=setTimeout(()=>list(0),300)
 })
