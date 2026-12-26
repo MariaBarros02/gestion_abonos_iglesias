@@ -32,8 +32,10 @@ const remaining = ref(600)
 const now = ref(Date.now())
 let ticker,widget,script,timer,requestSequence=0,disposed=false
 const expiryAt = ref(0)
+const currencyCode = computed(() => data.value?.moneda || props.iglesia?.moneda || 'COP')
 const amount = value => value === null || value === undefined ? '—' :
-  '$ ' + (formatMoney(String(value)) || '0,00')
+  (currencyCode.value === 'COP' ? '$ ' : currencyCode.value + ' ') +
+  (formatMoney(String(value)) || '0,00')
 const toMinor = value => {
   const raw=String(value??'0')
   const matched=/^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(raw)
