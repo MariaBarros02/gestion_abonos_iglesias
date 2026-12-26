@@ -85,6 +85,13 @@ BEGIN
   IF (page->>'total')::integer<>1 THEN RAISE EXCEPTION 'Aporte de tercero ausente: %',page; END IF;
   SELECT acceso.movimientos_consulta_integrante(hash_b,'abonos',NULL,NULL,'','',NULL,10,0) INTO page;
   IF (page->>'total')::integer<>1 THEN RAISE EXCEPTION 'Sesión ajena ve movimientos incorrectos'; END IF;
+  SELECT acceso.detalle_movimientos_compromiso(hash_a,cuenta,10,0) INTO page;
+  IF (page->>'total')::integer<>2 THEN
+    RAISE EXCEPTION 'Detalle propio omitió movimientos'; END IF;
+  BEGIN
+    PERFORM acceso.detalle_movimientos_compromiso(hash_a,cuenta_tercero,10,0);
+    RAISE EXCEPTION 'Se permitió IDOR sobre compromiso de tercero';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   UPDATE iglesia.sesion SET ultima_actividad=clock_timestamp()-interval '11 minutes'
     WHERE hash_token=hash_a;
   BEGIN
