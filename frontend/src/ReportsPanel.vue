@@ -3,6 +3,7 @@ import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
 import ActionNotice from './ActionNotice.vue'
 import DataTable from './DataTable.vue'
 import { cop, periodOptions, periodRange, shortDate } from './analytics.js'
+import { headingFor, humanLabel } from './analyticsLabels.js'
 
 const props = defineProps({ pastoral: Boolean })
 const emit = defineEmits(['session-ended'])
@@ -16,8 +17,7 @@ const groups = [
     ['diezmos','Diezmos por mes'],
   ]},
   { id: 'eventos', label: 'Eventos', reports: [
-    ['eventos','Eventos'],['inscripciones','Inscripciones'],['cupos','Ocupación y cupos'],
-    ['participantes','Participantes'],['finanzas_eventos','Finanzas de eventos de pago'],
+    ['eventos','Eventos'],['inscripciones','Inscripciones'],
   ]},
   { id: 'integrantes', label: 'Integrantes', reports: [
     ['ministerios','Integrantes por ministerio'],['cumpleanos','Cumpleaños'],
@@ -31,6 +31,10 @@ const category = ref('financieros')
 const kind = ref('recaudacion_periodo')
 const period = ref('este_mes')
 const search = ref('')
+const searchPlaceholder = computed(() => ({
+  financieros:'Buscar por recaudo o integrante…',eventos:'Buscar por evento o participante…',
+  integrantes:'Buscar por integrante o ministerio…',operativos:'Buscar por operador…',
+})[category.value] || 'Buscar en los resultados…')
 let searchTimer
 const zone = ref('America/Bogota')
 const institutionalCurrency = ref('COP')
@@ -38,7 +42,7 @@ const categories = ref([])
 const categoryId = ref('')
 const range = ref(periodRange('este_mes'))
 const pageOffset = ref(0)
-const pageSize = 20
+const pageSize = 10
 const data = ref({ items: [], total: 0 })
 const loading = ref(false)
 const downloading = ref(false)
@@ -50,7 +54,7 @@ let requestId = 0
 const section = computed(() => groups.find(g => g.id === category.value))
 const title = computed(() => section.value?.reports.find(r => r[0] === kind.value)?.[1] || 'Reporte')
 const columns = computed(() => Object.keys(data.value.items[0] || { detalle: '' })
-  .map(key => ({ key, label: key.replaceAll('_', ' ').replace(/^./, v => v.toUpperCase()),
+  .map(key => ({ key, label: headingFor(key, kind.value),
     class: /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key) ? 'analytics-money' : '' })))
 const finance = computed(() => ['recaudacion_periodo','recaudacion_concepto','metodos','anulaciones','devoluciones',
   'traslados','operadores','pendientes','personas','diezmos','finanzas_eventos'].includes(kind.value))
@@ -59,17 +63,20 @@ const formatted = computed(() => data.value.items.map((row,index) => ({
   ...Object.fromEntries(Object.entries(row).map(([key,value]) => [key,
     value == null ? '—' : /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key)
       ? cop(value, institutionalCurrency.value) : /fecha|inicio|creado|confirmado/i.test(key)
-        ? shortDate(value) : value,
+        ? shortDate(value) : humanLabel(value, key),
   ])),
 })))
 
 function changeCategory(value) {
   category.value = value
   kind.value = section.value.reports[0][0]
+  pageOffset.value = 0
 }
 async function load(offset = 0) {
   if (kind.value === 'diezmos' && !categoryId.value) {
+    ++requestId
     data.value = { items:[], total:0 }
+    loading.value = false
     error.value = 'Selecciona la categoría institucional de diezmos para consultar el reporte.'
     return
   }
@@ -78,6 +85,7 @@ async function load(offset = 0) {
     return
   }
   const current = ++requestId
+  if (offset === 0) pageOffset.value = 0
   loading.value = true
   error.value = ''
   try {
