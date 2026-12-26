@@ -63,3 +63,48 @@ test('Técnico: dashboard financiero no disponible por navegación administrativ
   await expect(page).not.toHaveURL(/\/admin\/dashboard/)
   await expect(page.locator('.analytics-header').getByRole('heading',{name:'Dashboard'})).toHaveCount(0)
 })
+
+test('Dashboard muestra máximo cinco días y Ver más conserva el periodo', async ({ page }) => {
+  await mock(page, 'pastoral')
+  await page.unroute('**/api/v1/admin/dashboard?*')
+  await page.route('**/api/v1/admin/dashboard?*', route => route.fulfill({
+    contentType:'application/json',
+    body:JSON.stringify({...dashboard, evolucion:Array.from({length:9}, (_,i) => ({
+      dia:`2026-12-${String(i+1).padStart(2,'0')}`,
+      recibido:'1000.00',devuelto:'100.00',neto:'900.00',
+    }))}),
+  }))
+  await page.goto('/admin?lang=es')
+  await page.getByText('Consultar los cinco valores diarios').click()
+  await expect(page.locator('.analytics-data-details tbody tr')).toHaveCount(5)
+  await expect(page.locator('.analytics-y-ticks span')).toHaveCount(5)
+  await page.getByRole('button',{name:'Ver más'}).click()
+  await expect(page).toHaveURL(/\/admin\/reportes\?/)
+  await expect(page).toHaveURL(/tipo=recaudacion_periodo/)
+  await expect(page.locator('#report-period')).toHaveValue('personalizado')
+})
+test('Reportes pagina de diez en diez y reinicia al buscar', async ({ page }) => {
+  await mock(page, 'pastoral')
+  await page.unroute('**/api/v1/admin/reportes?*')
+  await page.route('**/api/v1/admin/reportes?*',route => {
+    const query = new URL(route.request().url()).searchParams
+    const offset = Number(query.get('offset') || 0)
+    const search = query.get('q') || ''
+    const total = search ? 1 : 23
+    const count = Math.min(10,Math.max(0,total-offset))
+    const items = Array.from({length:count},(_,i) => ({
+      fecha:`2026-12-${String(offset+i+1).padStart(2,'0')}`,
+      recibido:'1000.00', devuelto:'100.00',neto:'900.00',
+    }))
+    return route.fulfill({contentType:'application/json',body:JSON.stringify({total,items})})
+  })
+  await page.goto('/admin/reportes?lang=es')
+  await expect(page.locator('.analytics-report .data-table tbody tr')).toHaveCount(10)
+  await page.getByRole('button',{name:'Siguiente'}).click()
+  await expect(page.locator('.analytics-report .data-table tbody tr')).toHaveCount(10)
+  await page.locator('#report-search').fill('prueba')
+  await expect(page.locator('.analytics-report .data-table tbody tr')).toHaveCount(1)
+  await expect(page.locator('.analytics-report .data-table-pagination-summary')).toContainText('1')
+  await page.getByRole('button',{name:'Limpiar búsqueda'}).click()
+  await expect(page.locator('#report-search')).toHaveValue('')
+})
