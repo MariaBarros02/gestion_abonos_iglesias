@@ -497,6 +497,7 @@ onUnmounted(()=>{
             :visible-count="rows.length" :busy="loading" hide-single-page-controls
             pagination-label="Páginas del historial financiero" @page="list"/>
         </section>
+      </template>
       <div v-if="selection" class="member-modal-backdrop" @click.self="selection=null">
         <section role="dialog" aria-modal="true" aria-labelledby="member-detail-title" class="member-detail">
           <div class="member-commitment-top">
