@@ -82,6 +82,22 @@ assert request(primary,'/movimientos?seccion=abonos&limite=11')[0]==422
 assert request(primary,'/movimientos?seccion=abonos&offset=-1')[0]==422
 assert request(primary,'/movimientos?seccion=abonos&recaudo=999999')[1]['total']==0
 assert request(primary,'/movimientos?seccion=abonos&tipo=devolucion')[1]['total']==0
+# Historial unificado: tres movimientos reales, incluso siendo pagador y beneficiario.
+status,history=request(primary,'/historial?limite=10')
+assert status==200 and history['total']==3,history
+assert len(history['items'])==3
+assert len({item['id'] for item in history['items']})==3,history
+assert {item['naturaleza'] for item in history['items']}=={
+  'propio','recibido','para_otros'},history
+for nature in ('propio','recibido','para_otros'):
+    status,filtered=request(primary,'/historial?naturaleza='+nature)
+    assert status==200 and filtered['total']==1,(nature,filtered)
+assert request(primary,'/historial?q=ReCaUdO')[1]['total']==3
+assert request(primary,'/historial?limite=11')[0]==422
+assert request(guest,'/historial')[0]==401
+assert request(second,'/historial')[1]['total']==2
+assert 'pagador_id' not in json.dumps(history)
+assert 'beneficiario_id' not in json.dumps(history)
 assert request(primary,'/salir','POST')[0]==204
 assert request(primary,'/sesion')[0]==401,'Sesión cerrada reutilizable'
 assert request(primary,'/resumen')[0]==401
