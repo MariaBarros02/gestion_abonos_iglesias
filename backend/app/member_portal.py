@@ -107,7 +107,7 @@ def summary(request: Request):
         with psycopg.connect(**request.app.state.database) as conn:
             precise_json(conn)
             return conn.execute("SELECT acceso.resumen_consulta_integrante(%s)",(fingerprint,)).fetchone()[0]
-    return result_or_expired(query)
+    return response_json(result_or_expired(query))
 
 
 @router.get("/movimientos")
@@ -129,7 +129,7 @@ def movements(request: Request,
                 "SELECT acceso.movimientos_consulta_integrante(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (fingerprint,seccion,desde,hasta,q,tipo,recaudo,limite,offset)
             ).fetchone()[0]
-    return result_or_expired(query)
+    return response_json(result_or_expired(query))
 
 
 @router.get("/compromisos/{participante_id}/movimientos")
