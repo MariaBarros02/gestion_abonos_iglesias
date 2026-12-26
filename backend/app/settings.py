@@ -105,6 +105,8 @@ class Settings:
         public_query = flag("PUBLIC_QUERY_ENABLED")
         if public_query and (not captcha_enabled or not flag("PUBLIC_QUERY_PRIVACY_APPROVED")):
             raise ValueError("La consulta financiera pública requiere CAPTCHA y aprobación de privacidad.")
+        if environment == "production" and public_query and not flag("PUBLIC_QUERY_SECURITY_APPROVED"):
+            raise ValueError("La consulta financiera de producción exige aprobación formal de seguridad.")
         if flag("PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED"):
             raise ValueError("La consulta financiera pública de menores permanece deshabilitada.")
         retention_approved = flag("DATA_RETENTION_POLICY_APPROVED")
