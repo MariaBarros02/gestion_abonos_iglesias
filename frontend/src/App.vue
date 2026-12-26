@@ -100,7 +100,7 @@ onMounted(() => {
 <template>
   <div id="notice-layer" class="notice-layer"></div>
   <a class="skip-link" href="#contenido">{{ t('skip') }}</a>
-  <header class="site-header">
+  <header v-if="!isMemberFinancial" class="site-header">
     <div class="page-width flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-4">
       <a class="brand" :href="portalUrl">
         <img :src="iglesia?.logo_url ? `${iglesia.logo_url}?v=${logoVersion}` : '/icon-192.png'" alt="" width="36" height="36">
