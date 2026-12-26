@@ -36,6 +36,24 @@ test('Integrantes: sÃ³lo nombre y ministerios admiten saltos y el selector es mÃ
   expect(wrapping[0]).not.toBe('nowrap')
   expect(wrapping[4]).not.toBe('nowrap')
   for (const i of [1,2,3,5,6]) expect(wrapping[i]).toBe('nowrap')
+  const filterForm = page.locator('.member-filter-card')
+  const filterLayout = filterForm.locator('.member-filter-layout')
+  const filterGeometry = await filterLayout.evaluate(layout => {
+    const labels = [...layout.querySelectorAll('.member-filters label')]
+    const controls = [...layout.querySelectorAll('.member-filters input, .member-filters select, .member-filter-actions .button')]
+    const bounds = layout.getBoundingClientRect()
+    return {
+      available: bounds.width,
+      tops: labels.map(label => Math.round(label.getBoundingClientRect().top)),
+      heights: controls.map(control => Math.round(control.getBoundingClientRect().height)),
+      overflow: document.documentElement.scrollWidth > document.documentElement.clientWidth + 1,
+    }
+  })
+  expect(filterGeometry.overflow).toBe(false)
+  expect(filterGeometry.heights.every(height => height === 42)).toBe(true)
+  if (filterGeometry.available >= 1100) {
+    expect(new Set(filterGeometry.tops).size).toBe(1)
+  }
   await page.getByRole('button', { name: /Registrar integrante adulto/ }).click()
   const options = page.locator('.member-ministry-option')
   await expect(options).toHaveCount(2)
