@@ -9,6 +9,7 @@ const props = defineProps({
   pageSize: { type: Number, default: 10 },
   visibleCount: { type: Number, default: 0 },
   busy: Boolean,
+  hideSinglePageControls: { type:Boolean, default:false },
   paginationLabel: { type: String, default: '' },
 })
 const emit = defineEmits(['page'])
@@ -45,7 +46,7 @@ function go(page) {
       <span v-else>{{ t('uiRecordsShown') }} {{ rangeStart }}–{{ rangeEnd }} {{ t('uiRecords') }}</span>
       
     </div>
-    <div class="data-table-pagination-controls">
+    <div v-if="!hideSinglePageControls || !knownTotal || pageCount > 1" class="data-table-pagination-controls">
       <button type="button" class="button" :disabled="busy || offset === 0" @click="go(currentPage - 1)">{{ t('previousPage') }}</button>
       <template v-for="entry in pages" :key="entry.key">
         <span v-if="entry.type === 'gap'" class="data-table-ellipsis" aria-hidden="true">…</span>
