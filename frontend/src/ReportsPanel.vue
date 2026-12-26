@@ -147,6 +147,18 @@ watch(search, () => {
 })
 onUnmounted(() => clearTimeout(searchTimer))
 onMounted(async () => {
+  const params = new URLSearchParams(location.search)
+  const from = params.get('desde')
+  const until = params.get('hasta')
+  const selected = params.get('tipo')
+  if (selected && groups.some(g => g.reports.some(r => r[0] === selected))) {
+    category.value = groups.find(g => g.reports.some(r => r[0] === selected)).id
+    kind.value = selected
+  }
+  if (from && until && /^\d{4}-\d{2}-\d{2}$/.test(from) && /^\d{4}-\d{2}-\d{2}$/.test(until) && from <= until) {
+    period.value = 'personalizado'
+    range.value = { desde:from, hasta:until }
+  }
   try {
     const response = await fetch('/api/v1/admin/reportes/metadatos')
     if (response.ok) {
@@ -196,9 +208,14 @@ onMounted(async () => {
             <option v-for="c in categories" :key="c.id" :value="String(c.id)">{{ c.nombre }}</option>
           </select>
         </label>
-        <label for="report-search">Buscar en el reporte
-          <input id="report-search" v-model.trim="search" type="search"
-            maxlength="200" placeholder="Buscar en todos los registros" />
+        <label for="report-search" class="analytics-search-label">Buscar en el reporte
+          <span class="analytics-search-field">
+            <svg viewBox="0 0 24 24" aria-hidden="true" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2"><circle cx="10.8" cy="10.8" r="6.8" /><path d="m16 16 5 5"/></svg>
+            <input id="report-search" v-model.trim="search" type="search" maxlength="200"
+              :placeholder="searchPlaceholder" autocomplete="off" />
+            <button v-if="search" type="button" class="analytics-search-clear" aria-label="Limpiar búsqueda"
+              @click="search = ''">×</button>
+          </span>
         </label>
         <button v-if="pastoral && finance" class="button button-primary" type="button"
           :disabled="loading || (kind === 'diezmos' && !categoryId)" @click="beginExport">Exportar reporte</button>
