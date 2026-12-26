@@ -29,21 +29,18 @@ TITLES = {
     "pendientes": "Saldos pendientes",
     "personas": "Compromisos por integrante",
     "eventos": "Eventos",
-    "cupos": "Ocupación y cupos",
     "inscripciones": "Inscripciones",
     "ministerios": "Integrantes por ministerio",
     "cumpleanos": "Cumpleaños",
     "importaciones": "Importaciones",
     "diezmos": "Diezmos por mes",
-    "participantes": "Participantes de eventos",
-    "finanzas_eventos": "Finanzas de eventos de pago",
     "estados_integrantes": "Estados de integrantes",
     "generos": "Integrantes por género",
 }
 FINANCIAL = {
     "recaudacion_periodo", "recaudacion_concepto", "metodos",
     "anulaciones", "devoluciones", "traslados", "operadores",
-    "pendientes", "personas", "diezmos", "finanzas_eventos",
+    "pendientes", "personas", "diezmos",
 }
 
 def precise_json(connection):
@@ -61,12 +58,48 @@ def report_check(kind: str):
     if kind not in TITLES:
         raise HTTPException(422, detail="reporte_no_disponible")
 
+REPORT_LABELS = {
+    "activo": "Activo", "activa": "Activa", "inactivo": "Inactivo",
+    "cancelado": "Cancelado", "cancelada": "Cancelada",
+    "archivado": "Archivado", "finalizado": "Finalizado",
+    "borrador": "Borrador", "pendiente": "Pendiente",
+    "cerrado": "Cerrado", "temporal": "Temporal",
+    "sin_asegurar": "Sin asegurar", "sin_inscripcion": "Sin inscripción",
+    "asegurado": "Asegurado", "liberado": "Liberado", "vencida": "Vencida",
+    "fijo": "Fijo único", "escalonado": "Fijo escalonado",
+    "variable": "Variable individual", "voluntario": "Voluntario sin deuda",
+    "abono": "Abono", "anulacion": "Anulación", "devolucion": "Devolución",
+    "traslado_entrada": "Traslado de entrada", "traslado_salida": "Traslado de salida",
+    "M": "Masculino", "F": "Femenino", "NR": "No responde",
+}
+REPORT_MONTHS = ("Enero", "Febrero", "Marzo", "Abril", "Mayo", "Junio",
+                 "Julio", "Agosto", "Septiembre", "Octubre", "Noviembre", "Diciembre")
+ENUM_KEYS = {"estado", "estado_participacion", "tipo", "movimiento", "cupo", "modalidad", "genero", "origen"}
+REPORT_HEADERS = {"neto": "Recaudado neto", "recibido": "Total recibido",
+                  "id_abono_original": "ID abono original"}
+
+def readable_report_value(field: str, value):
+    if value is None:
+        return value
+    if field == "mes" and isinstance(value, int) and 1 <= value <= 12:
+        return REPORT_MONTHS[value - 1]
+    if field in ENUM_KEYS and isinstance(value, str):
+        return REPORT_LABELS.get(value, value.replace("_", " ").capitalize())
+    return value
+
+def readable_report_page(page: dict) -> dict:
+    return {**page, "items": [
+        {field: readable_report_value(field, value) for field, value in row.items()}
+        for row in page["items"]
+    ]}
+
 def fetch_report(connection, fingerprint: str, kind: str, start: date, end: date,
                  limit: int, offset: int, q: str = "", categoria_id: int | None = None):
-    return connection.execute(
+    page = connection.execute(
         "SELECT acceso.consultar_reporte_analitico(%s,%s,%s,%s,%s,%s,%s,%s)",
         (fingerprint, kind, start, end, limit, offset, q, categoria_id)
     ).fetchone()[0]
+    return readable_report_page(page)
 
 @router.get("/dashboard")
 def dashboard(request: Request, desde: date, hasta: date):
@@ -162,7 +195,7 @@ def export_report(request: Request, tipo: str, desde: date, hasta: date,
         sheet.append([f"Generado: {datetime.now(timezone.utc).isoformat(timespec='seconds')} · Registros: {total}"])
     header_row = 5 if resumen else 1
     if resumen: sheet.append([])
-    sheet.append([key.replace("_", " ").capitalize() for key in cols])
+    sheet.append([REPORT_HEADERS.get(key, key.replace("_", " ").capitalize()) for key in cols])
     for values in rows:
         sheet.append([spreadsheet_safe(values.get(key)) for key in cols])
     chosen = str(info.get("color") or "#24476B").strip().lstrip("#")
