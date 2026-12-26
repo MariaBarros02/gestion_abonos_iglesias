@@ -132,6 +132,27 @@ def movements(request: Request,
     return response_json(result_or_expired(query))
 
 
+@router.get("/historial")
+def unified_history(request: Request,
+                    desde: date | None = None, hasta: date | None = None,
+                    q: str = Query(default="", max_length=120),
+                    tipo: str = Query(default="", pattern="^(|abono|anulacion|devolucion|traslado_salida|traslado_entrada)$"),
+                    naturaleza: str = Query(default="", pattern="^(|propio|recibido|para_otros|voluntario)$"),
+                    limite: int = Query(default=10, ge=1, le=10),
+                    offset: int = Query(default=0, ge=0, le=1000000)):
+    fingerprint = check_session(request)
+    if desde is not None and hasta is not None and desde > hasta:
+        raise HTTPException(422, detail="periodo_invalido")
+    def query():
+        with psycopg.connect(**request.app.state.database) as conn:
+            precise_json(conn)
+            return conn.execute(
+                "SELECT acceso.movimientos_unificados_integrante(%s,%s,%s,%s,%s,%s,%s,%s)",
+                (fingerprint,desde,hasta,q,tipo,naturaleza,limite,offset)
+            ).fetchone()[0]
+    return response_json(result_or_expired(query))
+
+
 @router.get("/compromisos/{participante_id}/movimientos")
 def commitment_movements(request: Request, participante_id: int,
                          limite: int = Query(default=10, ge=1, le=10),
