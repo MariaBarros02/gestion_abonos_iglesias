@@ -221,6 +221,10 @@ onMounted(async () => {
         <button v-if="pastoral && finance" class="button button-primary" type="button"
           :disabled="loading || (kind === 'diezmos' && !categoryId)" @click="beginExport">Exportar reporte</button>
       </div>
+      <p v-if="kind === 'recaudacion_periodo'" class="analytics-note" role="note">
+        <strong>Total recibido:</strong> abonos recibidos válidos, excluidas las anulaciones y antes de devoluciones.
+        <strong>Recaudado neto:</strong> total recibido menos devoluciones efectivas; los traslados internos no incrementan ingresos.
+      </p>
       <p class="analytics-note">{{ title }} · {{ range.desde }} al {{ range.hasta }}.
         <span v-if="['pendientes','personas','eventos','cupos','ministerios','cumpleanos','estados_integrantes','generos'].includes(kind)">
           Este informe refleja el estado actual y no una reconstrucción histórica del periodo.
