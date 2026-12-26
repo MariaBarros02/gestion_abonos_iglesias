@@ -40,7 +40,7 @@ WITH totales AS (
 
 )
 SELECT id,recaudo_id,integrante_id,estado,
-  valor_actual AS compromiso,precio_adquirido,abonado,
+  valor_actual::numeric(18,2) AS compromiso,precio_adquirido,abonado,
   CASE WHEN valor_actual IS NULL OR estado='cancelado' THEN 0
     ELSE greatest(0,valor_actual-abonado) END AS pendiente,
   CASE WHEN valor_actual IS NULL OR estado='cancelado' THEN 0
