@@ -3,13 +3,13 @@ SELECT pg_advisory_xact_lock(87102);
 
 -- El mismo cálculo admite una fecha explícita para regresiones deterministas.
 CREATE OR REPLACE FUNCTION iglesia.precio_escalonado_en(p_recaudo bigint,p_instante timestamptz)
-RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $
+RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $$
  SELECT v.precio FROM iglesia.etapa_version v
  WHERE v.recaudo_id=p_recaudo
    AND v.version_vigencia @> statement_timestamp()
    AND lower(v.periodo)<=p_instante
  ORDER BY (v.periodo @> p_instante) DESC,lower(v.periodo) DESC,v.id DESC LIMIT 1
-$;
+$$;
 REVOKE ALL ON FUNCTION iglesia.precio_escalonado_en(bigint,timestamptz) FROM PUBLIC;
 GRANT EXECUTE ON FUNCTION iglesia.precio_escalonado_en(bigint,timestamptz) TO abonos_app;
 
