@@ -25,6 +25,7 @@ python3 tests/portal-http.py "$base_url" empty
 compose exec -T backend python - < tests/integraciones.py
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/portal-fixtures.sql
 python3 tests/portal-http.py "$base_url" populated
+python3 tests/portal-integrante-http.py "$base_url"
 
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos <<'SQL'
 DO $$
@@ -50,6 +51,7 @@ if [[ "${ABONOS_BROWSER_FIXTURES:-0}" == 1 ]]; then
 fi
 python3 tests/admin-http.py "$base_url" "$project"
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/etapas-precio.sql
+compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/portal-integrante-financiero.sql
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/abonos-operaciones.sql
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/importaciones.sql
 compose exec -T backend python - < tests/importaciones-excel.py
