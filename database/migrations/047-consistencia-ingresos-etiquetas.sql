@@ -257,7 +257,15 @@ BEGIN
     FROM iglesia.inscripcion i
     JOIN iglesia.evento e ON e.id=i.evento_id
     JOIN iglesia.persona per ON per.id=i.integrante_id
-    LEFT JOIN iglesia.participante p ON p.inscripcion_id=i.id
+    LEFT JOIN LATERAL (
+      SELECT p1.* FROM iglesia.participante p1
+      WHERE p1.inscripcion_id=i.id OR
+        (p1.inscripcion_id IS NULL AND p1.recaudo_id=e.recaudo_id
+          AND p1.integrante_id=i.integrante_id)
+      ORDER BY coalesce(p1.inscripcion_id=i.id,false) DESC,
+        (p1.estado='activo') DESC,p1.id DESC
+      LIMIT 1
+    ) p ON true
     LEFT JOIN iglesia.saldo_participante sp ON sp.id=p.id
     WHERE (i.creada AT TIME ZONE 'America/Bogota')::date BETWEEN $1 AND $2
     UNION ALL
@@ -269,6 +277,8 @@ BEGIN
     JOIN iglesia.persona per ON per.id=p.integrante_id
     JOIN iglesia.saldo_participante sp ON sp.id=p.id
     WHERE p.inscripcion_id IS NULL
+      AND NOT EXISTS (SELECT 1 FROM iglesia.inscripcion i
+        WHERE i.evento_id=e.id AND i.integrante_id=p.integrante_id)
       AND (p.creado AT TIME ZONE 'America/Bogota')::date BETWEEN $1 AND $2
   ) z$q$;
  ELSIF p_tipo='ministerios' THEN
