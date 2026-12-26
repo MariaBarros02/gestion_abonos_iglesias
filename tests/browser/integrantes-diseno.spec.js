@@ -16,7 +16,10 @@ test('Integrantes: s√≥lo nombre y ministerios admiten saltos y el selector es m√
   await page.route('**/api/v1/admin/menores/politicas', route => route.fulfill({
     status: 200, contentType: 'application/json', body: '[{"id":5,"version":"2026"}]',
   }))
-  await page.route(/\/api\/v1\/admin\/integrantes\?/, route => route.fulfill({
+  const filterRequests = []
+  await page.route(/\/api\/v1\/admin\/integrantes\?/, route => {
+    filterRequests.push(new URL(route.request().url()).searchParams)
+    return route.fulfill({
     status: 200, contentType: 'application/json',
     body: JSON.stringify({ total: 1, siguiente_offset: null, items: [{
       id: 3, nombres: 'Nombre compuesto extraordinariamente extenso',
@@ -27,7 +30,8 @@ test('Integrantes: s√≥lo nombre y ministerios admiten saltos y el selector es m√
       ministerio_ids: [11,12], estado: 'activo', tipo_documento_id: 1,
       nacimiento: '1994-02-10', genero: 'NR',
     }] }),
-  }))
+    })
+  })
   await page.goto('/admin/integrantes?lang=es')
   const table = page.locator('.member-table-panel .data-table')
   await expect(table.locator('tbody tr')).toHaveCount(1)
@@ -54,6 +58,14 @@ test('Integrantes: s√≥lo nombre y ministerios admiten saltos y el selector es m√
   if (filterGeometry.available >= 1100) {
     expect(new Set(filterGeometry.tops).size).toBe(1)
   }
+  await filterForm.locator('input[type="search"]').fill('Mar√≠a')
+  await filterForm.locator('.member-filters select').nth(0).selectOption('2')
+  await filterForm.locator('.member-filters select').nth(2).selectOption('activo')
+  await filterForm.getByRole('button', { name: /Buscar/i }).click()
+  await expect.poll(() => filterRequests.at(-1)?.get('q')).toBe('Mar√≠a')
+  expect(filterRequests.at(-1)?.get('mes')).toBe('2')
+  expect(filterRequests.at(-1)?.get('estado')).toBe('activo')
+  expect(filterRequests.at(-1)?.get('offset')).toBe('0')
   await page.getByRole('button', { name: /Registrar integrante adulto/ }).click()
   const options = page.locator('.member-ministry-option')
   await expect(options).toHaveCount(2)
