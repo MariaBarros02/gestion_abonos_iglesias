@@ -30,6 +30,13 @@ BEGIN
            AND (CASE WHEN m.tipo='abono' THEN m.recepcion_original ELSE m.efectivo END)
               <= lower(v.periodo)
        ) >= v.precio
+       -- La devolución o corrección posterior puede haber roto la cobertura.
+       AND (
+         SELECT coalesce(sum(CASE
+           WHEN m.tipo IN ('abono','traslado_entrada') THEN m.monto ELSE -m.monto END),0)
+         FROM iglesia.movimiento m
+         WHERE m.participante_id=p.id AND m.precision_recepcion='EXACT'
+       ) >= v.precio
      ORDER BY lower(v.periodo),v.id
      LIMIT 1
    ) ap ON true
