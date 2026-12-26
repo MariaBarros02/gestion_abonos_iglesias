@@ -382,7 +382,7 @@ onUnmounted(()=>{
               <td>{{ dateFormat(row.fecha) }}</td><td class="member-name">{{ row.nombre }}</td>
               <td>{{ humanLabel(row.tipo,'movimiento') }}</td><td class="member-money">{{ amount(row.monto) }}</td>
               <td>{{ row.metodo || '—' }}</td><td>{{ row.estado }}</td>
-              <td v-if="page==='aportes'">{{ subsection==='recibidos'?'Aporte recibido de un tercero':row.destino }}</td>
+              <td v-if="page==='aportes'">{{ subsection==='recibidos'?row.origen:row.destino }}</td>
             </tr></tbody>
           </table></div>
           <TablePagination :offset="offset" :total="movements.total" :page-size="10"
