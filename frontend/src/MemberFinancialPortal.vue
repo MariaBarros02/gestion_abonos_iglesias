@@ -235,10 +235,7 @@ function choose(next) {
   ++requestSequence
   clearTimeout(timer)
   offset.value=0
-  if(next==='movimientos') {
-    clearFilters()
-    void list(0)
-  }
+  if(next==='movimientos') void list(0)
 }
 watch([search,type,nature,startDate,endDate],()=>{
   if(!identified.value || page.value!=='movimientos') return
@@ -316,132 +313,189 @@ onUnmounted(()=>{
       </div>
     </section>
     <template v-else>
-      <div class="member-titlebar">
-        <div><span class="member-eyebrow">Portal de integrantes</span>
-          <h1>Consulta financiera personal</h1></div>
-        <button class="button button-secondary" type="button" @click="logout">Salir</button>
-      </div>
+      <header class="member-portal-heading">
+        <div class="member-portal-identity">
+          <img class="member-portal-logo" :src="institutionLogo" alt="" width="52" height="52">
+          <div class="member-portal-identity-copy">
+            <span class="member-portal-institution">{{ institutionName }}</span>
+            <h1>{{ data?.nombre || 'Consulta financiera' }}</h1>
+            <span class="member-eyebrow">Mi información financiera</span>
+          </div>
+        </div>
+        <button type="button" class="button button-secondary member-logout" @click="logout">Finalizar consulta</button>
+      </header>
+
       <div v-if="sessionWarning" class="member-expiry" role="status">
-        Tu sesión está a punto de finalizar por inactividad.
+        Tu sesión finalizará por inactividad.
         <button class="button button-secondary" type="button" @click="extend">Continuar consulta</button>
       </div>
-      <div class="member-welcome"><h2>Hola, {{ data?.nombre || 'integrante' }}</h2>
-        <p>Consulta únicamente los movimientos y compromisos relacionados contigo.</p></div>
+
       <nav class="member-tabs" aria-label="Secciones de consulta">
-        <button v-for="tab in [{id:'resumen',label:'Resumen'},{id:'abonos',label:'Mis abonos'},
-          {id:'aportes',label:'Mis aportes'}]" :key="tab.id" type="button"
-          :aria-current="page===tab.id?'page':undefined" :class="{active:page===tab.id}"
-          @click="choose(tab.id)">{{ tab.label }}</button>
+        <button v-for="tab in [{id:'resumen',label:'Resumen'},{id:'movimientos',label:'Abonos y aportes'}]"
+          :key="tab.id" type="button" :aria-current="page===tab.id?'page':undefined"
+          :class="{active:page===tab.id}" @click="choose(tab.id)">{{ tab.label }}</button>
       </nav>
-      <div v-if="loading && !data" role="status" class="member-financial-muted">Consultando información…</div>
+
+      <div v-if="loading && !data" class="member-skeleton-grid" aria-label="Cargando información" role="status">
+        <div v-for="n in 4" :key="n" class="member-skeleton-card"></div>
+      </div>
+
       <template v-if="data">
-        <div class="member-kpis">
-          <div><span>Total abonado a mis compromisos</span><strong>{{ amount(data.indicadores?.abonado) }}</strong></div>
-          <div><span>Saldo pendiente actual</span><strong>{{ amount(data.indicadores?.pendiente) }}</strong></div>
-          <div><span>Mis aportes entregados</span><strong>{{ amount(data.entregado) }}</strong></div>
-          <div><span>Excedentes</span><strong>{{ amount(data.indicadores?.excedente) }}</strong></div>
-        </div>
-        <section v-if="page==='resumen'">
+        <section v-if="page==='resumen'" aria-label="Resumen de mi situación financiera">
+          <div class="member-kpis">
+            <div><span>Dinero entregado por mí</span><strong>{{ amount(data.entregado) }}</strong></div>
+            <div><span>Abonado a mis compromisos</span><strong>{{ amount(data.indicadores?.abonado) }}</strong></div>
+            <div><span>Saldo pendiente</span><strong>{{ amount(data.indicadores?.pendiente) }}</strong></div>
+            <div><span>Excedentes</span><strong>{{ amount(data.indicadores?.excedente) }}</strong></div>
+          </div>
+
           <div class="member-resume-grid">
-            <section class="member-panel">
-              <h2>Cobertura de compromisos</h2>
-              <template v-if="coverage.pct!==null">
+            <section v-if="coverage.pct!==null" class="member-panel member-chart-panel" aria-labelledby="member-cover-title">
+              <div class="member-section-heading"><h2 id="member-cover-title">Cobertura de compromisos</h2></div>
+              <div class="member-coverage-layout">
                 <div class="member-donut" :style="{ '--coverage':coverage.pct+'%' }"
                   :aria-label="coverage.pct+' por ciento cubierto'" role="img">
-                  <div><strong>{{ coverage.pct }} %</strong><span>Cubierto</span></div></div>
-                <p>Comprometido: <strong>{{ amount(coverage.total) }}</strong></p>
-                <p>Abonado aplicado: <strong>{{ amount(coverage.covered) }}</strong></p>
-                <p>Pendiente: <strong>{{ amount(coverage.pending) }}</strong></p>
-              </template>
-              <p v-else class="member-financial-muted">No existen compromisos con precio definido.</p>
+                  <div><strong>{{ coverage.pct }} %</strong><span>Cubierto</span></div>
+                </div>
+                <dl class="member-chart-legend">
+                  <div><dt>Abonado aplicado</dt><dd>{{ amount(coverage.covered) }}</dd></div>
+                  <div><dt>Pendiente</dt><dd>{{ amount(coverage.pending) }}</dd></div>
+                  <div><dt>Comprometido</dt><dd>{{ amount(coverage.total) }}</dd></div>
+                </dl>
+              </div>
             </section>
-            <section class="member-panel">
-              <h2>Evolución de mis aportes</h2>
-              <p class="member-financial-muted">Aportes realizados personalmente, según fecha de recepción.</p>
-              <p v-if="months.length < 2" class="member-financial-muted">Todavía no hay suficientes periodos para mostrar una evolución.</p>
-              <div v-else class="member-monthly" role="group" aria-label="Evolución mensual de aportes propios">
+
+            <section v-if="hasActivity" class="member-panel member-chart-panel" aria-labelledby="member-evolution-title">
+              <div class="member-section-heading"><h2 id="member-evolution-title">Evolución de mis aportes</h2></div>
+              <div class="member-monthly" role="group" aria-label="Dinero entregado personalmente por mes">
                 <div class="member-monthly-axis">
                   <span v-for="(tick,index) in moneyTicks" :key="index">{{ amount(tick.toFixed(0)) }}</span>
                 </div>
                 <div class="member-monthly-bars">
                   <div v-for="month in months" :key="month.mes" class="member-monthly-item">
-                    <div class="member-monthly-column" :title="month.mes+' · '+amount(month.entregado)">
-                      <span :style="{height:Math.min(100,Math.abs(Number(month.entregado))/monthlyCeiling*100)+'%'}"></span>
+                    <div class="member-monthly-column" :title="month.mes+' · '+amount(month.entregado)"
+                      :aria-label="month.mes+': '+amount(month.entregado)" role="img">
+                      <span :style="{height:Math.min(100,Math.max(0,Number(month.entregado))/monthlyCeiling*100)+'%'}"></span>
                     </div>
                     <small>{{ month.mes.slice(5) }}/{{ month.mes.slice(2,4) }}</small>
                   </div>
                 </div>
               </div>
-            </section>
-                        <section class="member-panel">
-              <h2>Recaudos relacionados</h2>
-              <p v-if="!funds.length" class="member-financial-muted">No hay recaudos relacionados con tu consulta.</p>
-              <ul v-else class="member-related">
-                <li v-for="f in funds" :key="f.id">
-                  <strong>{{ f.nombre }}</strong>
-                  <span>{{ f.compromiso?'Con compromiso':f.dirigido?'Dirigido a mí':'Con historial propio' }}</span>
-                </li>
-              </ul>
+              <details class="member-chart-data"><summary>Ver valores por mes</summary>
+                <ul><li v-for="month in months" :key="month.mes">{{ month.mes }}: {{ amount(month.entregado) }}</li></ul>
+              </details>
             </section>
           </div>
-          <section class="member-panel">
-            <h2>Mis compromisos</h2>
-            <p v-if="!shown.length" class="member-financial-muted">Actualmente no tienes compromisos financieros registrados.</p>
+
+          <section class="member-panel member-commitments-panel">
+            <div class="member-section-heading"><h2>Mis compromisos</h2>
+              <span class="member-count">{{ shown.length }} {{ shown.length===1?'compromiso':'compromisos' }}</span></div>
+            <p v-if="!shown.length" class="member-financial-muted">No tienes compromisos financieros registrados.</p>
             <div v-else class="member-commitments">
               <article v-for="item in shown" :key="item.participante_id" class="member-commitment">
-                <div class="member-commitment-top"><div><h3>{{ item.nombre }}</h3>
-                  <small>{{ item.categoria }} · {{ viewState(item) }}</small></div>
-                  <span v-if="item.precio_adquirido" class="member-tag">Precio adquirido</span>
+                <div class="member-commitment-top">
+                  <div><h3>{{ item.nombre }}</h3>
+                    <small>{{ item.categoria }} · {{ viewState(item) }}</small>
+                    <small v-if="item.cupo">Cupo: {{ humanLabel(item.cupo,'cupo') }}</small>
+                  </div>
+                  <span v-if="item.precio_adquirido!==null" class="member-tag">Precio adquirido</span>
                 </div>
                 <div v-if="item.compromiso!==null" class="member-progress" role="img"
-                  :aria-label="(percent(item.abonado,item.compromiso)??0)+' % cubierto'">
-                  <span :style="{width:(percent(item.abonado,item.compromiso)??0)+'%'}"></span></div>
-                <div class="member-amounts"><span>Abonado <b>{{ amount(item.abonado) }}</b></span>
+                  :aria-label="(percent(item.abonado,item.compromiso)??0)+' por ciento cubierto'">
+                  <span :style="{width:(percent(item.abonado,item.compromiso)??0)+'%'}"></span>
+                </div>
+                <div class="member-amounts">
                   <span>Compromiso <b>{{ amount(item.compromiso) }}</b></span>
-                  <span>Pendiente <b>{{ amount(item.pendiente) }}</b></span></div>
+                  <span>Abonado <b>{{ amount(item.abonado) }}</b></span>
+                  <span>Pendiente <b>{{ amount(item.pendiente) }}</b></span>
+                </div>
                 <button class="button button-secondary" type="button" @click="openDetail(item)">Ver detalle</button>
               </article>
             </div>
           </section>
+
+          <section v-if="relatedOnly.length" class="member-panel member-related-panel">
+            <div class="member-section-heading"><h2>Otros recaudos relacionados</h2></div>
+            <ul class="member-related">
+              <li v-for="f in relatedOnly" :key="f.id"><strong>{{ f.nombre }}</strong>
+                <span>{{ f.dirigido?'Dirigido a mí':'Con aportes registrados' }}</span></li>
+            </ul>
+          </section>
         </section>
-        <section v-else class="member-panel">
-          <h2>{{ page==='abonos'?'Mis abonos':'Mis aportes' }}</h2>
-          <div v-if="page==='aportes'" class="member-aporte-summary" aria-label="Desglose de mis aportes entregados">
-            <div><span>A mis compromisos</span><strong>{{ amount(data.desglose_aportes?.propios) }}</strong></div>
-            <div><span>Para otras personas</span><strong>{{ amount(data.desglose_aportes?.terceros) }}</strong></div>
-            <div><span>Donaciones generales</span><strong>{{ amount(data.desglose_aportes?.voluntarios) }}</strong></div>
+
+        <section v-else class="member-panel member-history-panel" aria-labelledby="member-history-heading">
+          <div class="member-section-heading">
+            <h2 id="member-history-heading">Historial de movimientos</h2>
+            <span class="member-count">{{ movements.total }} {{ movements.total===1?'registro':'registros' }}</span>
           </div>
-          <div v-if="page==='aportes'" class="member-subtabs">
-            <button type="button" :class="{active:subsection==='entregados'}" @click="subsection='entregados'">Dinero entregado por mí</button>
-            <button type="button" :class="{active:subsection==='recibidos'}" @click="subsection='recibidos'">Aportes recibidos de terceros</button>
-          </div>
-          <div class="member-filters">
-            <label>Buscar recaudo o evento<input v-model="search" type="search" placeholder="Buscar por nombre…"></label>
-            <label>Tipo de movimiento<select v-model="type">
-              <option value="">Todos</option><option v-for="m in ['abono','anulacion','devolucion','traslado_salida','traslado_entrada']" :key="m" :value="m">{{ humanLabel(m,'movimiento') }}</option>
-            </select></label>
-            <label>Recaudo<select v-model="fund"><option value="">Todos</option>
-              <option v-for="f in funds" :key="f.id" :value="f.id">{{ f.nombre }}</option>
-            </select></label>
+          <div class="member-history-filters">
+            <label class="member-history-search">Buscar movimiento
+              <span class="member-search-wrap"><svg aria-hidden="true" viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8"><circle cx="10.7" cy="10.7" r="6.2"/><path d="m15.5 15.5 5 5"/></svg>
+                <input v-model="search" type="search" placeholder="Evento, recaudo o concepto" maxlength="120" autocomplete="off">
+              </span>
+            </label>
+            <label>Naturaleza del aporte
+              <select v-model="nature"><option value="">Todas</option>
+                <option value="propio">Abono propio</option>
+                <option value="recibido">Aporte recibido</option>
+                <option value="para_otros">Aporte para otra persona</option>
+                <option value="voluntario">Aporte voluntario</option>
+              </select>
+            </label>
+            <label>Tipo de movimiento
+              <select v-model="type"><option value="">Todos</option>
+                <option v-for="m in ['abono','anulacion','devolucion','traslado_salida','traslado_entrada']"
+                  :key="m" :value="m">{{ humanLabel(m,'movimiento') }}</option>
+              </select>
+            </label>
             <label>Desde<input v-model="startDate" type="date"></label>
             <label>Hasta<input v-model="endDate" type="date"></label>
-            <button class="button button-secondary" type="button" @click="clearFilters">Limpiar filtros</button>
+            <button type="button" class="button button-secondary member-filters-reset" @click="clearFilters">Limpiar</button>
           </div>
-          <p v-if="loading" role="status" class="member-financial-muted">Consultando movimientos…</p>
-          <p v-else-if="!rows.length" class="member-financial-muted">No se encontraron movimientos para los filtros seleccionados.</p>
-          <div v-else class="member-table-scroll"><table class="member-movement-table">
-            <thead><tr><th>Fecha</th><th>Evento o recaudo</th><th>Movimiento</th>
-              <th>Importe</th><th>Método</th><th>Estado</th><th v-if="page==='aportes'">Destino</th></tr></thead>
-            <tbody><tr v-for="row in rows" :key="row.id">
-              <td>{{ dateFormat(row.fecha) }}</td><td class="member-name">{{ row.nombre }}</td>
-              <td>{{ humanLabel(row.tipo,'movimiento') }}</td><td class="member-money">{{ amount(row.monto) }}</td>
-              <td>{{ row.metodo || '—' }}</td><td>{{ row.estado }}</td>
-              <td v-if="page==='aportes'">{{ subsection==='recibidos'?row.origen:row.destino }}</td>
-            </tr></tbody>
-          </table></div>
+          <div v-if="loading" class="member-history-loading" role="status">
+            <span class="member-skeleton-line"></span><span class="member-skeleton-line"></span>
+            <span class="member-skeleton-line"></span>
+            <span class="sr-only">Consultando movimientos…</span>
+          </div>
+          <p v-else-if="!rows.length" class="member-financial-muted member-empty-state">
+            No se encontraron movimientos para los filtros seleccionados.
+          </p>
+          <template v-else>
+            <div class="member-table-scroll member-desktop-history">
+              <table class="member-movement-table">
+                <thead><tr><th>Fecha</th><th>Evento o recaudo</th><th>Movimiento</th>
+                  <th>Naturaleza</th><th>Método</th><th>Monto</th><th>Estado</th></tr></thead>
+                <tbody><tr v-for="row in rows" :key="row.id">
+                  <td>{{ dateFormat(row.fecha) }}</td>
+                  <td class="member-name">{{ row.nombre }}</td>
+                  <td><span class="member-movement-chip" :class="'member-movement-chip--'+movementTone(row)">
+                    {{ movementText(row) }}</span></td>
+                  <td><span class="member-nature">{{ natureText(row) }}</span></td>
+                  <td>{{ row.metodo || '—' }}</td>
+                  <td class="member-money">{{ amount(row.monto) }}</td>
+                  <td>{{ row.estado }}</td>
+                </tr></tbody>
+              </table>
+            </div>
+            <div class="member-mobile-history" aria-label="Movimientos personales">
+              <article v-for="row in rows" :key="'compact-'+row.id" class="member-mobile-movement">
+                <div class="member-mobile-movement-top">
+                  <strong>{{ row.nombre }}</strong>
+                  <b class="member-money">{{ amount(row.monto) }}</b>
+                </div>
+                <div class="member-mobile-movement-meta">
+                  <span>{{ dateFormat(row.fecha) }}</span>
+                  <span class="member-movement-chip" :class="'member-movement-chip--'+movementTone(row)">{{ movementText(row) }}</span>
+                  <span class="member-nature">{{ natureText(row) }}</span>
+                </div>
+                <small v-if="row.metodo">{{ row.metodo }}</small>
+                <small v-if="row.estado && row.tipo!=='abono'">{{ row.estado }}</small>
+              </article>
+            </div>
+          </template>
           <TablePagination :offset="offset" :total="movements.total" :page-size="10"
             :visible-count="rows.length" :busy="loading" hide-single-page-controls
-            @page="list"/>
+            pagination-label="Páginas del historial financiero" @page="list"/>
         </section>
       </template>
       <div v-if="selection" class="member-modal-backdrop" @click.self="selection=null">
