@@ -159,8 +159,17 @@ BEGIN
     coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
     ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END AS fecha,
    m.motivo,
-   (SELECT original.id FROM iglesia.movimiento original
-     WHERE original.id=m.origen_id AND original.tipo='abono') AS id_abono_original
+   (WITH RECURSIVE origen AS (
+       SELECT original.id,original.tipo,original.origen_id,ARRAY[original.id] AS visitados
+       FROM iglesia.movimiento original WHERE original.id=m.origen_id
+       UNION ALL
+       SELECT siguiente.id,siguiente.tipo,siguiente.origen_id,
+         origen.visitados || siguiente.id
+       FROM origen JOIN iglesia.movimiento siguiente ON siguiente.id=origen.origen_id
+       WHERE NOT (siguiente.id=ANY(origen.visitados))
+     )
+     SELECT id FROM origen WHERE tipo='abono'
+     ORDER BY array_length(visitados,1) DESC LIMIT 1) AS id_abono_original
    FROM iglesia.movimiento m JOIN iglesia.recaudo r ON r.id=m.recaudo_id
    WHERE CASE WHEN m.tipo='abono' THEN
     coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
