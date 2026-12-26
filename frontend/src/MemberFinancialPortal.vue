@@ -21,11 +21,10 @@ const selection = ref(null)
 const detailTransactions = ref({items:[],total:0})
 const detailLoading = ref(false)
 const detailOffset = ref(0)
-const subsection = ref('entregados')
+const nature = ref('')
 const offset = ref(0)
 const search = ref('')
 const type = ref('')
-const fund = ref('')
 const startDate = ref('')
 const endDate = ref('')
 const remaining = ref(600)
@@ -61,15 +60,25 @@ const coverage = computed(() => {
     covered:decimalFromMinor(covered),pct:total>0n?Number(covered*100n/total):null }
 })
 const months = computed(() => data.value?.evolucion_aportes || [])
-const monthlyCeiling = computed(() => Math.max(1,...months.value.map(x=>Math.abs(Number(x.entregado)))))
+const monthlyCeiling = computed(() => Math.max(1,...months.value.map(x=>Math.max(0,Number(x.entregado)))))
 const moneyTicks = computed(() => [1,.5,0].map(step=>monthlyCeiling.value*step))
-const funds = computed(() => data.value?.recaudos_relacionados || [])
-const currentSection = computed(() => page.value==='abonos' ? 'abonos' : subsection.value)
 const rows = computed(() => movements.value.items || [])
-const shown = computed(() => {
-  const items = data.value?.compromisos || []
-  return items
-})
+const shown = computed(() => data.value?.compromisos || [])
+const relatedOnly = computed(() => (data.value?.recaudos_relacionados || []).filter(item => !item.compromiso))
+const institutionName = computed(() => props.iglesia?.nombre || 'Mi iglesia')
+const institutionLogo = computed(() => props.iglesia?.logo_url || '/icon-192.png')
+const natureLabels = {
+  propio: 'Abono propio',
+  recibido: 'Aporte recibido',
+  para_otros: 'Aporte para otra persona',
+  voluntario: 'Aporte voluntario',
+}
+const natureText = row => natureLabels[row.naturaleza] || 'Movimiento relacionado'
+const movementText = row => row.tipo_visible || humanLabel(row.tipo,'movimiento')
+const movementTone = row => row.tipo === 'devolucion' || row.tipo === 'anulacion' ? 'negative'
+  : row.tipo?.startsWith('traslado_') ? 'transfer'
+  : row.reemplaza_id || row.tipo_visible === 'Abono corregido' ? 'adjusted' : 'positive'
+const hasActivity = computed(() => months.value.length > 1 && months.value.some(m => toMinor(m.entregado) !== 0n))
 const sessionWarning = computed(() => identified.value && (expiryAt.value - now.value) <= 60000)
 const dateFormat = value => value ? String(value).slice(0,10).split('-').reverse().join('/') : '—'
 const viewState = row => {
@@ -93,7 +102,7 @@ const request = async (path,options={}) => {
 function clearSession(reason='') {
   ++requestSequence
   identified.value=false; data.value=null; movements.value={items:[],total:0}
-  selection.value=null; fields.value={tipo_documento_id:'',documento:''}
+  selection.value=null; detailTransactions.value={items:[],total:0}; fields.value={tipo_documento_id:'',documento:''}
   page.value='resumen'; captcha.value=''; message.value=reason
   expiryAt.value=0
   void nextTick(initCaptcha)
@@ -174,13 +183,12 @@ async function list(offsetValue=0) {
   if(!identified.value) return
   const order=++requestSequence
   loading.value=true;message.value=''
-  const query=new URLSearchParams({seccion:currentSection.value,limite:'10',offset:String(offsetValue),
-    q:search.value,tipo:type.value})
-  if(fund.value)query.set('recaudo',fund.value)
+  const query=new URLSearchParams({limite:'10',offset:String(offsetValue),
+    q:search.value.trim(),tipo:type.value,naturaleza:nature.value})
   if(startDate.value)query.set('desde',startDate.value)
   if(endDate.value)query.set('hasta',endDate.value)
   try {
-    const result=await request('/movimientos?'+query)
+    const result=await request('/historial?'+query)
     if(order===requestSequence){
       const lastOffset=Math.max(0,(Math.ceil(result.total/10)-1)*10)
       if(offsetValue>lastOffset) {
@@ -218,19 +226,29 @@ async function loadDetail(nextOffset=0) {
   finally {detailLoading.value=false}
 }
 function clearFilters() {
-  search.value='';type.value='';fund.value='';startDate.value='';endDate.value=''
+  search.value='';type.value='';nature.value='';startDate.value='';endDate.value=''
 }
 function choose(next) {
-  page.value=next;selection.value=null
-  offset.value=0;clearFilters()
-  if(next==='resumen') void loadSummary()
-  else void list(0)
+  if(page.value===next) return
+  page.value=next
+  selection.value=null
+  ++requestSequence
+  clearTimeout(timer)
+  offset.value=0
+  if(next==='movimientos') {
+    clearFilters()
+    void list(0)
+  }
 }
-watch([search,type,fund,startDate,endDate,subsection],()=>{
-  if(!identified.value || page.value==='resumen') return
+watch([search,type,nature,startDate,endDate],()=>{
+  if(!identified.value || page.value!=='movimientos') return
   ++requestSequence
   offset.value=0
   movements.value={items:[],total:0}
+  if(startDate.value && endDate.value && startDate.value>endDate.value) {
+    message.value='El inicio del periodo no puede ser posterior al final.'
+    return
+  }
   clearTimeout(timer)
   timer=setTimeout(()=>list(0),300)
 })
