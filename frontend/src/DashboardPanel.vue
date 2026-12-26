@@ -31,14 +31,6 @@ const ten = 10
 const eventsPage = computed(() => events.value.slice(eventsOffset.value, eventsOffset.value + ten))
 const fundsPage = computed(() => funds.value.slice(fundsOffset.value, fundsOffset.value + ten))
 const abonosPage = computed(() => (data.value?.recientes || []).slice(abonosOffset.value, abonosOffset.value + ten))
-const eventColumns = [ {key:'nombre',label:'Evento',class:'analytics-name'}, {key:'estado',label:'Estado'},
-  {key:'inscritos',label:'Inscritos'}, {key:'ocupados',label:'Ocupados'}, {key:'capacidad',label:'Capacidad'},
-  {key:'disponibles',label:'Disponibles'}, {key:'periodo_neto',label:'Recaudado · periodo'}, {key:'pendiente',label:'Pendiente · actual'} ]
-const fundColumns = [ {key:'nombre',label:'Recaudo',class:'analytics-name'}, {key:'categoria',label:'Categoría'},
-  {key:'estado',label:'Estado'}, {key:'modalidad',label:'Modalidad'}, {key:'periodo_neto',label:'Recaudado · periodo'},
-  {key:'compromiso',label:'Compromiso · actual'}, {key:'pendiente',label:'Pendiente · actual'}, {key:'meta',label:'Meta'} ]
-const movementColumns = [ {key:'fecha',label:'Fecha'}, {key:'recaudo',label:'Recaudo',class:'analytics-name'},
-  {key:'tipo',label:'Movimiento'}, {key:'monto',label:'Importe'}, {key:'medio',label:'Medio'} ]
 const toReport = () => {
   const q = new URLSearchParams({desde:range.value.desde,hasta:range.value.hasta,tipo:'recaudacion_periodo'})
   location.assign(`/admin/reportes?${q}`)
