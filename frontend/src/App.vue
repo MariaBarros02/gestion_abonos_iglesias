@@ -86,6 +86,12 @@ async function cargarSeccion(seccion) {
 }
 
 onMounted(() => {
+  if (isMemberFinancial) {
+    const robots=document.createElement('meta')
+    robots.name='robots'
+    robots.content='noindex, nofollow, noarchive'
+    document.head.append(robots)
+  }
   void cargarIglesia()
   if (!isAdmin && !isPrivacy && !isRegistration && !isMemberFinancial && !isEventEnrollment && !tokenPurpose) secciones.forEach((seccion) => void cargarSeccion(seccion))
 })
