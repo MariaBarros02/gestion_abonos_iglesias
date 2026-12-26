@@ -69,13 +69,13 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
   await expect(search).toHaveValue('')
   await expect(page.locator('.payments-result-count')).toContainText('125 movimientos')
   const pagination = page.getByRole('navigation', { name: 'Páginas de movimientos' })
-  await expect(pagination).toContainText('Mostrando 1–20 de 125')
-  // Cada página contiene como máximo 20 movimientos, no 100.
-  await expect(area.locator(test.info().project.name === 'mobile' ? '.payments-mobile-card' : 'tbody tr')).toHaveCount(20)
-  for (let nextPage = 1; nextPage <= 6; nextPage++) {
+  await expect(pagination).toContainText('Mostrando 1–10 de 125')
+  // Cada página contiene como máximo 10 movimientos, no 100.
+  await expect(area.locator(test.info().project.name === 'mobile' ? '.payments-mobile-card' : 'tbody tr')).toHaveCount(10)
+  for (let nextPage = 1; nextPage <= 12; nextPage++) {
     await pagination.getByRole('button', { name: 'Siguiente' }).click()
     await expect(pagination.getByRole('button', { name: `Página ${nextPage + 1}` })).toHaveAttribute('aria-current', 'page')
-    expect(requestedOffsets).toContain(nextPage * 20)
+    expect(requestedOffsets).toContain(nextPage * 10)
   }
   await expect(pagination).toContainText('Mostrando 121–125 de 125')
   await expect(pagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
@@ -90,6 +90,6 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
   await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
   // Se conserva el resumen de registros aun cuando solo existe una página.
   await expect(pagination).toContainText('Mostrando 1–1 de 1')
-  await expect(pagination.getByRole('button', { name: 'Siguiente' })).toBeDisabled()
-  expect(requests).toBeLessThan(22)
+  await expect(pagination.getByRole('button', { name: 'Siguiente' })).toHaveCount(0)
+  expect(requests).toBeLessThan(30)
 })
