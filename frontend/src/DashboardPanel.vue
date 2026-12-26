@@ -129,7 +129,7 @@ onMounted(load)
     <header class="analytics-header">
       <div>
         <h2>Dashboard</h2>
-        <p class="analytics-subtitle">Situación económica y operativa de la institución</p>
+        
       </div>
       <div class="analytics-period">
         <label for="dashboard-period">Periodo</label>
