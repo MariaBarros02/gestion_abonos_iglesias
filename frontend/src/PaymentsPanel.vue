@@ -11,7 +11,7 @@ const rows = ref([])
 const sourceRows = ref([])
 const search = ref('')
 const page = ref(0)
-const pageSize = 20
+const pageSize = 10
 const total = ref(0)
 const loadingMovements = ref(false)
 let searchTimer
@@ -305,7 +305,7 @@ onBeforeUnmount(() => {
         <p v-if="!rows.length" class="events-muted" role="status">{{ loadingMovements || pending ? 'Cargando movimientos…' : search.trim() ? 'No se encontraron movimientos que coincidan con la búsqueda' : 'No existen movimientos registrados.' }}</p>
       </div>
       <TablePagination :offset="page * pageSize" :page-size="pageSize" :total="total"
-        :visible-count="rows.length" :busy="loadingMovements" pagination-label="Páginas de movimientos"
+         :visible-count="rows.length" :busy="loadingMovements" hide-single-page-controls pagination-label="Páginas de movimientos"
         @page="changePage" />   </section>
     <section v-if="pastoral" class="info-panel access-card payments-surplus">
       <div class="events-heading">
