@@ -58,3 +58,11 @@ jobs:
       - name: Detener aplicación
         if: always()
         run: docker compose down --volumes
+
+  seguridad_portal:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 18
+    steps:
+      - uses: actions/checkout@v4
+      - name: Validar sesiones, datos propios, CAPTCHA y aislamiento financiero
+        run: bash scripts/test-member-portal.sh
