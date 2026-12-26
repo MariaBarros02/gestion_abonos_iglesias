@@ -109,7 +109,10 @@ BEGIN
  confirmed:=acceso.confirmar_lote_importacion(token,(lot->>'id')::bigint,'{}'::jsonb,18,'America/Bogota');
  IF (confirmed->>'filas')::int<>5 OR
     (SELECT count(*) FROM iglesia.persona p JOIN iglesia.integrante i ON i.id=p.id
-       WHERE p.documento ~ '^0000000[1-5]
+       WHERE p.documento ~ '^0000000[1-5]$')<>5 OR
+    EXISTS (SELECT 1 FROM iglesia.persona p JOIN iglesia.integrante i ON i.id=p.id
+       WHERE p.documento ~ '^0000000[1-5]$' AND i.ingreso IS NOT NULL)
+ THEN RAISE EXCEPTION 'Importación de cinco integrantes o fecha de ingreso incorrectas'; END IF;
  row_data:=jsonb_build_object('tipo_documento',tipo_nombre,'documento','importado-a',
     'recaudo_id',recaudo,'fecha_recepcion','2020-01-05',
     'precision_recepcion','EXACT','recepcion_original','2020-01-05T12:00:00-05:00',
