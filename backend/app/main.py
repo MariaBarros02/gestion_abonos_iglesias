@@ -1,6 +1,7 @@
+import asyncio
 import logging
 import os
-from contextlib import asynccontextmanager
+from contextlib import asynccontextmanager, suppress
 from pathlib import Path
 
 import psycopg
@@ -34,6 +35,26 @@ class ServiceStatus(BaseModel):
     status: str
 
 
+def _conciliar_precios(database):
+    # Mantenimiento interno sin crear abonos ni alterar los montos existentes.
+    options = {**database, "options": "-c statement_timeout=15000"}
+    with psycopg.connect(**options) as connection:
+        return connection.execute(
+            "SELECT iglesia.conciliar_adquisiciones_escalonadas()"
+        ).fetchone()[0]
+
+
+async def _conciliacion_periodica(database):
+    while True:
+        try:
+            count = await asyncio.to_thread(_conciliar_precios, database)
+            if count:
+                logger.info("Precios escalonados adquiridos automáticamente: %s", count)
+        except Exception:
+            logger.exception("No fue posible conciliar las etapas vigentes")
+        await asyncio.sleep(60)
+
+
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.settings = Settings.from_env()
@@ -49,7 +70,13 @@ async def lifespan(app: FastAPI):
         "connect_timeout": 2,
         "options": "-c statement_timeout=1000",
     }
-    yield
+    task = asyncio.create_task(_conciliacion_periodica(app.state.database))
+    try:
+        yield
+    finally:
+        task.cancel()
+        with suppress(asyncio.CancelledError):
+            await task
 
 
 app = FastAPI(
