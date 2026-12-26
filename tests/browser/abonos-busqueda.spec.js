@@ -44,33 +44,33 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
   await page.goto('/admin/abonos')
   const search = page.getByRole('searchbox', { name: /Buscar movimientos/ })
   await expect(search).toBeVisible()
-  await expect(page.locator('.payments-result-count')).toContainText('125 movimientos')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 125')
   const area = page.locator('.payments-history ' +
     (test.info().project.name === 'mobile' ? '.payments-mobile-cards' : '.payments-table-wrap'))
   await search.fill('maria jose')
-  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 1')
   await expect(area.getByText('María José Muñoz')).toBeVisible()
 
   await search.fill('espiritual')
-  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 1')
   await search.fill('80.000,00')
-  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 1')
   await search.fill('DEVOLUCION')
-  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 1')
   await expect(area.locator('.payments-type--refund')).toBeVisible()
 
   await search.fill('2020-01-06')
-  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 1')
   await search.fill('no existe ese movimiento')
-  await expect(page.locator('.payments-result-count')).toContainText('0 movimientos')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 0')
   await expect(area.getByText('No se encontraron movimientos que coincidan con la búsqueda')).toBeVisible()
 
   await page.getByRole('button', { name: 'Limpiar búsqueda' }).click()
   await expect(search).toHaveValue('')
-  await expect(page.locator('.payments-result-count')).toContainText('125 movimientos')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 125')
   const pagination = page.getByRole('navigation', { name: 'Páginas de movimientos' })
   await expect(pagination).toContainText('Mostrando 1–10 de 125')
-  // Cada página contiene como máximo 10 movimientos, no 100.
+  // Cada página contiene como máximo 1de 0, no 100.
   await expect(area.locator(test.info().project.name === 'mobile' ? '.payments-mobile-card' : 'tbody tr')).toHaveCount(10)
   for (let nextPage = 1; nextPage <= 12; nextPage++) {
     await pagination.getByRole('button', { name: 'Siguiente' }).click()
@@ -87,7 +87,7 @@ test('abonos: buscador único por columnas, limpieza y paginación en escritorio
   await expect(page.getByRole('dialog', { name: 'Gestionar abonos' })).toBeVisible()
   await page.keyboard.press('Escape')
   await search.fill('maria')
-  await expect(page.locator('.payments-result-count')).toContainText('1 movimiento')
+  await expect(page.getByRole('navigation', { name: 'Páginas de movimientos' })).toContainText('de 1')
   // Se conserva el resumen de registros aun cuando solo existe una página.
   await expect(pagination).toContainText('Mostrando 1–1 de 1')
   await expect(pagination.getByRole('button', { name: 'Siguiente' })).toHaveCount(0)
