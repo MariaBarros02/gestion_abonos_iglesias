@@ -41,7 +41,7 @@ def _conciliar_precios(database):
     options = {**database, "options": "-c statement_timeout=15000"}
     with psycopg.connect(**options) as connection:
         return connection.execute(
-            "SELECT iglesia.conciliar_adquisiciones_escalonadas()"
+            "SELECT acceso.conciliar_adquisiciones_escalonadas_seguro()"
         ).fetchone()[0]
 
 
