@@ -41,6 +41,9 @@ const coverage = computed(() => {
   const pending=commitments.reduce((s,x)=>s+Number(x.pendiente),0)
   return { total,pending,covered:Math.max(0,total-pending),pct:percent(total-pending,total) }
 })
+const months = computed(() => data.value?.evolucion_aportes || [])
+const monthlyCeiling = computed(() => Math.max(1,...months.value.map(x=>Math.abs(Number(x.entregado)))))
+const moneyTicks = computed(() => [1,.5,0].map(step=>monthlyCeiling.value*step))
 const funds = computed(() => data.value?.recaudos_relacionados || [])
 const currentSection = computed(() => page.value==='abonos' ? 'abonos' : subsection.value)
 const rows = computed(() => movements.value.items || [])
@@ -182,9 +185,12 @@ watch([search,type,fund,startDate,endDate,subsection],()=>{
   timer=setTimeout(()=>list(0),300)
 })
 async function logout() {
-  try{await fetch(API+'/salir',{method:'POST',headers:{'X-Abonos-Request':'1'},
-    credentials:'same-origin',cache:'no-store'})}catch{}
-  clearSession('')
+  try {
+    const result=await fetch(API+'/salir',{method:'POST',headers:{'X-Abonos-Request':'1'},
+      credentials:'same-origin',cache:'no-store'})
+    if(!result.ok) throw new Error()
+    clearSession('')
+  } catch { message.value='No fue posible finalizar la sesión. Inténtalo de nuevo.' }
 }
 async function extend() {
   if(!identified.value) return
@@ -282,6 +288,24 @@ onUnmounted(()=>{
               <p v-else class="member-financial-muted">No existen compromisos con precio definido.</p>
             </section>
             <section class="member-panel">
+              <h2>Evolución de mis aportes</h2>
+              <p class="member-financial-muted">Aportes realizados personalmente, según fecha de recepción.</p>
+              <p v-if="months.length < 2" class="member-financial-muted">Todavía no hay suficientes periodos para mostrar una evolución.</p>
+              <div v-else class="member-monthly" role="group" aria-label="Evolución mensual de aportes propios">
+                <div class="member-monthly-axis">
+                  <span v-for="(tick,index) in moneyTicks" :key="index">{{ amount(tick.toFixed(0)) }}</span>
+                </div>
+                <div class="member-monthly-bars">
+                  <div v-for="month in months" :key="month.mes" class="member-monthly-item">
+                    <div class="member-monthly-column" :title="month.mes+' · '+amount(month.entregado)">
+                      <span :style="{height:Math.min(100,Math.abs(Number(month.entregado))/monthlyCeiling*100)+'%'}"></span>
+                    </div>
+                    <small>{{ month.mes.slice(5) }}/{{ month.mes.slice(2,4) }}</small>
+                  </div>
+                </div>
+              </div>
+            </section>
+                        <section class="member-panel">
               <h2>Recaudos relacionados</h2>
               <p v-if="!funds.length" class="member-financial-muted">No hay recaudos relacionados con tu consulta.</p>
               <ul v-else class="member-related">
