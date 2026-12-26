@@ -18,6 +18,9 @@ const data = ref(null)
 const identified = ref(false)
 const movements = ref({ items:[],total:0 })
 const selection = ref(null)
+const detailTransactions = ref({items:[],total:0})
+const detailLoading = ref(false)
+const detailOffset = ref(0)
 const subsection = ref('entregados')
 const offset = ref(0)
 const search = ref('')
@@ -184,6 +187,24 @@ async function list(offsetValue=0) {
   }catch(e){if(e.message!=='consulta_expirada' && order===requestSequence)message.value=e.message}
   finally{if(order===requestSequence)loading.value=false}
 }
+async function openDetail(item) {
+  selection.value=item
+  detailTransactions.value={items:[],total:0}
+  detailOffset.value=0
+  await loadDetail(0)
+}
+async function loadDetail(nextOffset=0) {
+  if(!selection.value) return
+  detailLoading.value=true
+  try {
+    const result=await request('/compromisos/'+selection.value.participante_id+
+      '/movimientos?limite=10&offset='+nextOffset)
+    detailTransactions.value=result
+    detailOffset.value=nextOffset
+    expiryAt.value=Date.now()+600000
+  } catch(e) { if(e.message!=='consulta_expirada') message.value=e.message }
+  finally {detailLoading.value=false}
+}
 function clearFilters() {
   search.value='';type.value='';fund.value='';startDate.value='';endDate.value=''
 }
@@ -345,7 +366,7 @@ onUnmounted(()=>{
                 <div class="member-amounts"><span>Abonado <b>{{ amount(item.abonado) }}</b></span>
                   <span>Compromiso <b>{{ amount(item.compromiso) }}</b></span>
                   <span>Pendiente <b>{{ amount(item.pendiente) }}</b></span></div>
-                <button class="button button-secondary" type="button" @click="selection=item">Ver detalle</button>
+                <button class="button button-secondary" type="button" @click="openDetail(item)">Ver detalle</button>
               </article>
             </div>
           </section>
@@ -409,7 +430,24 @@ onUnmounted(()=>{
             <div v-if="selection.etapa_fin"><dt>Final de etapa</dt><dd>{{ dateFormat(selection.etapa_fin) }}</dd></div>
             <div v-if="selection.inscripcion_estado"><dt>Inscripción</dt><dd>{{ humanLabel(selection.inscripcion_estado,'estado') }}</dd></div>
             <div v-if="selection.cupo"><dt>Cupo</dt><dd>{{ humanLabel(selection.cupo,'cupo') }}</dd></div>
+            <div v-if="selection.reserva_vence"><dt>Vencimiento de reserva</dt><dd>{{ dateFormat(selection.reserva_vence) }}</dd></div>
+            <div v-if="selection.evento_inicio"><dt>Inicio del evento</dt><dd>{{ dateFormat(selection.evento_inicio) }}</dd></div>
           </dl>
+          <section class="member-detail-history">
+            <h3>Movimientos asociados</h3>
+            <p v-if="detailLoading" class="member-financial-muted" role="status">Consultando historial…</p>
+            <p v-else-if="!detailTransactions.items.length" class="member-financial-muted">No hay movimientos para este compromiso.</p>
+            <div v-else class="member-table-scroll">
+              <table class="member-movement-table"><thead><tr><th>Fecha</th><th>Movimiento</th><th>Monto</th></tr></thead>
+              <tbody><tr v-for="m in detailTransactions.items" :key="m.id">
+                <td>{{ dateFormat(m.fecha) }}</td><td>{{ humanLabel(m.tipo,'movimiento') }}</td>
+                <td class="member-money">{{ amount(m.monto) }}</td>
+              </tr></tbody></table>
+            </div>
+            <TablePagination :offset="detailOffset" :total="detailTransactions.total"
+              :page-size="10" :visible-count="detailTransactions.items.length"
+              :busy="detailLoading" hide-single-page-controls @page="loadDetail" />
+          </section>
         </section>
       </div>
     </template>
