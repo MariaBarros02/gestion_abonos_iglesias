@@ -55,7 +55,8 @@ const section = computed(() => groups.find(g => g.id === category.value))
 const title = computed(() => section.value?.reports.find(r => r[0] === kind.value)?.[1] || 'Reporte')
 const columns = computed(() => Object.keys(data.value.items[0] || { detalle: '' })
   .map(key => ({ key, label: headingFor(key, kind.value),
-    class: /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key) ? 'analytics-money' : '' })))
+    class: /monto|neto|compromiso|pendiente|excedente|recibido|devuelto|abonado|importe/i.test(key)
+      ? 'analytics-money' : ['evento','recaudo','nombre'].includes(key) ? 'analytics-name' : '' })))
 const finance = computed(() => ['recaudacion_periodo','recaudacion_concepto','metodos','anulaciones','devoluciones',
   'traslados','operadores','pendientes','personas','diezmos','finanzas_eventos'].includes(kind.value))
 const formatted = computed(() => data.value.items.map((row,index) => ({
@@ -229,7 +230,7 @@ onMounted(async () => {
       <p v-if="loading" role="status" class="analytics-empty">Consultando información…</p>
       <DataTable :columns="columns" :rows="formatted" row-key="__id"
         :total="data.total" :offset="pageOffset" :page-size="pageSize" :busy="loading"
-        empty-label="No se encontraron registros para esta consulta." @page="load">
+        empty-label="No se encontraron registros para esta consulta." :hide-single-page-controls="true" @page="load">
         <template #detalle><span>—</span></template>
       </DataTable>
     </div>
