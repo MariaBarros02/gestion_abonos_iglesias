@@ -228,6 +228,7 @@ function choose(next) {
 }
 watch([search,type,fund,startDate,endDate,subsection],()=>{
   if(!identified.value || page.value==='resumen') return
+  ++requestSequence
   offset.value=0
   movements.value={items:[],total:0}
   clearTimeout(timer)
