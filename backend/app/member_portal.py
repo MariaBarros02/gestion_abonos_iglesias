@@ -9,6 +9,7 @@ from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, Field, SecretStr
 
 from app.auth import require_same_origin, secure_cookie
+from app.analytics import precise_json, response_json
 from app.captcha import CaptchaAction, require_captcha
 
 router = APIRouter(prefix="/api/v1/public/mis-aportes", tags=["Consulta de integrantes"])
@@ -94,8 +95,9 @@ def session(request: Request):
     fingerprint = check_session(request)
     def query():
         with psycopg.connect(**request.app.state.database) as conn:
+            precise_json(conn)
             return conn.execute("SELECT acceso.sesion_consulta_integrante(%s)",(fingerprint,)).fetchone()[0]
-    return result_or_expired(query)
+    return response_json(result_or_expired(query))
 
 
 @router.get("/resumen")
@@ -103,6 +105,7 @@ def summary(request: Request):
     fingerprint = check_session(request)
     def query():
         with psycopg.connect(**request.app.state.database) as conn:
+            precise_json(conn)
             return conn.execute("SELECT acceso.resumen_consulta_integrante(%s)",(fingerprint,)).fetchone()[0]
     return result_or_expired(query)
 
@@ -121,6 +124,7 @@ def movements(request: Request,
         raise HTTPException(422,detail="periodo_invalido")
     def query():
         with psycopg.connect(**request.app.state.database) as conn:
+            precise_json(conn)
             return conn.execute(
                 "SELECT acceso.movimientos_consulta_integrante(%s,%s,%s,%s,%s,%s,%s,%s,%s)",
                 (fingerprint,seccion,desde,hasta,q,tipo,recaudo,limite,offset)
