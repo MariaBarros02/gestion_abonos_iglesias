@@ -132,6 +132,22 @@ def movements(request: Request,
     return result_or_expired(query)
 
 
+@router.get("/compromisos/{participante_id}/movimientos")
+def commitment_movements(request: Request, participante_id: int,
+                         limite: int = Query(default=10, ge=1, le=10),
+                         offset: int = Query(default=0, ge=0, le=1000000)):
+    fingerprint=check_session(request)
+    if participante_id<1:
+        raise HTTPException(404,detail="no_disponible")
+    def query():
+        with psycopg.connect(**request.app.state.database) as conn:
+            precise_json(conn)
+            return conn.execute(
+                "SELECT acceso.detalle_movimientos_compromiso(%s,%s,%s,%s)",
+                (fingerprint,participante_id,limite,offset)).fetchone()[0]
+    return response_json(result_or_expired(query))
+
+
 @router.post("/salir",status_code=204)
 def logout(request: Request,response: Response):
     enabled(request)
