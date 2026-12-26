@@ -6,6 +6,7 @@ DECLARE
   td bigint; pastorpersona bigint; pastor bigint; cat bigint; medio bigint;
   fund bigint; lowerfund bigint; etapa bigint; person_id bigint;
   paid bigint; partial bigint; empty_id bigint; reduced bigint; j integer;
+  evento bigint; politica bigint; inscrito bigint; movimiento_origen bigint;
   ahora timestamptz := statement_timestamp();
   balance record; changed integer;
 BEGIN
@@ -72,6 +73,37 @@ BEGIN
   SELECT * INTO balance FROM iglesia.saldo_participante WHERE id=paid;
   IF balance.compromiso<>80000 OR balance.pendiente<>0 OR balance.precio_adquirido<>80000 THEN
     RAISE EXCEPTION 'Precio previamente adquirido cambió: %',to_jsonb(balance); END IF;
+
+  -- Un cupo asegurado NO congela el precio si todavía hay deuda.
+  INSERT INTO iglesia.evento(recaudo_id,nombre,inicio,fin,inscripcion_inicio,
+    inscripcion_fin,estado,capacidad)
+  VALUES(fund,'Evento escalonado de prueba',ahora+interval '10 days',
+    ahora+interval '20 days',ahora-interval '1 day',
+    ahora+interval '5 days','activo',25) RETURNING id INTO evento;
+  INSERT INTO iglesia.politica_reserva(evento_id,modalidad)
+  VALUES(evento,'inmediata') RETURNING id INTO politica;
+  INSERT INTO iglesia.inscripcion(evento_id,integrante_id,politica_id,estado,
+    cupo,confirmada)
+  SELECT evento,p.integrante_id,politica,'activa','asegurado',ahora
+  FROM iglesia.participante p WHERE p.id=partial RETURNING id INTO inscrito;
+  UPDATE iglesia.participante SET inscripcion_id=inscrito WHERE id=partial;
+  SELECT * INTO balance FROM iglesia.saldo_participante WHERE id=partial;
+  IF balance.compromiso<>100000 OR balance.pendiente<>70000 THEN
+    RAISE EXCEPTION 'Cupo asegurado congeló indebidamente un precio parcial'; END IF;
+
+  -- La devolución que rompe cobertura debe descongelar el precio previo.
+  SELECT id INTO movimiento_origen FROM iglesia.movimiento
+  WHERE participante_id=paid AND tipo='abono' ORDER BY id DESC LIMIT 1;
+  INSERT INTO iglesia.movimiento(recaudo_id,participante_id,beneficiario_id,anonimo,
+    registrador_id,medio_id,tipo,monto,moneda,recepcion_original,efectivo,
+    correlacion,origen,origen_id,motivo)
+  SELECT fund,paid,p.integrante_id,true,pastor,medio,'devolucion',20000,'COP',
+    ahora,ahora,gen_random_uuid(),'manual',movimiento_origen,'Prueba de devolución'
+  FROM iglesia.participante p WHERE p.id=paid;
+  SELECT * INTO balance FROM iglesia.saldo_participante WHERE id=paid;
+  IF balance.precio_adquirido IS NOT NULL OR balance.compromiso<>100000
+      OR balance.abonado<>60000 OR balance.pendiente<>40000 THEN
+    RAISE EXCEPTION 'Devolución no reevalúa precio: %',to_jsonb(balance); END IF;
 
   -- Reducción de etapa sin nuevo abono: conciliación registra precio adquirido.
   INSERT INTO iglesia.recaudo(nombre,categoria_id,modalidad,estado)
