@@ -101,3 +101,44 @@ test('Portal personal deshabilitado: no ofrece consulta de identidad',async({pag
   await expect(page.getByText('Esta consulta todavía no está habilitada.')).toBeVisible()
   await expect(page.getByRole('button',{name:'Consultar información'})).toHaveCount(0)
 })
+
+
+test('Historial unificado: paginación 10, filtro en servidor y adaptación móvil',async({page})=>{
+  await setup(page)
+  const observed=[]
+  const all=Array.from({length:24},(_,i)=>({
+    id:100+i,nombre:i===23?'Campaña de música':'Retiro de prueba',
+    tipo:'abono',tipo_visible:'Abono',fecha:'2026-12-20',monto:'1000.00',
+    moneda:'COP',metodo:'Efectivo',estado:'Aplicado',
+    naturaleza:i===23?'voluntario':'propio',
+  }))
+  await page.route('**'+prefix+'/historial?*',route=>{
+    const params=new URL(route.request().url()).searchParams
+    observed.push({offset:Number(params.get('offset')),limit:Number(params.get('limite')),
+      nature:params.get('naturaleza'),q:params.get('q')})
+    const selected=all.filter(item=>(!params.get('naturaleza')||item.naturaleza===params.get('naturaleza')) &&
+      (!params.get('q')||item.nombre.toLowerCase().includes(params.get('q').toLowerCase())))
+    const offset=Number(params.get('offset'))
+    return route.fulfill({contentType:'application/json',body:JSON.stringify({
+      total:selected.length,items:selected.slice(offset,offset+Number(params.get('limite'))),
+    })})
+  })
+  await page.goto('/?view=mis-aportes')
+  await page.getByLabel('Tipo de documento').selectOption('1')
+  await page.getByLabel('Número de documento').fill('00000123')
+  await page.getByRole('button',{name:'Consultar información'}).click()
+  await page.getByRole('button',{name:'Abonos y aportes'}).click()
+  await expect(page.locator('.member-desktop-history tbody tr')).toHaveCount(10)
+  const pagination=page.getByRole('navigation',{name:'Páginas del historial financiero'})
+  await expect(pagination).toContainText('24')
+  await pagination.getByRole('button',{name:'Página 2'}).click()
+  await expect(page.locator('.member-desktop-history tbody tr')).toHaveCount(10)
+  expect(observed.at(-1)).toMatchObject({offset:10,limit:10})
+  await page.getByLabel('Naturaleza del aporte').selectOption('voluntario')
+  await expect(page.locator('.member-desktop-history tbody tr')).toHaveCount(1)
+  expect(observed.at(-1)).toMatchObject({offset:0,limit:10,nature:'voluntario'})
+  await expect(pagination.getByRole('button',{name:'Siguiente'})).toHaveCount(0)
+  await page.setViewportSize({width:390,height:844})
+  await expect(page.locator('.member-mobile-movement')).toHaveCount(1)
+  await expect(page.locator('.member-mobile-movement')).toContainText('Campaña de música')
+})
