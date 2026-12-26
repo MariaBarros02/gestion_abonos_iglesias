@@ -73,7 +73,7 @@ elif stage == "populated":
     request(f"{public}/iglesia", 405, method="POST")
 elif stage == "unavailable":
     assert request("/api/health") == {"status": "ok"}
-    expected_error = {"detail": "Base de datos no disponible."}
+    expected_error = {"detail": "Base de datos temporalmente no disponible."}
     assert request("/api/ready", 503) == expected_error
     assert request(f"{public}/iglesia", 503) == expected_error
 else:
