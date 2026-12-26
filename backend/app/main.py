@@ -113,6 +113,8 @@ app.include_router(registration_router)
 async def prevent_api_caching(request: Request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
+    if request.url.path.startswith("/api/v1/public/mis-aportes"):
+        response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
     return response
 
 
