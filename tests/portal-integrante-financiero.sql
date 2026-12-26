@@ -92,7 +92,46 @@ BEGIN
     PERFORM acceso.detalle_movimientos_compromiso(hash_a,cuenta_tercero,10,0);
     RAISE EXCEPTION 'Se permitió IDOR sobre compromiso de tercero';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
-  -- Revocar consentimiento debe invalidar la sesión sin esperar su vencimiento.
+  -- Historial RF-048/049: un identificador por registro aun siendo pagador y beneficiario.
+  SELECT acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'','','',10,0) INTO page;
+  IF (page->>'total')::int<>3 OR jsonb_array_length(page->'items')<>3 OR
+     (SELECT count(DISTINCT (x->>'id')) FROM jsonb_array_elements(page->'items') x)<>3
+  THEN RAISE EXCEPTION 'Historial unificado duplicó o perdió movimientos: %',page; END IF;
+  SELECT acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'','','propio',10,0) INTO page;
+  IF (page->>'total')::int<>1 THEN RAISE EXCEPTION 'Abono propio incorrecto: %',page; END IF;
+  SELECT acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'','','para_otros',10,0) INTO page;
+  IF (page->>'total')::int<>1 THEN RAISE EXCEPTION 'Aporte a tercero incorrecto: %',page; END IF;
+  SELECT acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'','','recibido',10,0) INTO page;
+  IF (page->>'total')::int<>1 THEN RAISE EXCEPTION 'Aporte recibido incorrecto: %',page; END IF;
+  SELECT acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'rEcAuDo','','',10,0) INTO page;
+  IF (page->>'total')::int<>3 THEN RAISE EXCEPTION 'Búsqueda global por coincidencia: %',page; END IF;
+  SELECT acceso.movimientos_unificados_integrante(hash_b,NULL,NULL,'','','',10,0) INTO page;
+  IF (page->>'total')::int<>2 THEN RAISE EXCEPTION 'Movimientos no aislados por sesión: %',page; END IF;
+
+  INSERT INTO iglesia.movimiento(recaudo_id,beneficiario_id,pagador_id,
+      registrador_id,medio_id,tipo,monto,moneda,recepcion_original,efectivo,correlacion,origen)
+    VALUES(fondo,NULL,adulta,pastor_id,medio,'abono',50000,'COP',
+      clock_timestamp()-interval '1 hour',clock_timestamp()-interval '1 hour',gen_random_uuid(),'manual');
+  SELECT acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'','','voluntario',10,0) INTO page;
+  IF (page->>'total')::int<>1 THEN RAISE EXCEPTION 'Donación voluntaria no visible: %',page; END IF;
+  -- Dos pagos distintos con mismo importe y fecha son dos registros legítimos.
+  INSERT INTO iglesia.movimiento(recaudo_id,participante_id,beneficiario_id,pagador_id,
+      registrador_id,medio_id,tipo,monto,moneda,recepcion_original,efectivo,correlacion,origen)
+    SELECT fondo,cuenta,adulta,adulta,pastor_id,medio,'abono',500,'COP',
+      clock_timestamp()-interval '1 hour',clock_timestamp()-interval '1 hour',
+      gen_random_uuid(),'manual' FROM generate_series(1,2);
+  SELECT acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'','','',10,0) INTO page;
+  IF (page->>'total')::int<>6 OR jsonb_array_length(page->'items')<>6 OR
+    (SELECT count(DISTINCT (x->>'id')) FROM jsonb_array_elements(page->'items') x)<>6
+  THEN RAISE EXCEPTION 'Movimientos legítimos iguales colapsaron: %',page; END IF;
+  SELECT acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'','','',3,3) INTO page;
+  IF (page->>'total')::int<>6 OR jsonb_array_length(page->'items')<>3
+  THEN RAISE EXCEPTION 'Paginación filtrada incorrecta: %',page; END IF;
+  BEGIN
+    PERFORM acceso.movimientos_unificados_integrante(hash_a,NULL,NULL,'','','',11,0);
+    RAISE EXCEPTION 'Se admitió límite mayor a diez';
+  EXCEPTION WHEN invalid_parameter_value THEN NULL; END;
+    -- Revocar consentimiento debe invalidar la sesión sin esperar su vencimiento.
   INSERT INTO iglesia.consentimiento(integrante_id,politica_id,estado,medio)
   VALUES(retirada,politica,'retirado','qa');
   BEGIN
