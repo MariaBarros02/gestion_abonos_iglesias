@@ -1,7 +1,7 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import ActionNotice from './ActionNotice.vue'
-import DataTable from './DataTable.vue'
+import TablePagination from './TablePagination.vue'
 import { humanLabel } from './analyticsLabels.js'
 import { cop, periodOptions, periodRange, ratio, shortDate } from './analytics.js'
 
@@ -59,7 +59,7 @@ const showReceived = ref(false)
 const showRefund = ref(false)
 const seriesScale = computed(() => Math.max(1,...timeline.value.flatMap(item =>
   [item.neto,item.recibido,item.devuelto].map(v => Math.abs(Number(v || 0))))))
-const axisTicks = computed(() => [4,3,2,1,0].map(i => (seriesScale.value * i / 4)))
+const axisTicks = computed(() => [1,.5,0,-.5,-1].map(i => seriesScale.value * i))
 const axisLabel = amount => {
   const magnitude = Math.abs(amount)
   if (magnitude >= 1000000) return `$ ${(amount/1000000).toLocaleString('es-CO',{maximumFractionDigits:1})} M`
@@ -273,13 +273,17 @@ onMounted(load)
         <p class="analytics-note">Inscripciones activas y cupos ocupados no siempre representan el mismo conjunto.</p>
         <div v-if="!events.length" class="analytics-empty">Todavía no hay eventos.</div>
         <div v-else class="analytics-table-scroll"><table><thead><tr><th>Evento</th><th>Estado</th><th>Inscritos</th><th>Ocupados</th><th>Capacidad</th><th>Disponibles</th><th>Recaudado · periodo</th><th>Pendiente · actual</th></tr></thead>
-          <tbody><tr v-for="e in events" :key="e.id"><td class="analytics-name">{{ e.nombre }}</td><td>{{ e.estado }}</td><td>{{ e.inscritos }}</td><td>{{ e.ocupados }}</td><td>{{ e.capacidad ?? 'Sin límite' }}</td><td>{{ e.disponibles ?? 'Sin límite' }}</td><td>{{ e.recaudo_id ? currency(e.periodo_neto) : 'No aplica' }}</td><td>{{ e.recaudo_id ? currency(e.pendiente) : 'No aplica' }}</td></tr></tbody></table></div>
+          <tbody><tr v-for="e in eventsPage" :key="e.id"><td class="analytics-name">{{ e.nombre }}</td><td>{{ humanLabel(e.estado, 'estado') }}</td><td>{{ e.inscritos }}</td><td>{{ e.ocupados }}</td><td>{{ e.capacidad ?? 'Sin límite' }}</td><td>{{ e.disponibles ?? 'Sin límite' }}</td><td>{{ e.recaudo_id ? currency(e.periodo_neto) : 'No aplica' }}</td><td>{{ e.recaudo_id ? currency(e.pendiente) : 'No aplica' }}</td></tr></tbody></table></div>
+        <TablePagination v-if="events.length > ten" :offset="eventsOffset" :total="events.length"
+          :page-size="ten" :visible-count="eventsPage.length" @page="eventsOffset = $event" />
       </section>
       <section v-if="section === 'recaudos'" class="analytics-card">
         <div class="analytics-card-head"><h3>Recaudos y compromisos</h3><a href="/admin/reportes">Consultar reportes</a></div>
         <div v-if="!funds.length" class="analytics-empty">Todavía no hay recaudos.</div>
         <div v-else class="analytics-table-scroll"><table><thead><tr><th>Recaudo</th><th>Categoría</th><th>Estado</th><th>Modalidad</th><th>Recibido neto · periodo</th><th>Compromiso · actual</th><th>Pendiente · actual</th><th>Meta</th></tr></thead>
-          <tbody><tr v-for="f in funds" :key="f.id"><td class="analytics-name">{{ f.nombre }}</td><td>{{ f.categoria }}</td><td>{{ f.estado }}</td><td>{{ f.modalidad }}</td><td>{{ currency(f.periodo_neto) }}</td><td>{{ currency(f.compromiso) }}</td><td>{{ currency(f.pendiente) }}</td><td>{{ f.meta == null ? 'Sin meta' : currency(f.meta) }}</td></tr></tbody></table></div>
+          <tbody><tr v-for="f in fundsPage" :key="f.id"><td class="analytics-name">{{ f.nombre }}</td><td>{{ f.categoria }}</td><td>{{ humanLabel(f.estado, 'estado') }}</td><td>{{ humanLabel(f.modalidad, 'modalidad') }}</td><td>{{ currency(f.periodo_neto) }}</td><td>{{ currency(f.compromiso) }}</td><td>{{ currency(f.pendiente) }}</td><td>{{ f.meta == null ? 'Sin meta' : currency(f.meta) }}</td></tr></tbody></table></div>
+        <TablePagination v-if="funds.length > ten" :offset="fundsOffset" :total="funds.length"
+          :page-size="ten" :visible-count="fundsPage.length" @page="fundsOffset = $event" />
       </section>
       <section v-if="section === 'abonos'">
         <div class="analytics-kpis"><div class="analytics-kpi"><span>Recibido · periodo</span><strong>{{ currency(kpis.recibido) }}</strong></div>
@@ -289,8 +293,10 @@ onMounted(load)
         <section class="analytics-card"><div class="analytics-card-head"><h3>Movimientos recientes del periodo</h3><a href="/admin/abonos">Abrir Abonos</a></div>
           <p v-if="!data.recientes.length" class="analytics-empty">Sin movimientos en el periodo.</p>
           <div v-else class="analytics-table-scroll"><table><thead><tr><th>Fecha</th><th>Recaudo</th><th>Movimiento</th><th>Importe</th><th>Medio</th></tr></thead>
-            <tbody><tr v-for="item in data.recientes" :key="item.id"><td>{{ item.fecha }}</td><td class="analytics-name">{{ item.recaudo }}</td><td>{{ item.tipo }}</td><td>{{ currency(item.monto) }}</td><td>{{ item.medio || '—' }}</td></tr></tbody>
+            <tbody><tr v-for="item in abonosPage" :key="item.id"><td>{{ item.fecha }}</td><td class="analytics-name">{{ item.recaudo }}</td><td>{{ humanLabel(item.tipo, 'movimiento') }}</td><td>{{ currency(item.monto) }}</td><td>{{ item.medio || '—' }}</td></tr></tbody>
           </table></div>
+          <TablePagination v-if="data.recientes.length > ten" :offset="abonosOffset" :total="data.recientes.length"
+            :page-size="ten" :visible-count="abonosPage.length" @page="abonosOffset = $event" />
         </section>
       </section>
     </template>
