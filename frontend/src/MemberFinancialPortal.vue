@@ -31,15 +31,29 @@ let ticker,widget,script,timer,requestSequence=0,disposed=false
 const expiryAt = ref(0)
 const amount = value => value === null || value === undefined ? '—' :
   '$ ' + (formatMoney(String(value)) || '0,00')
+const toMinor = value => {
+  const raw=String(value??'0')
+  const matched=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(raw)
+  if(!matched) return 0n
+  const units=BigInt(matched[2])*100n+BigInt((matched[3]||'').padEnd(2,'0')||'0')
+  return matched[1] ? -units : units
+}
+const decimalFromMinor = value => {
+  const negative=value<0n
+  const positive=negative?-value:value
+  return (negative?'-':'')+(positive/100n).toString()+'.'+(positive%100n).toString().padStart(2,'0')
+}
 const percent = (covered,total) => {
-  const n=Number(total), b=Number(covered)
-  return n > 0 ? Math.max(0,Math.min(100,Math.round(100*b/n))) : null
+  const n=toMinor(total),b=toMinor(covered)
+  return n>0n ? Number((b*100n/n)<0n?0n:(b*100n/n)>100n?100n:b*100n/n) : null
 }
 const coverage = computed(() => {
   const commitments=(data.value?.compromisos || []).filter(x=>x.estado_participacion==='activo' && x.compromiso!==null)
-  const total=commitments.reduce((s,x)=>s+Number(x.compromiso),0)
-  const pending=commitments.reduce((s,x)=>s+Number(x.pendiente),0)
-  return { total,pending,covered:Math.max(0,total-pending),pct:percent(total-pending,total) }
+  const total=commitments.reduce((sum,x)=>sum+toMinor(x.compromiso),0n)
+  const pending=commitments.reduce((sum,x)=>sum+toMinor(x.pendiente),0n)
+  const covered=total>pending ? total-pending : 0n
+  return { total:decimalFromMinor(total),pending:decimalFromMinor(pending),
+    covered:decimalFromMinor(covered),pct:total>0n?Number(covered*100n/total):null }
 })
 const months = computed(() => data.value?.evolucion_aportes || [])
 const monthlyCeiling = computed(() => Math.max(1,...months.value.map(x=>Math.abs(Number(x.entregado)))))
@@ -338,6 +352,11 @@ onUnmounted(()=>{
         </section>
         <section v-else class="member-panel">
           <h2>{{ page==='abonos'?'Mis abonos':'Mis aportes' }}</h2>
+          <div v-if="page==='aportes'" class="member-aporte-summary" aria-label="Desglose de mis aportes entregados">
+            <div><span>A mis compromisos</span><strong>{{ amount(data.desglose_aportes?.propios) }}</strong></div>
+            <div><span>Para otras personas</span><strong>{{ amount(data.desglose_aportes?.terceros) }}</strong></div>
+            <div><span>Donaciones generales</span><strong>{{ amount(data.desglose_aportes?.voluntarios) }}</strong></div>
+          </div>
           <div v-if="page==='aportes'" class="member-subtabs">
             <button type="button" :class="{active:subsection==='entregados'}" @click="subsection='entregados'">Dinero entregado por mí</button>
             <button type="button" :class="{active:subsection==='recibidos'}" @click="subsection='recibidos'">Aportes recibidos de terceros</button>
