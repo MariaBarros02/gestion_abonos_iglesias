@@ -60,6 +60,30 @@ Pruebas automatizadas disponibles:
 
 **Criterio para afirmar un resultado:** disponer de un registro de ejecución exitoso. La presencia del código o de una prueba sin ejecutar no equivale a «aprobado». Las pruebas con fixtures/mock no demuestran robustez ante atacantes ni sustituyen penetración externa.
 
+## Resultados de la integración aislada
+
+**Evidencia de ejecución real:** trabajo `seguridad_portal` en GitHub Actions,
+por ejemplo commit `88f557637753e1633d71b3035ee7f55a1acbe1a9`, trabajo
+`160855174552` (2026-12-26).
+
+- Migraciones aplicadas en un PostgreSQL 17.12 de prueba.
+- Prueba HTTP de identificación de adultos, retirada, bloqueo de menor, consulta de
+  compromisos propios, separación de donante/beneficiario, IDOR/BOLA negativo,
+  filtros y cierre: **aprobada**.
+- Sesiones independientes: 100; solicitudes simultáneas: 100;
+  errores HTTP: **0**; p50: **1.404 ms**; p95: **1.660 ms**; máximo: **1.795 ms**.
+- Los importes se serializan como decimales exactos después de corregir un
+  fallo detectado en la primera ejecución.
+- El ambiente de CI no representa la VPS productiva: rendimiento,
+  contingencia y carga mixta administrativa **no aprobados**.
+- La legalidad y suficiencia de la acreditación de identidad no se demuestra
+  mediante estas pruebas.
+
+**Importante:** las ejecuciones de otros trabajos (integración administrativa y
+navegador) pueden fallar por regresiones independientes. Confirmar el estado de
+cada uno para el commit de cierre; no extrapolar el resultado del trabajo
+`seguridad_portal` al resto de módulos.
+
 ## Acta de decisión y responsables (sin aprobar)
 
 | Campo | Valor |
