@@ -1,6 +1,8 @@
 <script setup>
 import { computed, onMounted, ref, watch } from 'vue'
 import ActionNotice from './ActionNotice.vue'
+import DataTable from './DataTable.vue'
+import { humanLabel } from './analyticsLabels.js'
 import { cop, periodOptions, periodRange, ratio, shortDate } from './analytics.js'
 
 const emit = defineEmits(['session-ended'])
@@ -21,7 +23,26 @@ let sequence = 0
 const kpis = computed(() => data.value?.kpis || {})
 const events = computed(() => data.value?.eventos || [])
 const funds = computed(() => data.value?.recaudos || [])
-const timeline = computed(() => data.value?.evolucion || [])
+const timeline = computed(() => (data.value?.evolucion || []).slice(-5))
+const eventsOffset = ref(0)
+const fundsOffset = ref(0)
+const abonosOffset = ref(0)
+const ten = 10
+const eventsPage = computed(() => events.value.slice(eventsOffset.value, eventsOffset.value + ten))
+const fundsPage = computed(() => funds.value.slice(fundsOffset.value, fundsOffset.value + ten))
+const abonosPage = computed(() => (data.value?.recientes || []).slice(abonosOffset.value, abonosOffset.value + ten))
+const eventColumns = [ {key:'nombre',label:'Evento',class:'analytics-name'}, {key:'estado',label:'Estado'},
+  {key:'inscritos',label:'Inscritos'}, {key:'ocupados',label:'Ocupados'}, {key:'capacidad',label:'Capacidad'},
+  {key:'disponibles',label:'Disponibles'}, {key:'periodo_neto',label:'Recaudado · periodo'}, {key:'pendiente',label:'Pendiente · actual'} ]
+const fundColumns = [ {key:'nombre',label:'Recaudo',class:'analytics-name'}, {key:'categoria',label:'Categoría'},
+  {key:'estado',label:'Estado'}, {key:'modalidad',label:'Modalidad'}, {key:'periodo_neto',label:'Recaudado · periodo'},
+  {key:'compromiso',label:'Compromiso · actual'}, {key:'pendiente',label:'Pendiente · actual'}, {key:'meta',label:'Meta'} ]
+const movementColumns = [ {key:'fecha',label:'Fecha'}, {key:'recaudo',label:'Recaudo',class:'analytics-name'},
+  {key:'tipo',label:'Movimiento'}, {key:'monto',label:'Importe'}, {key:'medio',label:'Medio'} ]
+const toReport = () => {
+  const q = new URLSearchParams({desde:range.value.desde,hasta:range.value.hasta,tipo:'recaudacion_periodo'})
+  location.assign(`/admin/reportes?${q}`)
+}
 const categories = computed(() => data.value?.categorias || [])
 const currency = value => cop(value, data.value?.moneda || 'COP')
 const formatInt = n => Number(n || 0).toLocaleString('es-CO')
@@ -38,6 +59,13 @@ const showReceived = ref(false)
 const showRefund = ref(false)
 const seriesScale = computed(() => Math.max(1,...timeline.value.flatMap(item =>
   [item.neto,item.recibido,item.devuelto].map(v => Math.abs(Number(v || 0))))))
+const axisTicks = computed(() => [4,3,2,1,0].map(i => (seriesScale.value * i / 4)))
+const axisLabel = amount => {
+  const magnitude = Math.abs(amount)
+  if (magnitude >= 1000000) return `$ ${(amount/1000000).toLocaleString('es-CO',{maximumFractionDigits:1})} M`
+  if (magnitude >= 1000) return `$ ${(amount/1000).toLocaleString('es-CO',{maximumFractionDigits:1})} mil`
+  return currency(amount)
+}
 const makePoints = key => percentages.value.map(item =>
   `${item.x},${50 - (Number(item[key] || 0)/seriesScale.value)*40}`).join(' ')
 const points = computed(() => makePoints('neto'))
@@ -84,6 +112,9 @@ async function load() {
     if (!response.ok) throw new Error('No se pudieron consultar los indicadores.')
     const result = await response.json()
     if (current === sequence) {
+      eventsOffset.value = 0
+      fundsOffset.value = 0
+      abonosOffset.value = 0
       data.value = result
       if (result.zona && result.zona !== zone.value) {
         zone.value = result.zona
@@ -138,11 +169,14 @@ onMounted(load)
         </div>
         <div class="analytics-main-grid">
           <section class="analytics-card analytics-card-wide">
-            <div class="analytics-card-head"><h3>Evolución del recaudo neto</h3><small>Según fecha real de recepción</small></div>
+            <div class="analytics-card-head"><h3>Evolución del recaudo neto</h3><button class="button button-secondary" type="button" @click="toReport">Ver más</button></div>
+            <p class="analytics-note">Últimos cinco días con movimientos dentro del periodo · fecha efectiva de recepción o ajuste.</p>
             <div v-if="!timeline.length" class="analytics-empty">No existen movimientos para el periodo seleccionado.</div>
             <template v-else>
+              <div class="analytics-chart-with-axis">
+              <div class="analytics-y-ticks" aria-label="Escala monetaria"><span v-for="(tick,i) in axisTicks" :key="i">{{ axisLabel(tick) }}</span></div>
               <svg class="analytics-line" viewBox="0 0 100 100" preserveAspectRatio="none" role="img" aria-label="Evolución diaria del recaudo neto, disponible en tabla de datos">
-                <line x1="0" y1="50" x2="100" y2="50" stroke="currentColor" opacity=".2" stroke-dasharray="2 2" />
+                <line v-for="line in [10,30,50,70,90]" :key="line" x1="0" :y1="line" x2="100" :y2="line" stroke="currentColor" opacity=".14" stroke-dasharray="2 2" />
                 <polyline v-if="showNet" :points="points" fill="none" stroke="var(--brand-primary)" stroke-width="1.7" vector-effect="non-scaling-stroke" />
                 <polyline v-if="showReceived" :points="receivedPoints" fill="none" stroke="#15803d" stroke-width="1.3" vector-effect="non-scaling-stroke" />
                 <polyline v-if="showRefund" :points="refundPoints" fill="none" stroke="#b91c1c" stroke-width="1.3" vector-effect="non-scaling-stroke" />
@@ -150,14 +184,14 @@ onMounted(load)
                   :cy="50 - Number(item.neto || 0)/seriesScale * 40" r=".9" fill="var(--brand-secondary)">
                   <title>{{ item.dia }}: {{ currency(item.neto) }}</title>
                 </circle>
-              </svg>
+              </svg></div>
               <div class="analytics-chart-foot"><span>{{ timeline[0]?.dia }}</span><span>{{ timeline[timeline.length-1]?.dia }}</span></div>
               <div class="analytics-series" role="group" aria-label="Series financieras">
                 <label><input v-model="showNet" type="checkbox" /><span class="analytics-series-dot analytics-series-net"></span>Recaudo neto</label>
                 <label><input v-model="showReceived" type="checkbox" /><span class="analytics-series-dot analytics-series-received"></span>Abonos recibidos</label>
                 <label><input v-model="showRefund" type="checkbox" /><span class="analytics-series-dot analytics-series-refund"></span>Devoluciones</label>
               </div>
-              <details class="analytics-data-details"><summary>Consultar valores diarios</summary>
+              <details class="analytics-data-details"><summary>Consultar los cinco valores diarios</summary>
                 <div class="analytics-table-scroll"><table><thead><tr><th>Fecha</th><th>Recibido</th><th>Devuelto</th><th>Neto</th></tr></thead>
                 <tbody><tr v-for="item in timeline" :key="item.dia"><td>{{ item.dia }}</td><td>{{ currency(item.recibido || 0) }}</td><td>{{ currency(item.devuelto || 0) }}</td><td>{{ currency(item.neto) }}</td></tr></tbody></table></div>
               </details>
