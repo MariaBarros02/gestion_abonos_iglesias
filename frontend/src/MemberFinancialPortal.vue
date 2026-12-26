@@ -33,7 +33,7 @@ const amount = value => value === null || value === undefined ? '—' :
   '$ ' + (formatMoney(String(value)) || '0,00')
 const toMinor = value => {
   const raw=String(value??'0')
-  const matched=/^(-?)(\\d+)(?:\\.(\\d{1,2}))?$/.exec(raw)
+  const matched=/^(-?)(\d+)(?:\.(\d{1,2}))?$/.exec(raw)
   if(!matched) return 0n
   const units=BigInt(matched[2])*100n+BigInt((matched[3]||'').padEnd(2,'0')||'0')
   return matched[1] ? -units : units
