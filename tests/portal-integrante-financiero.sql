@@ -1,0 +1,100 @@
+-- Prueba transaccional del Portal de integrantes (migraciones 049-050).
+-- Ejecutar exclusivamente en base de desarrollo/QA. Ningún dato persiste.
+BEGIN;
+DO $$
+DECLARE
+  documento_tipo bigint; pastor_persona bigint; pastor_id bigint;
+  adulta bigint; tercero bigint; menor bigint; retirada bigint;
+  categoria bigint; medio bigint; fondo bigint; politica bigint;
+  cuenta bigint; cuenta_tercero bigint; hash_a text:=repeat('a',64);
+  hash_b text:=repeat('b',64); hash_m text:=repeat('m',64);
+  hash_r text:=repeat('r',64); resumen jsonb; page jsonb;
+  hoy date := current_date;
+BEGIN
+  INSERT INTO iglesia.tipo_documento(nombre) VALUES('Documento QA portal financiero')
+    RETURNING id INTO documento_tipo;
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(documento_tipo,'qa-portal-pastor','Pastoral','Prueba',hoy-interval '40 years','NR')
+    RETURNING id INTO pastor_persona;
+  INSERT INTO iglesia.usuario(persona_id,correo,hash_clave,rol,estado)
+    VALUES(pastor_persona,'pastor-portal-qa@example.test','hash-de-prueba','pastoral','activo')
+    RETURNING id INTO pastor_id;
+  INSERT INTO iglesia.politica_privacidad(version,contenido,publicada,autor_id)
+    VALUES('qa-financiero-'||gen_random_uuid(),'Política de pruebas',
+      clock_timestamp()-interval '1 day',pastor_id) RETURNING id INTO politica;
+  INSERT INTO iglesia.categoria(nombre) VALUES('Recaudos QA portal') RETURNING id INTO categoria;
+  INSERT INTO iglesia.medio_pago(nombre) VALUES('Efectivo QA portal') RETURNING id INTO medio;
+  INSERT INTO iglesia.recaudo(nombre,categoria_id,modalidad,precio,estado)
+    VALUES('Recaudo financiero de prueba',categoria,'fijo',100000,'activo')
+    RETURNING id INTO fondo;
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(documento_tipo,'00000012345','Persona','Adulta',hoy-interval '28 years','NR')
+    RETURNING id INTO adulta;
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(documento_tipo,'qa-portal-tercero','Otra','Persona',hoy-interval '28 years','NR')
+    RETURNING id INTO tercero;
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(documento_tipo,'qa-portal-menor','Persona','Menor',hoy-interval '12 years','NR')
+    RETURNING id INTO menor;
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(documento_tipo,'qa-portal-retirado','Persona','Retirada',hoy-interval '50 years','NR')
+    RETURNING id INTO retirada;
+  INSERT INTO iglesia.integrante(id,estado) VALUES(adulta,'activo'),(tercero,'activo'),
+    (menor,'activo'),(retirada,'retirado');
+  INSERT INTO iglesia.consentimiento(integrante_id,politica_id,estado,medio)
+    VALUES(adulta,politica,'aceptado','qa'),(tercero,politica,'aceptado','qa'),
+      (menor,politica,'aceptado','qa'),(retirada,politica,'aceptado','qa');
+  IF NOT acceso.abrir_consulta_integrante(hash_a,documento_tipo,'00000012345',18) THEN
+    RAISE EXCEPTION 'Adulto con ceros iniciales no autorizado'; END IF;
+  IF acceso.abrir_consulta_integrante(hash_m,documento_tipo,'qa-portal-menor',18) THEN
+    RAISE EXCEPTION 'Menor recibió sesión'; END IF;
+  IF acceso.abrir_consulta_integrante(repeat('x',64),documento_tipo,'no-existe',18) THEN
+    RAISE EXCEPTION 'Documento inexistente recibió sesión'; END IF;
+  IF NOT acceso.abrir_consulta_integrante(hash_r,documento_tipo,'qa-portal-retirado',18) THEN
+    RAISE EXCEPTION 'Integrante retirado no puede consultar su historial'; END IF;
+  IF NOT acceso.abrir_consulta_integrante(hash_b,documento_tipo,'qa-portal-tercero',18) THEN
+    RAISE EXCEPTION 'Segundo integrante sin sesión'; END IF;
+  INSERT INTO iglesia.participante(recaudo_id,integrante_id,estado,compromiso)
+    VALUES(fondo,adulta,'activo',100000) RETURNING id INTO cuenta;
+  INSERT INTO iglesia.participante(recaudo_id,integrante_id,estado,compromiso)
+    VALUES(fondo,tercero,'activo',100000) RETURNING id INTO cuenta_tercero;
+  INSERT INTO iglesia.movimiento(recaudo_id,participante_id,beneficiario_id,pagador_id,
+      registrador_id,medio_id,tipo,monto,moneda,recepcion_original,efectivo,correlacion,origen)
+    VALUES(fondo,cuenta,adulta,adulta,pastor_id,medio,'abono',30000,'COP',
+      clock_timestamp()-interval '1 hour',clock_timestamp()-interval '1 hour',gen_random_uuid(),'manual');
+  INSERT INTO iglesia.movimiento(recaudo_id,participante_id,beneficiario_id,pagador_id,
+      registrador_id,medio_id,tipo,monto,moneda,recepcion_original,efectivo,correlacion,origen)
+    VALUES(fondo,cuenta_tercero,tercero,adulta,pastor_id,medio,'abono',50000,'COP',
+      clock_timestamp()-interval '1 hour',clock_timestamp()-interval '1 hour',gen_random_uuid(),'manual');
+  INSERT INTO iglesia.movimiento(recaudo_id,participante_id,beneficiario_id,pagador_id,
+      registrador_id,medio_id,tipo,monto,moneda,recepcion_original,efectivo,correlacion,origen)
+    VALUES(fondo,cuenta,adulta,tercero,pastor_id,medio,'abono',10000,'COP',
+      clock_timestamp()-interval '1 hour',clock_timestamp()-interval '1 hour',gen_random_uuid(),'manual');
+  SELECT acceso.resumen_consulta_integrante(hash_a) INTO resumen;
+  IF (resumen->'indicadores'->>'abonado')::numeric<>40000
+     OR (resumen->'indicadores'->>'pendiente')::numeric<>60000
+     OR (resumen->>'entregado')::numeric<>80000 THEN
+    RAISE EXCEPTION 'Dinero entregado y beneficio recibido mezclados: %',resumen; END IF;
+  IF jsonb_array_length(resumen->'compromisos')<>1 THEN
+    RAISE EXCEPTION 'Se expuso un compromiso ajeno'; END IF;
+  SELECT acceso.movimientos_consulta_integrante(hash_a,'abonos',NULL,NULL,'','',NULL,10,0) INTO page;
+  IF (page->>'total')::integer<>2 THEN RAISE EXCEPTION 'Abonos propios incorrectos: %',page; END IF;
+  SELECT acceso.movimientos_consulta_integrante(hash_a,'entregados',NULL,NULL,'','',NULL,10,0) INTO page;
+  IF (page->>'total')::integer<>2 THEN RAISE EXCEPTION 'Aportes entregados incorrectos: %',page; END IF;
+  SELECT acceso.movimientos_consulta_integrante(hash_a,'recibidos',NULL,NULL,'','',NULL,10,0) INTO page;
+  IF (page->>'total')::integer<>1 THEN RAISE EXCEPTION 'Aporte de tercero ausente: %',page; END IF;
+  SELECT acceso.movimientos_consulta_integrante(hash_b,'abonos',NULL,NULL,'','',NULL,10,0) INTO page;
+  IF (page->>'total')::integer<>1 THEN RAISE EXCEPTION 'Sesión ajena ve movimientos incorrectos'; END IF;
+  UPDATE iglesia.sesion SET ultima_actividad=clock_timestamp()-interval '11 minutes'
+    WHERE hash_token=hash_a;
+  BEGIN
+    PERFORM acceso.resumen_consulta_integrante(hash_a);
+    RAISE EXCEPTION 'Sesión expirada siguió activa';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  PERFORM acceso.cerrar_consulta_integrante(hash_b);
+  BEGIN
+    PERFORM acceso.sesion_consulta_integrante(hash_b);
+    RAISE EXCEPTION 'Sesión cerrada reutilizable';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+END $$;
+ROLLBACK;
