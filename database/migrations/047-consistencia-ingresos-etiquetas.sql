@@ -16,7 +16,7 @@ BEGIN
      m.tipo, m.monto, caja.monto_caja, m.moneda, m.medio_id, mp.nombre AS medio,
      CASE WHEN m.tipo='abono' THEN
        coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE zona)::date)
-     ELSE (m.efectivo AT TIME ZONE zona)::date END AS fecha
+     ELSE coalesce((m.efectivo AT TIME ZONE zona)::date,m.fecha_recepcion) END AS fecha
    FROM iglesia.movimiento_firmado caja
    JOIN iglesia.movimiento m ON m.id=caja.id
    JOIN iglesia.recaudo r ON r.id=m.recaudo_id
@@ -129,7 +129,7 @@ BEGIN
    coalesce(sum(monto) FILTER (WHERE tipo='devolucion'),0) AS devuelto
    FROM (SELECT m.*,caja.monto_caja,CASE WHEN m.tipo='abono' THEN
     coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
-    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END fecha
+    ELSE coalesce((m.efectivo AT TIME ZONE 'America/Bogota')::date,m.fecha_recepcion) END fecha
     FROM iglesia.movimiento m JOIN iglesia.movimiento_firmado caja ON caja.id=m.id) x
    WHERE fecha BETWEEN $1 AND $2 GROUP BY fecha$q$;
  ELSIF p_tipo='recaudacion_concepto' THEN
@@ -141,7 +141,7 @@ BEGIN
    JOIN iglesia.categoria c ON c.id=r.categoria_id
    WHERE CASE WHEN m.tipo='abono' THEN
     coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
-    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END BETWEEN $1 AND $2
+    ELSE coalesce((m.efectivo AT TIME ZONE 'America/Bogota')::date,m.fecha_recepcion) END BETWEEN $1 AND $2
    GROUP BY r.id,r.nombre,c.nombre$q$;
  ELSIF p_tipo='metodos' THEN
   consulta := $q$SELECT row_number() over (ORDER BY sum(caja.monto_caja) DESC) orden,
@@ -150,14 +150,14 @@ BEGIN
    JOIN iglesia.medio_pago mp ON mp.id=m.medio_id
    WHERE CASE WHEN m.tipo='abono' THEN
     coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
-    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END BETWEEN $1 AND $2
+    ELSE coalesce((m.efectivo AT TIME ZONE 'America/Bogota')::date,m.fecha_recepcion) END BETWEEN $1 AND $2
    GROUP BY mp.nombre$q$;
  ELSIF p_tipo IN ('anulaciones','devoluciones','traslados') THEN
   consulta := $q$SELECT row_number() over (ORDER BY m.registrado DESC,m.id DESC) orden,
    m.id, m.tipo, r.nombre AS recaudo,m.monto,m.moneda,
    CASE WHEN m.tipo='abono' THEN
     coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
-    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END AS fecha,
+    ELSE coalesce((m.efectivo AT TIME ZONE 'America/Bogota')::date,m.fecha_recepcion) END AS fecha,
    m.motivo,
    (WITH RECURSIVE origen AS (
        SELECT original.id,original.tipo,original.origen_id,ARRAY[original.id] AS visitados
@@ -173,7 +173,7 @@ BEGIN
    FROM iglesia.movimiento m JOIN iglesia.recaudo r ON r.id=m.recaudo_id
    WHERE CASE WHEN m.tipo='abono' THEN
     coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
-    ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END BETWEEN $1 AND $2$q$;
+    ELSE coalesce((m.efectivo AT TIME ZONE 'America/Bogota')::date,m.fecha_recepcion) END BETWEEN $1 AND $2$q$;
   IF p_tipo='anulaciones' THEN consulta:=consulta||' AND m.tipo=''anulacion''';
   ELSIF p_tipo='devoluciones' THEN consulta:=consulta||' AND m.tipo=''devolucion''';
   ELSE consulta:=consulta||' AND m.tipo IN (''traslado_salida'',''traslado_entrada'')'; END IF;
@@ -205,39 +205,6 @@ BEGIN
      AND coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
        BETWEEN $1 AND $2
    GROUP BY mes$q$;
- ELSIF p_tipo='participantes' THEN
-  consulta := $q$SELECT row_number() over (ORDER BY i.creada DESC,i.id DESC) orden,
-   i.id AS inscripcion_id,e.nombre AS evento,i.integrante_id,
-   i.estado,i.cupo,coalesce(s.abonado,0) AS abonado,
-   coalesce(s.compromiso,CASE WHEN r.modalidad='fijo' THEN r.precio END) AS compromiso,
-   CASE WHEN s.id IS NOT NULL AND s.compromiso IS NULL AND r.modalidad='fijo'
-     AND p.estado='activo'
-     THEN greatest(0,r.precio-coalesce(s.abonado,0))
-     ELSE s.pendiente END AS pendiente
-   FROM iglesia.inscripcion i
-   JOIN iglesia.evento e ON e.id=i.evento_id
-   LEFT JOIN iglesia.recaudo r ON r.id=e.recaudo_id
-   LEFT JOIN iglesia.participante p ON p.inscripcion_id=i.id
-   LEFT JOIN iglesia.saldo_participante s ON s.id=p.id
-   WHERE (i.creada AT TIME ZONE 'America/Bogota')::date BETWEEN $1 AND $2$q$;
- ELSIF p_tipo='finanzas_eventos' THEN
-  consulta := $q$SELECT row_number() over (ORDER BY coalesce(x.neto,0) DESC,e.id) orden,
-   e.id AS evento_id,e.nombre AS evento,r.nombre AS recaudo,r.modalidad,
-   coalesce(x.neto,0) AS neto_periodo,
-   coalesce(s.compromiso,0) AS compromiso_actual,
-   coalesce(s.pendiente,0) AS pendiente_actual,
-   coalesce(s.excedente,0) AS excedente_actual
-   FROM iglesia.evento e JOIN iglesia.recaudo r ON r.id=e.recaudo_id
-   LEFT JOIN (SELECT m.recaudo_id,sum(caja.monto_caja) AS neto
-      FROM iglesia.movimiento m JOIN iglesia.movimiento_firmado caja ON caja.id=m.id
-      WHERE (CASE WHEN m.tipo='abono' THEN
-        coalesce(m.fecha_recepcion,(m.recepcion_original AT TIME ZONE 'America/Bogota')::date)
-        ELSE (m.efectivo AT TIME ZONE 'America/Bogota')::date END) BETWEEN $1 AND $2
-      GROUP BY m.recaudo_id) x ON x.recaudo_id=r.id
-   LEFT JOIN (SELECT recaudo_id,sum(compromiso) FILTER (WHERE estado='activo') AS compromiso,
-      sum(pendiente) FILTER (WHERE estado='activo') AS pendiente,
-      sum(excedente) FILTER (WHERE estado='activo') AS excedente
-      FROM iglesia.saldo_participante GROUP BY recaudo_id) s ON s.recaudo_id=r.id$q$;
  ELSIF p_tipo='estados_integrantes' THEN
   consulta := $q$SELECT row_number() over (ORDER BY count(*) DESC) orden,
     i.estado,count(*) AS integrantes
@@ -266,7 +233,7 @@ BEGIN
    JOIN iglesia.recaudo r ON r.id=s.recaudo_id
    JOIN iglesia.persona per ON per.id=s.integrante_id
    WHERE s.estado='activo'$q$;
- ELSIF p_tipo IN ('eventos','cupos') THEN
+ ELSIF p_tipo='eventos' THEN
   consulta := $q$SELECT row_number() over (ORDER BY e.inicio DESC,e.id DESC) orden,
    e.nombre AS evento,e.estado,e.inicio,e.capacidad,
    count(i.id) FILTER (WHERE i.estado='activa') inscritos,
