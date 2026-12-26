@@ -1,6 +1,18 @@
 BEGIN;
 SELECT pg_advisory_xact_lock(87102);
 
+-- El mismo cálculo admite una fecha explícita para regresiones deterministas.
+CREATE OR REPLACE FUNCTION iglesia.precio_escalonado_en(p_recaudo bigint,p_instante timestamptz)
+RETURNS numeric LANGUAGE sql STABLE SECURITY DEFINER SET search_path=pg_catalog AS $
+ SELECT v.precio FROM iglesia.etapa_version v
+ WHERE v.recaudo_id=p_recaudo
+   AND v.version_vigencia @> statement_timestamp()
+   AND lower(v.periodo)<=p_instante
+ ORDER BY (v.periodo @> p_instante) DESC,lower(v.periodo) DESC,v.id DESC LIMIT 1
+$;
+REVOKE ALL ON FUNCTION iglesia.precio_escalonado_en(bigint,timestamptz) FROM PUBLIC;
+GRANT EXECUTE ON FUNCTION iglesia.precio_escalonado_en(bigint,timestamptz) TO abonos_app;
+
 -- Compromiso escalonado consultado en tiempo real: evita que un cambio de
 -- etapa deje importes persistidos desactualizados hasta el próximo abono.
 -- El precio adquirido (registrado por los disparadores de movimientos)
@@ -21,20 +33,11 @@ WITH totales AS (
 ), compromiso_actual AS (
   SELECT t.*,r.modalidad,
     CASE WHEN t.precio_adquirido IS NOT NULL THEN t.precio_adquirido
-      WHEN r.modalidad='escalonado' THEN coalesce(v.precio,t.compromiso_registrado)
+      WHEN r.modalidad='escalonado' THEN coalesce(iglesia.precio_escalonado_en(t.recaudo_id,statement_timestamp()),t.compromiso_registrado)
       ELSE t.compromiso_registrado END AS valor_actual
   FROM totales t
   JOIN iglesia.recaudo r ON r.id=t.recaudo_id
-  LEFT JOIN LATERAL (
-    SELECT version.precio
-    FROM iglesia.etapa_version version
-    WHERE version.recaudo_id=t.recaudo_id
-      AND version.version_vigencia @> statement_timestamp()
-      AND lower(version.periodo)<=statement_timestamp()
-    ORDER BY (version.periodo @> statement_timestamp()) DESC,
-      lower(version.periodo) DESC,version.id DESC
-    LIMIT 1
-  ) v ON r.modalidad='escalonado'
+
 )
 SELECT id,recaudo_id,integrante_id,estado,
   valor_actual AS compromiso,precio_adquirido,abonado,
