@@ -26,3 +26,4 @@ compose up -d --build --wait
 compose exec -T -u postgres db psql -X -v ON_ERROR_STOP=1 -U postgres -d abonos < tests/portal-integrante-fixtures.sql
 base_url="http://$(compose port frontend 8080)"
 python3 tests/portal-integrante-activo-http.py "$base_url"
+compose exec -T backend python - < tests/load/portal-integrante.py
