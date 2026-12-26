@@ -92,6 +92,21 @@ BEGIN
     PERFORM acceso.detalle_movimientos_compromiso(hash_a,cuenta_tercero,10,0);
     RAISE EXCEPTION 'Se permitió IDOR sobre compromiso de tercero';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Revocar consentimiento debe invalidar la sesión sin esperar su vencimiento.
+  INSERT INTO iglesia.consentimiento(integrante_id,politica_id,estado,medio)
+  VALUES(retirada,politica,'retirado','qa');
+  BEGIN
+    PERFORM acceso.sesion_consulta_integrante(hash_r);
+    RAISE EXCEPTION 'Se permitió consultar después de revocar consentimiento';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  IF acceso.abrir_consulta_integrante(repeat('c',64),documento_tipo,'qa-portal-retirado',18)
+  THEN RAISE EXCEPTION 'Se reabrió sesión con consentimiento revocado'; END IF;
+  -- Una pérdida de elegibilidad debe revocar efectivamente la consulta.
+  UPDATE iglesia.integrante SET estado='archivado' WHERE id=tercero;
+  BEGIN
+    PERFORM acceso.resumen_consulta_integrante(hash_b);
+    RAISE EXCEPTION 'Integrante archivado conservó acceso';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
   UPDATE iglesia.sesion SET ultima_actividad=clock_timestamp()-interval '11 minutes'
     WHERE hash_token=hash_a;
   BEGIN
