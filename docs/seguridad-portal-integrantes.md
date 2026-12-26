@@ -34,3 +34,12 @@ No se incorporaron contraseñas, MFA ni códigos que alteren las reglas aprobada
 - La historia HU-RF-048 solicita consulta por documento y CAPTCHA, mientras SEG-01 advierte de que estos datos no autentican plenamente; prevalece el requisito de habilitación condicionada.
 - Se exige el último consentimiento registrado en estado «aceptado» para evitar reabrir datos después de su retirada. Miembros antiguos sin consentimiento válido requieren atención administrativa, no exposición automática.
 - Se muestran únicamente importes de operaciones con fecha exacta consolidada en los indicadores; registros `DATE_ONLY` se preservan como pendientes de conciliación en el modelo contable, sin inventar horas.
+
+
+## Unificación de Abonos y aportes (RF-048/RF-049)
+- La vista del integrante utiliza un solo historial `GET /api/v1/public/mis-aportes/historial`, con búsqueda, periodo, tipo, naturaleza y paginación de máximo 10 registros.
+- La función `acceso.movimientos_unificados_integrante` obtiene el identificador del integrante únicamente desde la sesión autorizada. La consulta filtra por pagador, beneficiario o participante propio mediante condiciones `OR`/`EXISTS`, sin `UNION` por rol. Cada movimiento real aparece una única vez por su ID; importes o fechas iguales **no** implican duplicados.
+- Las naturalezas `propio`, `recibido`, `para_otros` y `voluntario` son etiquetas derivadas en la consulta, no estados ni registros nuevos de contabilidad.
+- Anulaciones, devoluciones, correcciones y ambos lados de traslados conservan sus tipos de movimiento reales. El historial no alimenta los agregados financieros: estos siguen viniendo del resumen contable vigente y nunca se recalculan a partir de la página visible.
+- Se conservan las rutas anteriores para no romper integraciones existentes. La habilitación de producción continúa condicionada a las aprobaciones y evaluaciones de seguridad y privacidad.
+- Pruebas: `tests/portal-integrante-financiero.sql`, `tests/portal-integrante-activo-http.py` y `tests/browser/portal-integrante-financiero.spec.js`. Las comprobaciones estáticas no sustituyen una ejecución real de PostgreSQL, Docker y navegador.
