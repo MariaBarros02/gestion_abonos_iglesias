@@ -1994,3 +1994,8 @@ body, .workspace-shell { background: var(--page-bg); }
 .member-aporte-summary strong { display:block; font-size:1.06rem; margin-top:.3rem;
   overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
 @media(max-width:540px) { .member-aporte-summary { grid-template-columns:1fr; } }
+
+.member-detail-history { margin-top:1.35rem; border-top:1px solid #e2e8f0; padding-top:1rem; }
+.member-detail-history h3 { margin:0 0 .8rem; font-size:1rem; }
+.member-detail-history .member-movement-table { min-width:360px; }
+.member-detail-history .member-movement-table td.member-money { text-align:right; }
