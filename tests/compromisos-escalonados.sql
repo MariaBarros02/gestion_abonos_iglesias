@@ -5,7 +5,7 @@ DO $$
 DECLARE
   td bigint; pastorpersona bigint; pastor bigint; cat bigint; medio bigint;
   fund bigint; lowerfund bigint; etapa bigint; person_id bigint;
-  paid bigint; partial bigint; empty_id bigint; reduced bigint;
+  paid bigint; partial bigint; empty_id bigint; reduced bigint; j integer;
   ahora timestamptz := statement_timestamp();
   balance record; changed integer;
 BEGIN
