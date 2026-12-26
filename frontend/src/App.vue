@@ -6,12 +6,14 @@ import AdminAccess from './AdminAccess.vue'
 import EventEnrollment from './EventEnrollment.vue'
 import PrivacyPolicy from './PrivacyPolicy.vue'
 import SelfRegistration from './SelfRegistration.vue'
+import MemberFinancialPortal from './MemberFinancialPortal.vue'
 import { language, regionalFormats, t } from './i18n.js'
 
 const view = new URLSearchParams(location.search).get('view')
 const isAdmin = view === 'admin' || location.pathname === '/admin' || location.pathname.startsWith('/admin/')
 const isPrivacy = view === 'privacy'
 const isRegistration = view === 'registro'
+const isMemberFinancial = view === 'mis-aportes'
 const isEventEnrollment = view === 'inscripcion-evento'
 const tokenPurpose = location.pathname === '/activar-cuenta' ? 'activar'
   : location.pathname === '/restablecer-contrasena' ? 'recuperar' : null
@@ -38,7 +40,7 @@ function textOn(hex) {
   return inkContrast >= 4.5 ? '#1E293B' : luminance <= 0.1833 ? '#FFFFFF' : '#000000'
 }
 watchEffect(() => {
-  const title = isAdmin ? t('admin') : isPrivacy ? t('privacy') : isRegistration ? t('selfRegistration') : tokenPurpose ? t(tokenPurpose === 'activar' ? 'activateAccount' : 'resetPassword') : ''
+  const title = isAdmin ? t('admin') : isPrivacy ? t('privacy') : isMemberFinancial ? 'Mis aportes' : isRegistration ? t('selfRegistration') : tokenPurpose ? t(tokenPurpose === 'activar' ? 'activateAccount' : 'resetPassword') : ''
   document.title = title ? `${title} · ${nombre.value}` : nombre.value
   const color = (value, fallback) => /^#[\da-f]{6}$/i.test(value || '') ? value : fallback
   const primary = color(iglesia.value?.color_principal, '#143b47')
@@ -85,7 +87,7 @@ async function cargarSeccion(seccion) {
 
 onMounted(() => {
   void cargarIglesia()
-  if (!isAdmin && !isPrivacy && !isRegistration && !isEventEnrollment && !tokenPurpose) secciones.forEach((seccion) => void cargarSeccion(seccion))
+  if (!isAdmin && !isPrivacy && !isRegistration && !isMemberFinancial && !isEventEnrollment && !tokenPurpose) secciones.forEach((seccion) => void cargarSeccion(seccion))
 })
 </script>
 
@@ -100,10 +102,11 @@ onMounted(() => {
       </a>
       <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
         <nav :aria-label="t('navigation')" class="flex flex-wrap gap-x-5 gap-y-2">
-          <template v-if="!isAdmin && !isPrivacy && !isRegistration && !isEventEnrollment && !tokenPurpose">
+          <template v-if="!isAdmin && !isPrivacy && !isRegistration && !isMemberFinancial && !isEventEnrollment && !tokenPurpose">
             <a href="#eventos">{{ t('eventsNav') }}</a>
             <a href="#contacto">{{ t('contact') }}</a>
             <a :href="`/?view=registro&lang=${language}`">{{ t('selfRegistration') }}</a>
+            <a :href="`/?view=mis-aportes&lang=${language}`">Consultar mis aportes</a>
           </template>
           <a v-else :href="portalUrl">{{ t('publicPortal') }}</a>
         </nav>
@@ -122,6 +125,7 @@ onMounted(() => {
     @session-changed="updateAdminSession" />
   <PrivacyPolicy v-else-if="isPrivacy" :date-time="dateTime" />
   <SelfRegistration v-else-if="isRegistration" :privacy-url="privacyUrl" />
+  <MemberFinancialPortal v-else-if="isMemberFinancial" :iglesia="iglesia" :privacy-url="privacyUrl" />
   <EventEnrollment v-else-if="isEventEnrollment" />
   <main v-else id="contenido" tabindex="-1">
     <section class="hero">
