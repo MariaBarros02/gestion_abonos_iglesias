@@ -1985,3 +1985,12 @@ body, .workspace-shell { background: var(--page-bg); }
 .member-monthly-column>span { display:block; max-width:42px; width:68%; background:var(--brand-primary);
   border-radius:.35rem .35rem 0 0; }
 @media(max-width:540px){ .member-monthly-bars{gap:.18rem;} .member-monthly-axis{flex-basis:3.7rem;font-size:.68rem;} }
+
+.member-aporte-summary { display:grid; grid-template-columns:repeat(3,minmax(0,1fr));
+  gap:.7rem; margin:.8rem 0 1.1rem; }
+.member-aporte-summary>div { border:1px solid #e2e8f0; border-radius:.6rem;
+  padding:.75rem; background:#f8fafc; min-width:0; }
+.member-aporte-summary span { display:block; color:#64748b; font-size:.8rem; }
+.member-aporte-summary strong { display:block; font-size:1.06rem; margin-top:.3rem;
+  overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+@media(max-width:540px) { .member-aporte-summary { grid-template-columns:1fr; } }
