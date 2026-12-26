@@ -85,7 +85,7 @@ def identify(data: Identity, request: Request, response: Response):
             (hash_, data.tipo_documento_id, data.documento, settings.minor_age)).fetchone()[0]
     if not ok:
         raise HTTPException(401, detail=ERROR_IDENTIDAD)
-    response.set_cookie(COOKIE,token,max_age=600,httponly=True,
+    response.set_cookie(COOKIE,token,httponly=True,
         secure=secure_cookie(request),samesite="strict",path="/api/v1/public/mis-aportes")
     return {"autorizado":True,"inactividad_segundos":600}
 
