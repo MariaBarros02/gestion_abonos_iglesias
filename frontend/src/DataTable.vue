@@ -13,6 +13,7 @@ defineProps({
   total: { type: Number, default: null },
   pageSize: { type: Number, default: 10 },
   busy: Boolean,
+  hideSinglePageControls: { type:Boolean, default:false },
   emptyLabel: { type: String, default: '' },
   paginationLabel: { type: String, default: '' },
 })
@@ -33,5 +34,5 @@ defineProps({
     </table>
   </div>
   <TablePagination :offset="offset" :next="next" :total="total" :page-size="pageSize"
-    :visible-count="rows.length" :busy="busy" :pagination-label="paginationLabel" @page="emit('page', $event)" />
+    :visible-count="rows.length" :busy="busy" :hide-single-page-controls="hideSinglePageControls" :pagination-label="paginationLabel" @page="emit('page', $event)" />
 </template>
