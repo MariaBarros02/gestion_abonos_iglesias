@@ -84,14 +84,17 @@ BEGIN
          translate(lower(trim(p_busqueda)),'áéíóúüñ','aeiouun'))>0)
  ), pagina AS (
    SELECT id,tipo,monto,moneda,metodo,recaudo,nombre,fecha,
-     naturaleza,estado,tipo_visible
+     naturaleza,estado,tipo_visible,instante,registrado
    FROM filtrados
    ORDER BY fecha DESC NULLS LAST,instante DESC NULLS LAST,registrado DESC,id DESC
    LIMIT p_limite OFFSET p_offset
  )
  SELECT jsonb_build_object(
    'total',(SELECT count(*) FROM filtrados),
-   'items',coalesce((SELECT jsonb_agg(to_jsonb(p) ORDER BY p.fecha DESC NULLS LAST,p.id DESC)
+   'items',coalesce((SELECT jsonb_agg(
+     to_jsonb(p)-'instante'-'registrado'
+     ORDER BY p.fecha DESC NULLS LAST,p.instante DESC NULLS LAST,
+       p.registrado DESC,p.id DESC)
      FROM pagina p),'[]'::jsonb))
  INTO result;
  RETURN result;
