@@ -1,5 +1,6 @@
 <script setup>
 import { computed, onMounted, onUnmounted, ref } from 'vue'
+import { language } from './i18n.js'
 
 const promptEvent = ref(null)
 const instructionsOpen = ref(false)
@@ -8,6 +9,7 @@ const supported = ref(false)
 const isAppleMobile = ref(false)
 const canInstall = computed(() => supported.value && !installed.value)
 const appleInstructions = computed(() => isAppleMobile.value)
+const english = computed(() => language.value === 'en')
 const showHelp = computed(() => instructionsOpen.value && canInstall.value)
 
 function onBeforeInstallPrompt(event) {
@@ -58,16 +60,14 @@ onUnmounted(() => {
         stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
         <path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/>
       </svg>
-      <span>Instalar aplicación</span>
+      <span>{{ english ? 'Install app' : 'Instalar aplicación' }}</span>
     </button>
     <div v-if="showHelp" id="pwa-install-instructions" class="pwa-install-instructions"
       role="status">
-      <p v-if="appleInstructions">En Safari, toca <strong>Compartir</strong> y luego
-        <strong>Añadir a pantalla de inicio</strong>.</p>
-      <p v-else>En el menú del navegador, selecciona <strong>Instalar aplicación</strong>
-        o <strong>Añadir a pantalla de inicio</strong>.</p>
-      <button type="button" class="pwa-install-dismiss" aria-label="Cerrar instrucciones"
-        @click="instructionsOpen=false">Cerrar</button>
+      <p v-if="appleInstructions">{{ english ? 'In Safari, tap Share, then Add to Home Screen.' : 'En Safari, toca Compartir y luego Añadir a pantalla de inicio.' }}</p>
+      <p v-else>{{ english ? 'In the browser menu, choose Install app or Add to Home Screen.' : 'En el menú del navegador, selecciona Instalar aplicación o Añadir a pantalla de inicio.' }}</p>
+      <button type="button" class="pwa-install-dismiss" :aria-label="english ? 'Close instructions' : 'Cerrar instrucciones'"
+        @click="instructionsOpen=false">{{ english ? 'Close' : 'Cerrar' }}</button>
     </div>
   </div>
 </template>
