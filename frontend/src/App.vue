@@ -7,6 +7,7 @@ import EventEnrollment from './EventEnrollment.vue'
 import PrivacyPolicy from './PrivacyPolicy.vue'
 import SelfRegistration from './SelfRegistration.vue'
 import MemberFinancialPortal from './MemberFinancialPortal.vue'
+import PwaInstall from './PwaInstall.vue'
 import { language, regionalFormats, t } from './i18n.js'
 
 const view = new URLSearchParams(location.search).get('view')
@@ -125,6 +126,8 @@ onMounted(() => {
       </div>
     </div>
   </header>
+
+  <div class="pwa-install-placement page-width"><PwaInstall /></div>
 
   <AccountLink v-if="tokenPurpose" :purpose="tokenPurpose" :admin-url="adminUrl" />
   <AdminAccess v-else-if="isAdmin" ref="adminAccess" :date-time="dateTime" @institution-changed="cargarIglesia"
