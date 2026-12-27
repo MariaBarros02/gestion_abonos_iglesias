@@ -2217,3 +2217,115 @@ body, .workspace-shell { background: var(--page-bg); }
 @media(prefers-reduced-motion:reduce) {
   .member-skeleton-card,.member-skeleton-line { animation:none; }
 }
+
+
+/* PWA install action: optional, touch-friendly, never overlays private content. */
+.pwa-install-placement { display:flex; align-items:center; justify-content:flex-end;
+  margin-block:.45rem .1rem; min-height:0; }
+.pwa-install { position:relative; display:flex; flex-direction:column; align-items:flex-end;
+  max-width:100%; min-width:0; }
+.pwa-install-trigger { display:inline-flex; align-items:center; justify-content:center;
+  gap:.5rem; min-height:44px; padding:.52rem .86rem;
+  border:1px solid var(--brand-primary); border-radius:.7rem;
+  background:var(--surface); color:var(--brand-primary);
+  font-weight:700; font-size:.84rem; cursor:pointer; }
+.pwa-install-trigger:hover { background:var(--brand-soft, #eef2f7); }
+.pwa-install-trigger:focus-visible,.pwa-install-dismiss:focus-visible {
+  outline:3px solid var(--brand-secondary); outline-offset:2px; }
+.pwa-install-instructions { max-width:min(23rem, calc(100vw - 2rem)); padding:.75rem .9rem;
+  border:1px solid var(--line); border-radius:.7rem; background:var(--surface);
+  color:var(--ink, #1e293b); font-size:.85rem; box-shadow:0 7px 24px #102f3b16;
+  margin-top:.4rem; }
+.pwa-install-instructions p { margin:0 0 .55rem; line-height:1.5; }
+.pwa-install-dismiss { background:none; color:var(--brand-primary);
+  text-decoration:underline; font-weight:700; border:0; cursor:pointer; padding:.25rem 0; }
+
+/* Mobile layout for browser and installed standalone display. */
+@media (max-width: 760px) {
+  html, body, #app { min-width:0; }
+  .page-width { width:calc(100% - 1.5rem); max-width:100%; }
+  .site-header .page-width { padding-block:.65rem; gap:.55rem; }
+  .site-header .brand { min-width:0; max-width:100%; overflow-wrap:anywhere; }
+  .site-header .brand img { flex:none; }
+  .site-header .page-width > div:last-child { width:100%; justify-content:space-between;
+    gap:.55rem; min-width:0; }
+  .site-header nav { gap:.45rem .75rem; flex-wrap:wrap; min-width:0; }
+  .site-header nav a { min-height:40px; display:inline-flex; align-items:center; }
+  .site-header select { max-width:110px; }
+  .pwa-install-placement { justify-content:stretch; }
+  .pwa-install { align-items:stretch; width:100%; }
+  .pwa-install-trigger { width:100%; }
+  .pwa-install-instructions { max-width:none; width:100%; }
+  .portal-hero-layout { padding:clamp(1.3rem, 5vw, 2.1rem); }
+  .portal-hero-copy h1 { font-size:clamp(1.9rem,7.5vw,3rem); line-height:1.12; }
+  .portal-hero-copy p { max-width:54ch; }
+  .portal-event-grid { max-width:none; }
+  .portal-card-footer { flex-wrap:wrap; gap:.6rem; }
+  .portal-card-action { min-height:44px; }
+  .portal-essentials,.site-footer-content { min-width:0; }
+  .member-financial { width:calc(100% - 1.5rem); }
+  .member-login { padding:1rem 0 2rem; }
+  .member-login-card { width:100%; max-width:none; padding:1.15rem;
+    border-radius:.85rem; box-shadow:0 5px 20px #102f3b0d; }
+  .member-login-form input,.member-login-form select { min-height:46px; }
+  .member-tabs { width:100%; display:grid; grid-template-columns:repeat(2,minmax(0,1fr));
+    overflow:visible; }
+  .member-financial .member-tabs button { min-width:0; text-align:center; white-space:normal;
+    padding:.7rem .45rem; }
+  .member-financial .member-resume-grid { grid-template-columns:minmax(0,1fr); }
+  .member-financial .member-commitments { grid-template-columns:minmax(0,1fr); }
+  .member-financial .member-kpis { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .member-financial .member-kpis > div { min-width:0; padding:.8rem; min-height:92px; }
+  .member-financial .member-kpis strong { font-size:clamp(.98rem,4vw,1.3rem); }
+  .member-portal-heading { align-items:flex-start; flex-wrap:wrap; gap:.7rem; }
+  .member-portal-identity { min-width:0; flex:1 1 13rem; }
+  .member-portal-identity h1 { overflow-wrap:anywhere; }
+  .member-logout { min-height:44px; }
+  .member-history-panel,.member-financial .member-panel { padding:.9rem; }
+  .member-history-filters { grid-template-columns:repeat(2,minmax(0,1fr)); }
+  .member-history-search { grid-column:1 / -1; }
+  .member-history-filters label { min-width:0; }
+  .member-history-filters input,.member-history-filters select { min-height:44px; font-size:16px; }
+  .member-history-filters .member-filters-reset { grid-column:1 / -1; min-height:44px; }
+  .member-mobile-history,.member-mobile-movement { min-width:0; }
+  .member-mobile-movement-top { flex-wrap:wrap; }
+  .member-mobile-movement-top strong { flex:1 1 8rem; }
+  .member-mobile-movement .member-money { overflow-wrap:anywhere; white-space:normal; text-align:right; }
+  .member-related li { flex-wrap:wrap; }
+  .member-related li span { flex:1 1 100%; }
+  .member-detail { padding:1rem; width:min(100%, 34rem);
+    max-height:calc(100dvh - 1rem); overflow-y:auto; }
+  .member-modal-backdrop { padding:.5rem; }
+  .member-chart-panel .member-monthly-axis { flex-basis:3.65rem; font-size:.7rem; }
+  .member-chart-panel .member-monthly-bars { gap:.25rem; }
+  .data-table-pagination { justify-content:center; min-width:0; }
+  .data-table-pagination-summary { text-align:center; }
+  .data-table-pagination-controls { flex-wrap:wrap; }
+  .data-table-pagination-controls .button { min-height:40px; }
+  .workspace-shell,.workspace-shell--collapsed { min-width:0; }
+  .workspace-content { min-width:0; }
+}
+@media (max-width: 420px) {
+  .page-width,.member-financial { width:calc(100% - 1rem); }
+  .site-header .page-width > div:last-child { flex-wrap:wrap; }
+  .site-header nav { width:100%; }
+  .portal-hero-layout { padding:1.2rem 1rem; }
+  .member-financial .member-kpis { gap:.45rem; }
+  .member-financial .member-kpis > div { padding:.65rem; }
+  .member-financial .member-kpis strong { font-size:.98rem; }
+  .member-portal-heading .member-logout { width:100%; }
+  .member-coverage-layout { gap:.6rem; }
+  .member-history-filters { column-gap:.4rem; }
+  .member-history-filters label { font-size:.72rem; }
+  .member-mobile-movement { padding:.7rem; }
+}
+@media (max-width: 340px) {
+  .member-financial .member-kpis { grid-template-columns:minmax(0,1fr); }
+  .member-history-filters { grid-template-columns:minmax(0,1fr); }
+  .member-history-filters > * { grid-column:1 / -1; }
+}
+@media (display-mode: standalone) {
+  .site-header { padding-top:env(safe-area-inset-top); }
+  .member-financial { padding-bottom:max(1.5rem,env(safe-area-inset-bottom)); }
+  .site-footer { padding-bottom:max(1rem,env(safe-area-inset-bottom)); }
+}
