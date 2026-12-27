@@ -1,15 +1,55 @@
 {
   "id": "/",
-  "name": "Church portal",
-  "short_name": "Church",
+  "name": "Church community portal",
+  "short_name": "My Church",
+  "description": "Community events, registration and personal financial consultations.",
   "lang": "en",
   "start_url": "/?lang=en",
   "scope": "/",
   "display": "standalone",
-  "background_color": "#f8f7f2",
-  "theme_color": "#123a34",
+  "background_color": "#F8FAFC",
+  "theme_color": "#24476B",
+  "orientation": "any",
+  "categories": [
+    "lifestyle",
+    "utilities"
+  ],
   "icons": [
-    {"src": "/icon-192.png", "sizes": "192x192", "type": "image/png"},
-    {"src": "/icon-512.png", "sizes": "512x512", "type": "image/png"}
+    {
+      "src": "/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ],
+  "shortcuts": [
+    {
+      "name": "My contributions",
+      "short_name": "Contributions",
+      "url": "/?view=mis-aportes&lang=en",
+      "icons": [
+        {
+          "src": "/icon-192.png",
+          "sizes": "192x192",
+          "type": "image/png"
+        }
+      ]
+    },
+    {
+      "name": "Registration",
+      "short_name": "Registration",
+      "url": "/?view=registro&lang=en"
+    },
+    {
+      "name": "Community events",
+      "short_name": "Events",
+      "url": "/?lang=en#eventos"
+    }
   ]
 }
