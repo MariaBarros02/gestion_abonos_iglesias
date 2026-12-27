@@ -50,6 +50,9 @@ watchEffect(() => {
   document.documentElement.style.setProperty('--brand-secondary', secondary)
   document.documentElement.style.setProperty('--on-primary', textOn(primary))
   document.documentElement.style.setProperty('--on-secondary', textOn(secondary))
+  document.querySelector('meta[name="theme-color"]')?.setAttribute('content', primary)
+  document.querySelector('link[rel="manifest"]')?.setAttribute('href',
+    language.value === 'en' ? '/manifest-en.webmanifest' : '/manifest.webmanifest')
 })
 
 async function consultar(ruta) {
