@@ -125,10 +125,6 @@ onMounted(() => {
       </div>
     </div>
   </header>
-  <div v-if="isHome" class="pwa-install-placement page-width">
-    <PwaInstall :logo-url="iglesia?.logo_url || '/icon-192.png'" />
-  </div>
-
   <AccountLink v-if="tokenPurpose" :purpose="tokenPurpose" :admin-url="adminUrl" />
   <AdminAccess v-else-if="isAdmin" ref="adminAccess" :date-time="dateTime" @institution-changed="cargarIglesia"
     @session-changed="updateAdminSession" />
@@ -233,7 +229,10 @@ onMounted(() => {
         <img :src="iglesia?.logo_url ? `${iglesia.logo_url}?v=${logoVersion}` : '/icon-192.png'" alt="" width="36" height="36">
         <div><strong>{{ nombre }}</strong><small>{{ t('portal') }}</small></div>
       </div>
-      <a class="site-footer-link" :href="privacyUrl">{{ t('privacy') }}</a>
+      <div class="site-footer-links">
+        <a class="site-footer-link" :href="privacyUrl">{{ t('privacy') }}</a>
+      </div>
+      <PwaInstall v-if="isHome" :logo-url="iglesia?.logo_url || '/icon-192.png'" />
     </div>
   </footer>
 </template>
