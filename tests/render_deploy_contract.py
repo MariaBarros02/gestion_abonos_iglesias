@@ -70,6 +70,17 @@ class RenderDeploymentContract(unittest.TestCase):
         self.assertNotIn("TRUNCATE", runner)
         self.assertNotIn("limpiar_bd.sql", runner)
 
+    def test_migrator_updates_applied_history_within_same_run(self):
+        # Regression: the first deploy previously exited after 20-schema-v1.sql
+        # because the in-memory applied map was not updated until restart.
+        runner = (ROOT / "scripts/render_migrate.py").read_text(encoding="utf-8")
+        self.assertIn("if file.name == BASE[1].name and BASE[0].name not in applied:", runner)
+        self.assertIn("applied[file.name] = digest", runner)
+        self.assertLess(
+            runner.index("applied[file.name] = digest"),
+            runner.index('print(f"Migración aplicada: {file.name}"'),
+        )
+
     def test_same_origin_and_sensitive_cache(self):
         backend = (ROOT / "backend/app/main.py").read_text(encoding="utf-8")
         self.assertIn('os.getenv("DATABASE_URL"', backend)
