@@ -2430,7 +2430,7 @@ body, .workspace-shell { background: var(--page-bg); }
 
 
 /* PWA: única acción persistente integrada en el footer institucional. */
-.site-footer .site-footer-content { display:grid; grid-template-columns:minmax(10rem,1fr) auto minmax(14.5rem,1fr);
+.site-footer .site-footer-content:has(.site-footer-pwa) { display:grid; grid-template-columns:minmax(10rem,1fr) auto minmax(14.5rem,1fr);
   align-items:start; column-gap:clamp(1rem,3vw,2.5rem); row-gap:.8rem; }
 .site-footer .site-footer-brand { align-items:center; padding-top:.3rem; }
 .site-footer .site-footer-links { display:flex; flex-direction:column; gap:.45rem; align-items:flex-start; padding-top:.3rem; }
@@ -2460,12 +2460,12 @@ body, .workspace-shell { background: var(--page-bg); }
   cursor:pointer; color:inherit; min-height:36px; font-weight:700; }
 .site-footer-install-instructions button:focus-visible { outline:2px solid var(--on-primary); outline-offset:2px; }
 @media(max-width:900px) {
-  .site-footer .site-footer-content { grid-template-columns:minmax(0,1fr) auto; }
+  .site-footer .site-footer-content:has(.site-footer-pwa) { grid-template-columns:minmax(0,1fr) auto; }
   .site-footer-pwa { grid-column:1/-1; justify-self:start; max-width:320px; }
 }
 @media(max-width:600px) {
   .site-footer { padding-block:1rem; }
-  .site-footer .site-footer-content { grid-template-columns:minmax(0,1fr); gap:.75rem; }
+  .site-footer .site-footer-content:has(.site-footer-pwa) { grid-template-columns:minmax(0,1fr); gap:.75rem; }
   .site-footer .site-footer-links { padding-top:0; }
   .site-footer-pwa { grid-column:1; max-width:100%; padding-top:.55rem;
     border-top:1px solid color-mix(in srgb,var(--on-primary) 24%,transparent); }
