@@ -58,6 +58,9 @@ async def _conciliacion_periodica(database):
 
 @asynccontextmanager
 async def lifespan(app: FastAPI):
+    # El dominio de Render se conoce al iniciar el contenedor; no incluye secretos.
+    if os.getenv("RENDER_EXTERNAL_HOSTNAME") and not os.getenv("APP_BASE_URL"):
+        os.environ["APP_BASE_URL"] = "https://" + os.environ["RENDER_EXTERNAL_HOSTNAME"]
     app.state.settings = Settings.from_env()
     # Render usa URL interna de PostgreSQL; Docker Compose conserva secretos montados.
     database_url = os.getenv("DATABASE_URL", "").strip()
@@ -168,3 +171,9 @@ def readiness(request: Request) -> ServiceStatus:
     with psycopg.connect(**request.app.state.database) as connection:
         connection.execute("SELECT 1").fetchone()
     return ServiceStatus(status="ready")
+
+# Despliegue Render Free: la UI y la API comparten origen para cookies SameSite
+# y validación anti-CSRF. Se habilita sólo al construir el contenedor especial.
+if os.getenv("RENDER_SERVE_FRONTEND") == "true":
+    from app.render_static import add_static_ui
+    add_static_ui(app, os.getenv("RENDER_STATIC_DIR", "/app/frontend-dist"))
