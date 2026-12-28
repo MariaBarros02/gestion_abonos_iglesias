@@ -2,16 +2,26 @@
 import { computed, onMounted, onUnmounted, ref } from 'vue'
 import { language } from './i18n.js'
 
+defineProps({ logoUrl: { type: String, default: '/icon-192.png' } })
+const PROMOTION_KEY = 'abonos-pwa-promotion-shown'
 const promptEvent = ref(null)
 const instructionsOpen = ref(false)
 const installed = ref(false)
 const supported = ref(false)
 const isAppleMobile = ref(false)
+const promotion = ref(false)
 const canInstall = computed(() => supported.value && !installed.value)
-const appleInstructions = computed(() => isAppleMobile.value)
 const english = computed(() => language.value === 'en')
-const showHelp = computed(() => instructionsOpen.value && canInstall.value)
+let dismissTimer = null
 
+function stopTimer() {
+  if (dismissTimer !== null) clearTimeout(dismissTimer)
+  dismissTimer = null
+}
+function dismiss() {
+  stopTimer()
+  promotion.value = false
+}
 function onBeforeInstallPrompt(event) {
   event.preventDefault()
   promptEvent.value = event
@@ -21,8 +31,14 @@ function onInstalled() {
   installed.value = true
   promptEvent.value = null
   instructionsOpen.value = false
+  dismiss()
+}
+function showInstructions() {
+  instructionsOpen.value = true
 }
 async function install() {
+  if (!canInstall.value) return
+  dismiss()
   if (promptEvent.value) {
     const event = promptEvent.value
     promptEvent.value = null
@@ -33,40 +49,80 @@ async function install() {
         instructionsOpen.value = false
         return
       }
-    } catch { /* El navegador puede rechazar el aviso de instalación. */ }
+    } catch { /* El navegador no admite o rechazó la instalación directa. */ }
   }
-  instructionsOpen.value = true
+  showInstructions()
 }
 onMounted(() => {
-  const standalone = window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true
+  const standalone = window.matchMedia('(display-mode: standalone)').matches ||
+    navigator.standalone === true
   installed.value = standalone
   isAppleMobile.value = /iPad|iPhone|iPod/.test(navigator.userAgent) ||
     (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1)
   supported.value = window.isSecureContext && 'serviceWorker' in navigator && !standalone
   window.addEventListener('beforeinstallprompt', onBeforeInstallPrompt)
   window.addEventListener('appinstalled', onInstalled)
+  if (supported.value) {
+    try {
+      if (window.sessionStorage.getItem(PROMOTION_KEY) !== '1') {
+        window.sessionStorage.setItem(PROMOTION_KEY, '1')
+        promotion.value = true
+      }
+    } catch {
+      // Un navegador con almacenamiento restringido permite cerrar la invitación.
+      promotion.value = true
+    }
+    if (promotion.value) dismissTimer = setTimeout(dismiss, 10000)
+  }
 })
 onUnmounted(() => {
+  stopTimer()
   window.removeEventListener('beforeinstallprompt', onBeforeInstallPrompt)
   window.removeEventListener('appinstalled', onInstalled)
 })
 </script>
 
 <template>
-  <div v-if="canInstall" class="pwa-install">
-    <button class="pwa-install-trigger" type="button" :aria-expanded="showHelp"
-      aria-controls="pwa-install-instructions" @click="install">
-      <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none"
-        stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-        <path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/>
-      </svg>
-      <span>{{ english ? 'Install app' : 'Instalar aplicación' }}</span>
-    </button>
-    <div v-if="showHelp" id="pwa-install-instructions" class="pwa-install-instructions"
-      role="status">
-      <p v-if="appleInstructions">{{ english ? 'In Safari, tap Share, then Add to Home Screen.' : 'En Safari, toca Compartir y luego Añadir a pantalla de inicio.' }}</p>
-      <p v-else>{{ english ? 'In the browser menu, choose Install app or Add to Home Screen.' : 'En el menú del navegador, selecciona Instalar aplicación o Añadir a pantalla de inicio.' }}</p>
-      <button type="button" class="pwa-install-dismiss" :aria-label="english ? 'Close instructions' : 'Cerrar instrucciones'"
+  <div v-if="canInstall" class="pwa-promotion-root">
+    <Transition name="pwa-toast">
+      <aside v-if="promotion" class="pwa-promotion-toast" aria-label="Instalación de aplicación">
+        <button type="button" class="pwa-promotion-close"
+          :aria-label="english ? 'Dismiss app invitation' : 'Cerrar invitación'"
+          @click="dismiss">×</button>
+        <div class="pwa-promotion-identity">
+          <img :src="logoUrl" alt="" width="36" height="36">
+          <div>
+            <strong>{{ english ? 'Download our application' : 'Descarga nuestra aplicación' }}</strong>
+            <p>{{ english ? 'Easily access our church services from your device.' :
+              'Accede fácilmente a los servicios de nuestra iglesia desde tu dispositivo' }}</p>
+          </div>
+        </div>
+        <button class="button button-primary pwa-promotion-download" type="button" @click="install">
+          {{ english ? 'Download application' : 'Descargar aplicación' }}
+        </button>
+      </aside>
+    </Transition>
+
+    <div v-if="!promotion" class="pwa-install">
+      <button class="pwa-install-trigger" type="button" :aria-expanded="instructionsOpen"
+        :aria-controls="instructionsOpen ? 'pwa-install-instructions' : undefined" @click="install">
+        <svg aria-hidden="true" viewBox="0 0 24 24" width="17" height="17" fill="none"
+          stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M12 3v12m-4-4 4 4 4-4M5 17v3h14v-3"/>
+        </svg>
+        <span>{{ english ? 'Install app' : 'Instalar aplicación' }}</span>
+      </button>
+    </div>
+
+    <div v-if="instructionsOpen" id="pwa-install-instructions" class="pwa-install-instructions" role="status">
+      <p v-if="isAppleMobile">{{ english
+        ? 'In Safari, tap Share and then Add to Home Screen.'
+        : 'En Safari, toca Compartir y luego Añadir a pantalla de inicio.' }}</p>
+      <p v-else>{{ english
+        ? 'In the browser menu, choose Install app or Add to Home Screen.'
+        : 'En el menú del navegador, selecciona Instalar aplicación o Añadir a pantalla de inicio.' }}</p>
+      <button type="button" class="pwa-install-dismiss"
+        :aria-label="english ? 'Close instructions' : 'Cerrar instrucciones'"
         @click="instructionsOpen=false">{{ english ? 'Close' : 'Cerrar' }}</button>
     </div>
   </div>
