@@ -1,0 +1,50 @@
+# Prototipo no productivo: un solo dominio para API/PWA y cookies SameSite.
+# No usar Static Site separado: rompe el origen único de /api y cookies.
+services:
+  - type: web
+    name: gestion-abonos-web
+    runtime: docker
+    plan: free
+    region: virginia
+    branch: main
+    dockerfilePath: ./Dockerfile.render
+    dockerContext: .
+    autoDeployTrigger: commit
+    healthCheckPath: /api/ready
+    envVars:
+      - key: DATABASE_URL
+        fromDatabase:
+          name: gestion-abonos-db
+          property: connectionString
+      - key: APP_ENV
+        value: qa
+      - key: APP_TIMEZONE
+        value: America/Bogota
+      - key: EMAIL_PROVIDER
+        value: disabled
+      - key: CAPTCHA_PROVIDER
+        value: cloudflare_turnstile
+      - key: CAPTCHA_ENABLED
+        value: "false"
+      - key: PUBLIC_QUERY_ENABLED
+        value: "false"
+      - key: PUBLIC_QUERY_PRIVACY_APPROVED
+        value: "false"
+      - key: PUBLIC_QUERY_SECURITY_APPROVED
+        value: "false"
+      - key: PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED
+        value: "false"
+      - key: MINOR_AUTHORIZATION_APPROVED
+        value: "false"
+      - key: DATA_RETENTION_POLICY_APPROVED
+        value: "false"
+      - key: DATA_RETENTION_PURGE_ENABLED
+        value: "false"
+databases:
+  - name: gestion-abonos-db
+    plan: free
+    region: virginia
+    databaseName: abonos
+    user: abonos_app
+    postgresMajorVersion: "17"
+    ipAllowList: []
