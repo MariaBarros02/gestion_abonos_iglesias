@@ -53,6 +53,13 @@ def migrate():
                     applied = dict(conn.execute(
                         "SELECT nombre, checksum FROM public.abonos_migracion_render"
                     ).fetchall())
+                    if not applied and conn.execute(
+                        "SELECT to_regnamespace('iglesia')"
+                    ).fetchone()[0] is not None:
+                        raise RuntimeError(
+                            "Existe esquema iglesia sin historial Render: "
+                            "no inicializar sobre una base ya utilizada."
+                        )
                     for file in [*BASE, *MIGRATIONS]:
                         raw = file.read_text(encoding="utf-8")
                         digest = hashlib.sha256(raw.encode("utf-8")).hexdigest()
@@ -60,8 +67,10 @@ def migrate():
                             if applied[file.name] != digest:
                                 raise RuntimeError(f"Migración aplicada cambió: {file.name}")
                             continue
-                        if file in BASE and any(x in applied for x in (BASE[0].name, BASE[1].name)):
-                            raise RuntimeError("Esquema base parcialmente aplicado; requiere revisión manual.")
+                        if file.name == BASE[0].name and BASE[1].name in applied:
+                            raise RuntimeError("El orden de los scripts base está alterado.")
+                        if file.name == BASE[1].name and BASE[0].name not in applied:
+                            raise RuntimeError("Primero debe existir el esquema base.")
                         sql = normalize(raw, file.name)
                         # Multi-statement execution is intentionally unparameterized;
                         # sources are version-controlled SQL bundled at build time.
