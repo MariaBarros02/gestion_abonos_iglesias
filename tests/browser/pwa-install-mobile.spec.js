@@ -71,3 +71,67 @@ test('Portal financiero PWA: formulario compacto sin desplazamiento lateral', as
     )).toBeLessThanOrEqual(1)
   }
 })
+
+
+test('Notificación PWA: desaparece en diez segundos, se muestra una vez por sesión', async ({ page }) => {
+  await page.clock.install()
+  await page.route('**/api/v1/public/iglesia', route => route.fulfill({
+    contentType: 'application/json', body: JSON.stringify({
+      nombre: 'Iglesia QA', moneda: 'COP', horarios: [], correo: null,
+      telefono: null, direccion: null,
+    }),
+  }))
+  await page.route('**/api/v1/public/eventos?**', route => route.fulfill({
+    contentType: 'application/json', body: '{"items":[],"siguiente_offset":null}',
+  }))
+  await page.goto('/')
+  const promotion=page.locator('.pwa-promotion-toast')
+  await expect(promotion).toBeVisible()
+  await page.clock.fastForward(10001)
+  await expect(promotion).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Instalar aplicación'})).toBeVisible()
+  await page.reload()
+  await expect(promotion).toHaveCount(0)
+  await expect(page.getByRole('button',{name:'Descargar aplicación'})).toHaveCount(0)
+})
+
+test('Menú público compartido y promoción exclusiva de Inicio en móviles',async({page})=>{
+  await page.route('**/api/v1/public/iglesia',route=>route.fulfill({
+    contentType:'application/json', body:JSON.stringify({
+      nombre:'Iglesia QA', moneda:'COP', horarios:[], logo_url:null,
+    }),
+  }))
+  await page.route('**/api/v1/public/eventos?**',route=>route.fulfill({
+    contentType:'application/json',body:'{"items":[],"siguiente_offset":null}',
+  }))
+  await page.route('**/api/v1/public/mis-aportes/configuracion',route=>route.fulfill({
+    contentType:'application/json',body:'{"habilitado":false,"tipos_documento":[]}',
+  }))
+  for (const width of [320,375,390,430,768,1024,1440]) {
+    await page.setViewportSize({width,height:840})
+    for (const view of ['','registro','mis-aportes','inscripcion-evento','privacy','admin']) {
+      const url=view ? '/?view='+view : '/'
+      await page.goto(url)
+      const nav=page.getByRole('navigation',{name:'Navegación pública'})
+      if (width<=1040) {
+        await page.getByRole('button',{name:'Abrir menú'}).click()
+        await expect(nav).toBeVisible()
+        await page.getByRole('button',{name:'Cerrar menú'}).click()
+        await expect(nav).toBeHidden()
+        await page.getByRole('button',{name:'Abrir menú'}).click()
+      }
+      await expect(nav.getByRole('link',{name:'Inicio'})).toBeVisible()
+      await expect(nav.getByRole('link',{name:'Eventos'})).toBeVisible()
+      await expect(nav.getByRole('link',{name:'Abonos y aportes'})).toBeVisible()
+      await expect(nav.getByRole('link',{name:'Iniciar sesión'})).toBeVisible()
+      const promo=page.locator('.pwa-promotion-toast')
+      if (view) {
+        await expect(promo).toHaveCount(0)
+        await expect(page.getByRole('button',{name:'Instalar aplicación'})).toHaveCount(0)
+      }
+      const overflow=await page.evaluate(()=>
+        document.documentElement.scrollWidth-document.documentElement.clientWidth)
+      expect(overflow,view+' at '+width+'px').toBeLessThanOrEqual(1)
+    }
+  }
+})
