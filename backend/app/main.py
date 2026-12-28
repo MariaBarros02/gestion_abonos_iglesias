@@ -59,18 +59,28 @@ async def _conciliacion_periodica(database):
 @asynccontextmanager
 async def lifespan(app: FastAPI):
     app.state.settings = Settings.from_env()
-    password = Path(os.environ["DB_PASSWORD_FILE"]).read_text().rstrip("\r\n")
-    if not password:
-        raise RuntimeError("El secreto de PostgreSQL está vacío.")
-    app.state.database = {
-        "host": os.environ["DB_HOST"],
-        "port": int(os.environ["DB_PORT"]),
-        "dbname": os.environ["DB_NAME"],
-        "user": os.environ["DB_USER"],
-        "password": password,
-        "connect_timeout": 2,
-        "options": "-c statement_timeout=1000",
-    }
+    # Render usa URL interna de PostgreSQL; Docker Compose conserva secretos montados.
+    database_url = os.getenv("DATABASE_URL", "").strip()
+    if database_url:
+        if not database_url.startswith(("postgresql://", "postgres://")):
+            raise RuntimeError("DATABASE_URL debe ser una URL de PostgreSQL.")
+        app.state.database = {
+            "conninfo": database_url, "connect_timeout": 5,
+            "options": "-c statement_timeout=3000",
+        }
+    else:
+        password = Path(os.environ["DB_PASSWORD_FILE"]).read_text().rstrip("\r\n")
+        if not password:
+            raise RuntimeError("El secreto de PostgreSQL está vacío.")
+        app.state.database = {
+            "host": os.environ["DB_HOST"],
+            "port": int(os.environ["DB_PORT"]),
+            "dbname": os.environ["DB_NAME"],
+            "user": os.environ["DB_USER"],
+            "password": password,
+            "connect_timeout": 2,
+            "options": "-c statement_timeout=1000",
+        }
     task = asyncio.create_task(_conciliacion_periodica(app.state.database))
     try:
         yield
