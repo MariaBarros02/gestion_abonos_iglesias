@@ -85,11 +85,11 @@ Desde la raíz del repositorio:
 docker build -f Dockerfile.render -t gestion-abonos-render .
 # Debe existir una BD de prueba compatible. NO apuntar a una base con datos reales.
 docker run --rm -p 10000:10000 -e PORT=10000 \
-  -e APP_ENV=qa -e APP_BASE_URL=http://localhost:10000 \
+  -e APP_ENV=development -e APP_BASE_URL=http://localhost:10000 \
   -e DATABASE_URL="$DATABASE_URL" gestion-abonos-render
 ```
 
-**Nota:** `Settings` valida HTTPS en QA. Para probar con localhost HTTP, usa `APP_ENV=development` en la ejecución local de este comando; en Render mantener `qa` y HTTPS. El nombre del host de PostgreSQL debe ser accesible desde la red del contenedor.
+**Nota:** `Settings` valida HTTPS en QA. El comando de prueba utiliza `APP_ENV=development` porque localhost es HTTP; en Render mantener `qa` y HTTPS. El nombre del host de PostgreSQL debe ser accesible desde la red del contenedor.
 
 ## 4. Inicializar la institución y cuentas
 
