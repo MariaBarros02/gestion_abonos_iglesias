@@ -23,8 +23,12 @@ test('PWA: manifiesto instalable, botón de instalación y páginas públicas en
     } else {
       await expect(promotion).toHaveCount(0)
     }
-    const install = page.getByRole('button', { name: 'Instalar aplicación' })
+    const install = page.locator('.site-footer-pwa').getByRole('button', { name: 'Instalar aplicación' })
     await expect(install).toBeVisible()
+    await expect(page.locator('main').getByRole('button', { name: 'Instalar aplicación' })).toHaveCount(0)
+    await expect(page.locator('.public-header').getByRole('button', { name: 'Instalar aplicación' })).toHaveCount(0)
+    await expect(page.locator('.site-footer-pwa')).toContainText('Lleva nuestra iglesia contigo')
+    await expect(page.locator('.site-footer-pwa')).toContainText('Disponible para tu dispositivo')
     await install.click()
     await expect(page.getByText('En el menú del navegador')).toBeVisible()
     const overflow = await page.evaluate(() =>
@@ -89,7 +93,8 @@ test('Notificación PWA: desaparece en diez segundos, se muestra una vez por ses
   await expect(promotion).toBeVisible()
   await page.clock.fastForward(10001)
   await expect(promotion).toHaveCount(0)
-  await expect(page.getByRole('button',{name:'Instalar aplicación'})).toBeVisible()
+  await expect(page.locator('.site-footer-pwa').getByRole('button',{name:'Instalar aplicación'})).toBeVisible()
+  await expect(page.locator('.pwa-install-placement')).toHaveCount(0)
   await page.reload()
   await expect(promotion).toHaveCount(0)
   await expect(page.getByRole('button',{name:'Descargar aplicación'})).toHaveCount(0)
@@ -127,6 +132,7 @@ test('Menú público compartido y promoción exclusiva de Inicio en móviles',as
       const promo=page.locator('.pwa-promotion-toast')
       if (view) {
         await expect(promo).toHaveCount(0)
+        await expect(page.locator('.site-footer-pwa')).toHaveCount(0)
         await expect(page.getByRole('button',{name:'Instalar aplicación'})).toHaveCount(0)
       }
       const overflow=await page.evaluate(()=>
@@ -134,4 +140,29 @@ test('Menú público compartido y promoción exclusiva de Inicio en móviles',as
       expect(overflow,view+' at '+width+'px').toBeLessThanOrEqual(1)
     }
   }
+})
+
+
+test('PWA en footer: el botón y la notificación comparten el aviso nativo de instalación', async ({ page }) => {
+  await page.route('**/api/v1/public/iglesia', route => route.fulfill({
+    contentType:'application/json',body:'{"nombre":"Iglesia QA","moneda":"COP","horarios":[]}',
+  }))
+  await page.route('**/api/v1/public/eventos?**', route => route.fulfill({
+    contentType:'application/json',body:'{"items":[],"siguiente_offset":null}',
+  }))
+  await page.goto('/')
+  await page.locator('.pwa-promotion-close').click()
+  await expect(page.locator('.pwa-promotion-toast')).toHaveCount(0)
+  let prompts = 0
+  await page.exposeFunction('capturePwaPrompt', () => { prompts++ })
+  await page.evaluate(() => {
+    const event = new Event('beforeinstallprompt', {cancelable:true})
+    event.prompt = () => window.capturePwaPrompt()
+    Object.defineProperty(event,'userChoice',{value:Promise.resolve({outcome:'accepted'})})
+    window.dispatchEvent(event)
+  })
+  await page.locator('.site-footer-pwa').getByRole('button', {name:'Instalar aplicación'}).click()
+  await expect.poll(() => prompts).toBe(1)
+  await page.evaluate(() => window.dispatchEvent(new Event('appinstalled')))
+  await expect(page.locator('.site-footer-pwa')).toHaveCount(0)
 })
