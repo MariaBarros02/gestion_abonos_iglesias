@@ -1,0 +1,23 @@
+# Render Free: un solo Web Service Python + Vue/PWA; no Nginx ni Docker Compose.
+FROM node:24-bookworm-slim AS ui
+WORKDIR /frontend
+COPY frontend/package.json frontend/package-lock.json ./
+RUN npm ci --no-audit --no-fund
+COPY frontend/ ./
+RUN npm run build
+
+FROM python:3.12-slim-bookworm
+ENV PYTHONDONTWRITEBYTECODE=1 PYTHONUNBUFFERED=1 \
+    RENDER_SERVE_FRONTEND=true RENDER_STATIC_DIR=/app/frontend-dist
+WORKDIR /app
+COPY backend/requirements.txt ./requirements.txt
+RUN python -m pip install --disable-pip-version-check --no-cache-dir --require-hashes -r requirements.txt
+COPY backend/app ./app
+COPY database/20-schema-v1.sql database/30-public-portal.sql ./database/
+COPY database/migrations/ ./database/migrations/
+COPY scripts/render_migrate.py ./scripts/render_migrate.py
+COPY --from=ui /frontend/dist/ /app/frontend-dist/
+RUN chmod -R a+rX /app && mkdir -p /app/.cache
+USER 10001:10001
+EXPOSE 10000
+CMD ["sh", "-c", "python /app/scripts/render_migrate.py && exec uvicorn app.main:app --host 0.0.0.0 --port ${PORT:-10000} --workers 1 --proxy-headers --forwarded-allow-ips '*'"]
