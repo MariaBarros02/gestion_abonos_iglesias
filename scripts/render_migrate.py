@@ -85,6 +85,10 @@ def migrate():
                         except Exception:
                             conn.execute("ROLLBACK;")
                             raise
+                        # La misma ejecución debe reconocer el DDL base recién confirmado.
+                        # Sin actualizar este mapa, el primer arranque falla después de
+                        # 20-schema-v1.sql y sólo avanza en un segundo intento.
+                        applied[file.name] = digest
                         print(f"Migración aplicada: {file.name}", flush=True)
                 finally:
                     conn.execute("SELECT pg_advisory_unlock(%s)", (LOCK,))
