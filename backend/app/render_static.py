@@ -2,6 +2,7 @@
 from pathlib import Path
 
 from fastapi import FastAPI
+from starlette.exceptions import HTTPException
 from starlette.responses import FileResponse, Response
 from starlette.staticfiles import StaticFiles
 
@@ -19,13 +20,16 @@ class PublicSPA(StaticFiles):
         return FileResponse(self.directory + "/index.html", media_type="text/html")
 
     async def get_response(self, path, scope):
-        response = await super().get_response(path, scope)
-        if response.status_code == 404 and scope["method"] in {"GET", "HEAD"}:
-            route = "/" + path.lstrip("/")
-            # Sólo rutas públicas reales; no convertir ficheros faltantes en HTML.
-            if route in {"/admin", "/activar-cuenta", "/restablecer-contrasena"} or route.startswith("/admin/"):
+        route = "/" + path.lstrip("/")
+        try:
+            return await super().get_response(path, scope)
+        except HTTPException as exc:
+            if exc.status_code == 404 and scope["method"] in {"GET", "HEAD"} and (
+                route in {"/admin", "/activar-cuenta", "/restablecer-contrasena"}
+                or route.startswith("/admin/")
+            ):
                 return await self.lookup_spa(scope)
-        return response
+            raise
 
 
 def add_static_ui(app: FastAPI, directory: str) -> None:
