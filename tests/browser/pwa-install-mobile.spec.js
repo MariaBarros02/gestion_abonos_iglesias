@@ -13,9 +13,18 @@ test('PWA: manifiesto instalable, botón de instalación y páginas públicas en
   for (const width of [320, 390, 430, 768]) {
     await page.setViewportSize({ width, height: 812 })
     await page.goto('/?lang=es')
+    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
+    const promotion = page.locator('.pwa-promotion-toast')
+    if (width === 320) {
+      await expect(promotion).toBeVisible()
+      await expect(promotion.getByRole('button', { name: 'Descargar aplicación' })).toBeVisible()
+      await promotion.getByRole('button', { name: 'Cerrar invitación' }).click()
+      await expect(promotion).toHaveCount(0)
+    } else {
+      await expect(promotion).toHaveCount(0)
+    }
     const install = page.getByRole('button', { name: 'Instalar aplicación' })
     await expect(install).toBeVisible()
-    await expect(page.locator('link[rel="manifest"]')).toHaveAttribute('href', '/manifest.webmanifest')
     await install.click()
     await expect(page.getByText('En el menú del navegador')).toBeVisible()
     const overflow = await page.evaluate(() =>
