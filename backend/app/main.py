@@ -126,6 +126,26 @@ app.include_router(registration_router)
 async def prevent_api_caching(request: Request, call_next):
     response = await call_next(request)
     response.headers["Cache-Control"] = "no-store"
+    if os.getenv("RENDER_SERVE_FRONTEND") == "true":
+        response.headers["Content-Security-Policy"] = (
+            "default-src 'self'; "
+            "script-src 'self' https://challenges.cloudflare.com; "
+            "img-src 'self' data:; "
+            "frame-src https://challenges.cloudflare.com; "
+            "connect-src 'self' https://challenges.cloudflare.com; "
+            "style-src 'self'; base-uri 'self'; object-src 'none'; "
+            "frame-ancestors 'none'; form-action 'self'"
+        )
+        if request.url.path == "/api/docs":
+            response.headers["Content-Security-Policy"] = (
+                "default-src 'self'; script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+                "img-src 'self' data: https://cdn.jsdelivr.net; "
+                "base-uri 'self'; object-src 'none'; frame-ancestors 'none'; form-action 'self'"
+            )
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["X-Frame-Options"] = "DENY"
     if request.url.path.startswith("/api/v1/public/mis-aportes"):
         response.headers["X-Robots-Tag"] = "noindex, nofollow, noarchive"
     return response
