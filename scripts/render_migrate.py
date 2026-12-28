@@ -70,7 +70,7 @@ def migrate():
                         try:
                             conn.execute(
                                 "BEGIN;\n" + sql +
-                                "\nINSERT INTO public.abonos_migracion_render(nombre,checksum) VALUES (" +
+                                "\nRESET search_path;\nINSERT INTO public.abonos_migracion_render(nombre,checksum) VALUES (" +
                                 quoted + "," + checksum + ");\nCOMMIT;"
                             )
                         except Exception:
