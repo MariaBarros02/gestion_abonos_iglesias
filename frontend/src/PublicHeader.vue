@@ -20,7 +20,7 @@ const links = computed(() => [
   { id: 'mis-aportes', title: language.value === 'es' ? 'Abonos y aportes' : 'Payments and contributions',
     href: `/?view=mis-aportes&lang=${language.value}` },
 ])
-const isActive = id => props.activeView === id || (id === 'inicio' && props.activeView === 'eventos')
+const isActive = id => props.activeView === id
 function closeMenu() { menuOpen.value = false }
 function onNavigate(event) {
   // En formularios con datos editados, consultar antes de abandonar la vista.
