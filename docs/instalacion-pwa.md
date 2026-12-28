@@ -26,3 +26,13 @@ La PWA **se instala desde el navegador** y utiliza el mismo proyecto Vue/FastAPI
 - Verificar móvil Android, Safari iOS, escritorio, rotación, navegación por teclado y el comportamiento de instalación.
 - Confirmar que la instalación de PWA funciona sobre HTTPS real: esto no se demuestra sólo con una compilación o pruebas simuladas.
 
+
+## Promoción y navegación pública (actualización)
+
+- La invitación **Descarga nuestra aplicación** se presenta únicamente en la página de Inicio, como aviso flotante. Incluye el logo institucional, una explicación breve, un botón de instalación y cierre manual.
+- El aviso se retira automáticamente tras **10 segundos**. Se registra una marca en `sessionStorage` para no repetirlo durante la sesión de navegación. Al cerrarlo, aparece exclusivamente en Inicio el botón discreto **Instalar aplicación**.
+- Cuando la PWA ya está instalada y el navegador puede detectarlo, no se muestra la invitación. La instalación sólo se invoca tras un clic explícito; iOS utiliza instrucciones manuales.
+- El encabezado `PublicHeader.vue` se comparte entre Inicio, Eventos, autorregistro, inscripciones, consulta personal, privacidad y pantalla de inicio de sesión. La administración autenticada conserva su navegación propia.
+- El menú móvil usa un control hamburguesa con `aria-expanded` y se cierra al seleccionar una entrada. La navegación de formularios con cambios advierte antes de descartar información sin guardar.
+- No se cambia el servicio de consulta financiera ni las restricciones de caché: el estado personal permanece únicamente en memoria y no funciona offline.
+- Pruebas de interfaz incluidas en `tests/browser/pwa-install-mobile.spec.js`: oferta una vez por sesión, cierre de 10 segundos, exclusividad en Inicio, menú móvil y revisión de ancho de página a 320, 375, 390, 430, 768, 1024 y 1440 px.
