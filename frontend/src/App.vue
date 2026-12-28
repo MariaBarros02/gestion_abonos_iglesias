@@ -8,6 +8,7 @@ import PrivacyPolicy from './PrivacyPolicy.vue'
 import SelfRegistration from './SelfRegistration.vue'
 import MemberFinancialPortal from './MemberFinancialPortal.vue'
 import PwaInstall from './PwaInstall.vue'
+import PublicHeader from './PublicHeader.vue'
 import { language, regionalFormats, t } from './i18n.js'
 
 const view = new URLSearchParams(location.search).get('view')
@@ -18,6 +19,8 @@ const isMemberFinancial = view === 'mis-aportes'
 const isEventEnrollment = view === 'inscripcion-evento'
 const tokenPurpose = location.pathname === '/activar-cuenta' ? 'activar'
   : location.pathname === '/restablecer-contrasena' ? 'recuperar' : null
+const isHome = !isAdmin && !isPrivacy && !isRegistration && !isMemberFinancial && !isEventEnrollment && !tokenPurpose
+const activePublicView = isAdmin ? 'admin' : isRegistration ? 'registro' : isMemberFinancial ? 'mis-aportes' : isEventEnrollment ? 'eventos' : isHome ? 'inicio' : view || ''
 const portalUrl = computed(() => `/?lang=${language.value}`)
 const adminUrl = computed(() => `/admin?lang=${language.value}`)
 const privacyUrl = computed(() => `/?view=privacy&lang=${language.value}`)
@@ -104,24 +107,17 @@ onMounted(() => {
 <template>
   <div id="notice-layer" class="notice-layer"></div>
   <a class="skip-link" href="#contenido">{{ t('skip') }}</a>
-  <header v-if="!isMemberFinancial" class="site-header">
-    <div class="page-width flex flex-wrap items-center justify-between gap-x-8 gap-y-4 py-4">
+  <PublicHeader v-if="!isAdmin || !adminSession" :iglesia="iglesia"
+    :logo-version="logoVersion" :active-view="activePublicView" :portal-url="portalUrl"
+    :admin-url="adminUrl" />
+  <header v-else class="site-header">
+    <div class="page-width flex flex-wrap items-center justify-between gap-x-6 gap-y-3 py-3">
       <a class="brand" :href="portalUrl">
         <img :src="iglesia?.logo_url ? `${iglesia.logo_url}?v=${logoVersion}` : '/icon-192.png'" alt="" width="36" height="36">
         <span>{{ nombre }}</span>
       </a>
-      <div class="flex flex-wrap items-center gap-x-6 gap-y-3">
-        <nav :aria-label="t('navigation')" class="flex flex-wrap gap-x-5 gap-y-2">
-          <template v-if="!isAdmin && !isPrivacy && !isRegistration && !isMemberFinancial && !isEventEnrollment && !tokenPurpose">
-            <a href="#eventos">{{ t('eventsNav') }}</a>
-            <a href="#contacto">{{ t('contact') }}</a>
-            <a :href="`/?view=registro&lang=${language}`">{{ t('selfRegistration') }}</a>
-            <a :href="`/?view=mis-aportes&lang=${language}`">Consultar mis aportes</a>
-          </template>
-          <a v-else :href="portalUrl">{{ t('publicPortal') }}</a>
-        </nav>
-        <button v-if="isAdmin && adminSession" type="button" class="header-access" @click="adminAccess?.signOut()">{{ t('logout') }}</button>
-        <a v-else class="header-access" :href="adminUrl">{{ t('login') }}</a>
+      <div class="flex flex-wrap items-center gap-3">
+        <button type="button" class="header-access" @click="adminAccess?.signOut()">{{ t('logout') }}</button>
         <select v-model="language" class="language-select" :aria-label="t('language')">
           <option value="es" lang="es">Español</option>
           <option value="en" lang="en">English</option>
@@ -129,8 +125,9 @@ onMounted(() => {
       </div>
     </div>
   </header>
-
-  <div class="pwa-install-placement page-width"><PwaInstall /></div>
+  <div v-if="isHome" class="pwa-install-placement page-width">
+    <PwaInstall :logo-url="iglesia?.logo_url || '/icon-192.png'" />
+  </div>
 
   <AccountLink v-if="tokenPurpose" :purpose="tokenPurpose" :admin-url="adminUrl" />
   <AdminAccess v-else-if="isAdmin" ref="adminAccess" :date-time="dateTime" @institution-changed="cargarIglesia"
