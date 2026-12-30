@@ -12,6 +12,7 @@ const busy = ref(false)
 const notice = ref('')
 const events = ref([])
 const minorCodes = ref([])
+const minorOffset = ref(0)
 const minorTypes = ref([])
 const minorDraft = reactive({ tipo_documento_id:'', documento:'' })
 const purpose = ref('registro')
@@ -64,9 +65,13 @@ async function request(url, method = 'GET', data) {
   return response.json()
 }
 
-async function loadMinorCodes() {
-  const page = await request(endpoint + '/menores')
-  minorCodes.value = page.items.map(item => ({ ...item, minor:true, limite:1, evento:'Consulta de abonos de menor' }))
+async function loadMinorCodes(reset=true) {
+  const page = await request(endpoint + '/menores?offset=' + (reset ? 0 : minorOffset.value))
+  const items = page.items.map(item => ({
+    ...item,minor:true,limite:1,evento:'Consulta de abonos de menor',
+  }))
+  minorCodes.value = reset ? items : [...minorCodes.value,...items]
+  minorOffset.value = page.siguiente_offset
 }
 async function load(reset = false) {
   const page = await request(`${endpoint}?offset=${reset ? 0 : offset.value}`)
@@ -334,6 +339,9 @@ onMounted(() => run(async () => {
           </li>
         </ul>
       </div>
+      <button v-if="minorCodes.length && minorOffset !== null" type="button"
+        class="button button-secondary codes-more" :disabled="busy"
+        @click="run(()=>loadMinorCodes(false))">Cargar más códigos de menores</button>
       <p v-if="!busy && !items.length && !minorCodes.length" class="codes-empty">{{ t('uiCodesEmpty') }}</p>
       <ul v-if="items.length" class="codes-cards">
         <li v-for="item in items" :key="item.id" class="codes-card">
