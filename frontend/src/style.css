@@ -2474,3 +2474,22 @@ body, .workspace-shell { background: var(--page-bg); }
   .site-footer-install-phone { width:21px; height:21px; }
   .site-footer-install-download { width:16px; height:16px; }
 }
+
+
+/* Consulta financiera de menores: opción compacta dentro de Códigos. */
+.codes-minor-list { margin-top:1.2rem; padding-top:1rem;
+  border-top:1px solid var(--line,#dbe3eb); min-width:0; }
+.codes-minor-list h5 { margin:0 0 .35rem; font-size:1rem;
+  color:var(--ink,#1e293b); }
+.codes-minor-list > .codes-muted { margin:0 0 .8rem; max-width:75ch;
+  font-size:.82rem; }
+.codes-minor-list .codes-cards { margin:0; padding:0; }
+.codes-create-form .codes-fieldset > .codes-muted { margin:.25rem 0 .8rem;
+  font-size:.82rem; max-width:72ch; }
+.member-login-form label .member-financial-muted { font-weight:400;
+  font-size:.75rem; }
+@media(max-width:600px) {
+  .codes-minor-list { margin-top:.85rem; padding-top:.8rem; }
+  .codes-minor-list .codes-card { min-width:0; }
+  .codes-create-form .codes-fields-grid { min-width:0; }
+}
