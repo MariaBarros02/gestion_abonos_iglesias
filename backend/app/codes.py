@@ -40,6 +40,24 @@ class Code(NewCode):
     enlace: str | None = None
 
 
+class MinorFinancialCodeRequest(BaseModel):
+    tipo_documento_id: int = Field(gt=0)
+    documento: str = Field(min_length=1, max_length=80)
+    inicio: AwareDatetime
+    fin: AwareDatetime
+
+
+class MinorFinancialCode(BaseModel):
+    id: int
+    integrante_id: int
+    nombre: str
+    documento: str
+    inicio: AwareDatetime
+    fin: AwareDatetime
+    usos: int
+    revocado: AwareDatetime | None
+
+
 class Revocation(BaseModel):
     motivo: Annotated[str, StringConstraints(strip_whitespace=True, min_length=1, max_length=1000)]
 
@@ -101,3 +119,57 @@ def revoke_code(code_id: Annotated[int, Path(gt=0, le=2**63 - 1)], data: Revocat
         ).fetchone()[0]
         if result != "ok":
             raise HTTPException(403 if result == "denegado" else 404, detail=result)
+
+
+@router.get("/menores", response_model=Pagina[MinorFinancialCode])
+def minor_financial_codes(request: Request, limite: Limite = 20, offset: Offset = 0):
+    session = require_roles(request, "pastoral")
+    with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
+        rows = connection.execute(
+            "SELECT * FROM acceso.listar_codigos_consulta_menor(%s,%s,%s)",
+            (session.huella, limite + 1, offset),
+        ).fetchall()
+    return paginate(rows, limite, offset)
+
+
+@router.post("/menores", status_code=201)
+def add_minor_financial_code(data: MinorFinancialCodeRequest, request: Request):
+    require_same_origin(request)
+    session = require_roles(request, "pastoral")
+    # Los códigos de menores son aleatorios, de 24 caracteres y un solo uso.
+    # Nunca permitir códigos de 6 caracteres ni reutilizar códigos de eventos.
+    token = "".join(secrets.choice(CODE_ALPHABET) for _ in range(24))
+    fingerprint = hashlib.sha256(token.encode()).hexdigest()
+    with psycopg.connect(**request.app.state.database) as connection:
+        code_id = connection.execute(
+            "SELECT acceso.crear_codigo_consulta_menor(%s,%s,%s,%s,%s,%s,%s)",
+            (session.huella, data.tipo_documento_id, data.documento,
+             fingerprint, data.inicio, data.fin, request.app.state.settings.minor_age),
+        ).fetchone()[0]
+        if code_id is None:
+            raise HTTPException(403, detail="rol_no_permitido")
+        if code_id == -1:
+            raise HTTPException(422, detail="codigo_o_fechas_invalidas")
+        if code_id == -2:
+            raise HTTPException(422, detail="menor_sin_autorizacion_vigente")
+    # Mostrar el secreto solo en la respuesta inicial, no en listados posteriores.
+    return {"id": code_id, "codigo": token}
+
+
+@router.patch("/menores/{code_id}/revocacion", status_code=204)
+def revoke_minor_financial_code(
+    code_id: Annotated[int, Path(gt=0, le=2**63 - 1)],
+    data: Revocation, request: Request,
+):
+    require_same_origin(request)
+    session = require_roles(request, "pastoral")
+    with psycopg.connect(**request.app.state.database) as connection:
+        result = connection.execute(
+            "SELECT acceso.revocar_codigo_consulta_menor(%s,%s,%s)",
+            (session.huella, code_id, data.motivo),
+        ).fetchone()[0]
+    if result != "ok":
+        raise HTTPException(
+            403 if result == "denegado" else 422 if result == "invalidos" else 404,
+            detail=result,
+        )
