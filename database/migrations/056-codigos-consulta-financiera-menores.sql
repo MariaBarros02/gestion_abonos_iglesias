@@ -41,11 +41,13 @@ RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalo
        JOIN iglesia.validacion_menor v ON v.consentimiento_id=c.id
        WHERE c.integrante_id=i.id AND c.estado='aceptado'
          AND c.representante_documento IS NOT NULL
+         AND c.id=(SELECT c2.id FROM iglesia.consentimiento c2
+                   WHERE c2.integrante_id=i.id ORDER BY c2.fecha DESC,c2.id DESC LIMIT 1)
+         AND v.id=(SELECT v2.id FROM iglesia.validacion_menor v2
+                   WHERE v2.consentimiento_id=c.id ORDER BY v2.fecha DESC,v2.id DESC LIMIT 1)
          AND v.resultado='aprobado'
          AND coalesce(v.comprobada_representacion,false)
          AND coalesce(v.comprobada_autorizacion,false)
-         AND c.id=(SELECT c2.id FROM iglesia.consentimiento c2
-                   WHERE c2.integrante_id=i.id ORDER BY c2.fecha DESC,c2.id DESC LIMIT 1)
      )
  )
 $$;
