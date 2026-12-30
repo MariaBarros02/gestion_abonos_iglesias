@@ -22,6 +22,8 @@ class Identity(BaseModel):
     tipo_documento_id: int = Field(gt=0)
     documento: str = Field(min_length=1, max_length=80)
     captcha: SecretStr = Field(min_length=1, max_length=2048)
+    codigo_menor: SecretStr | None = Field(default=None, min_length=24, max_length=24,
+                                          pattern=r"^[A-Z0-9]{24}$")
 
 
 def enabled(request: Request):
@@ -81,8 +83,13 @@ def identify(data: Identity, request: Request, response: Response):
     token = secrets.token_urlsafe(32)
     hash_ = hashlib.sha256(token.encode()).hexdigest()
     with psycopg.connect(**request.app.state.database) as conn:
-        ok = conn.execute("SELECT acceso.abrir_consulta_integrante(%s,%s,%s,%s)",
-            (hash_, data.tipo_documento_id, data.documento, settings.minor_age)).fetchone()[0]
+        if data.codigo_menor is not None:
+            code_hash = hashlib.sha256(data.codigo_menor.get_secret_value().encode()).hexdigest()
+            ok = conn.execute("SELECT acceso.abrir_consulta_menor(%s,%s,%s,%s,%s)",
+                (hash_, data.tipo_documento_id, data.documento, code_hash, settings.minor_age)).fetchone()[0]
+        else:
+            ok = conn.execute("SELECT acceso.abrir_consulta_integrante(%s,%s,%s,%s)",
+                (hash_, data.tipo_documento_id, data.documento, settings.minor_age)).fetchone()[0]
     if not ok:
         raise HTTPException(401, detail=ERROR_IDENTIDAD)
     response.set_cookie(COOKIE,token,httponly=True,
