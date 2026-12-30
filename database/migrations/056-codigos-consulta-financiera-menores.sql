@@ -24,7 +24,7 @@ CREATE TABLE iglesia.sesion_codigo_menor (
 CREATE INDEX sesion_codigo_menor_codigo ON iglesia.sesion_codigo_menor(codigo_id);
 
 CREATE OR REPLACE FUNCTION acceso.menor_elegible_consulta(p_integrante bigint,p_edad integer)
-RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $
+RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
  SELECT EXISTS (
    SELECT 1 FROM iglesia.persona p
    JOIN iglesia.integrante i ON i.id=p.id
