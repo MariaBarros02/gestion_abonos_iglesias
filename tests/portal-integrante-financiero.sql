@@ -50,6 +50,40 @@ BEGIN
     RAISE EXCEPTION 'Menor recibió sesión'; END IF;
   IF acceso.abrir_consulta_integrante(repeat('x',64),documento_tipo,'no-existe',18) THEN
     RAISE EXCEPTION 'Documento inexistente recibió sesión'; END IF;
+  -- La consulta de menor requiere código entregado por Pastoral y autorización
+  -- de representación aprobada en el consentimiento vigente.
+  IF acceso.abrir_consulta_menor(repeat('d',64),documento_tipo,
+    'qa-portal-menor',repeat('e',64),18) THEN
+    RAISE EXCEPTION 'Menor consultó sin código emitido'; END IF;
+  UPDATE iglesia.consentimiento SET representante_nombre='Representante QA',
+    representante_documento='documento-representante-qa',
+    representante_relacion='madre'
+  WHERE integrante_id=menor;
+  INSERT INTO iglesia.validacion_menor(consentimiento_id,responsable_id,resultado,evidencia,
+    comprobada_representacion,comprobada_autorizacion)
+    SELECT c.id,pastor_id,'aprobado','Evidencia QA',true,true
+    FROM iglesia.consentimiento c WHERE c.integrante_id=menor;
+  INSERT INTO iglesia.codigo_consulta_menor(integrante_id,hash_codigo,inicio,fin,creador_id)
+    VALUES(menor,repeat('e',64),clock_timestamp()-interval '1 minute',
+      clock_timestamp()+interval '30 minutes',pastor_id);
+  IF acceso.abrir_consulta_menor(repeat('d',64),documento_tipo,
+    'qa-portal-tercero',repeat('e',64),18) THEN
+    RAISE EXCEPTION 'Código de menor utilizado para consultar a tercero'; END IF;
+  IF NOT acceso.abrir_consulta_menor(repeat('d',64),documento_tipo,
+    'qa-portal-menor',repeat('e',64),18) THEN
+    RAISE EXCEPTION 'Menor autorizado no abrió su sesión con código'; END IF;
+  IF acceso.integrante_de_consulta(repeat('d',64),false)<>menor THEN
+    RAISE EXCEPTION 'Sesión menor enlazada a identidad incorrecta'; END IF;
+  IF acceso.abrir_consulta_menor(repeat('f',64),documento_tipo,
+    'qa-portal-menor',repeat('e',64),18) THEN
+    RAISE EXCEPTION 'Se reutilizó código de un solo uso'; END IF;
+  UPDATE iglesia.codigo_consulta_menor SET revocado=clock_timestamp()
+    WHERE hash_codigo=repeat('e',64);
+  BEGIN
+    PERFORM acceso.integrante_de_consulta(repeat('d',64),false);
+    RAISE EXCEPTION 'Sesión de menor siguió vigente con código revocado';
+  EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- La consulta de adultos no necesita el código del menor.
   IF NOT acceso.abrir_consulta_integrante(hash_r,documento_tipo,'qa-portal-retirado',18) THEN
     RAISE EXCEPTION 'Integrante retirado no puede consultar su historial'; END IF;
   IF NOT acceso.abrir_consulta_integrante(hash_b,documento_tipo,'qa-portal-tercero',18) THEN
