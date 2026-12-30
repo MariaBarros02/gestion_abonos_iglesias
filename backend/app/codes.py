@@ -41,10 +41,9 @@ class Code(NewCode):
 
 
 class MinorFinancialCodeRequest(BaseModel):
-    tipo_documento_id: int = Field(gt=0)
-    documento: str = Field(min_length=1, max_length=80)
     inicio: AwareDatetime
     fin: AwareDatetime
+    limite: int = Field(default=200, ge=1, le=200)
 
 
 class MinorFinancialCode(BaseModel):
@@ -145,22 +144,19 @@ def minor_financial_codes(request: Request, limite: Limite = 20, offset: Offset 
 def add_minor_financial_code(data: MinorFinancialCodeRequest, request: Request):
     require_same_origin(request)
     session = require_roles(request, "pastoral")
-    # Los códigos de menores son aleatorios, de 24 caracteres y un solo uso.
-    # Nunca permitir códigos de 6 caracteres ni reutilizar códigos de eventos.
+    # Código general de 24 caracteres, limitado por usos y duración.
+    # Nunca reutilizar los códigos breves de inscripción/autorregistro.
     token = "".join(secrets.choice(CODE_ALPHABET) for _ in range(24))
     fingerprint = hashlib.sha256(token.encode()).hexdigest()
     with psycopg.connect(**request.app.state.database) as connection:
         code_id = connection.execute(
-            "SELECT acceso.crear_codigo_consulta_menor(%s,%s,%s,%s,%s,%s,%s)",
-            (session.huella, data.tipo_documento_id, data.documento,
-             fingerprint, data.inicio, data.fin, request.app.state.settings.minor_age),
+            "SELECT acceso.crear_codigo_consulta_menor_general(%s,%s,%s,%s,%s)",
+            (session.huella, fingerprint, data.inicio, data.fin, data.limite),
         ).fetchone()[0]
         if code_id is None:
             raise HTTPException(403, detail="rol_no_permitido")
         if code_id == -1:
             raise HTTPException(422, detail="codigo_o_fechas_invalidas")
-        if code_id == -2:
-            raise HTTPException(422, detail="menor_sin_autorizacion_vigente")
     # Mostrar el secreto solo en la respuesta inicial, no en listados posteriores.
     return {"id": code_id, "codigo": token}
 
