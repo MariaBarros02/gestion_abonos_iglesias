@@ -48,7 +48,7 @@ class MinorFinancialCodeRequest(BaseModel):
 
 class MinorFinancialCode(BaseModel):
     id: int
-    integrante_id: int
+    integrante_id: int | None
     nombre: str
     documento: str
     inicio: AwareDatetime
