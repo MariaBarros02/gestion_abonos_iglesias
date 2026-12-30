@@ -16,6 +16,19 @@ const minorOffset = ref(0)
 const minorTypes = ref([])
 const minorDraft = reactive({ tipo_documento_id:'', documento:'' })
 const purpose = ref('registro')
+const destination = ref('registro')
+function changeDestination() {
+  if (destination.value === 'menor') {
+    purpose.value = 'menor'
+    draft.evento_id = ''
+  } else if (destination.value === 'registro') {
+    purpose.value = 'registro'
+    draft.evento_id = ''
+  } else {
+    purpose.value = 'evento'
+    draft.evento_id = Number(destination.value.slice(7))
+  }
+}
 const items = ref([])
 const offset = ref(0)
 const draft = reactive({ evento_id: '', inicio: '', fin: '', limite: '', codigo: '', longitud: DEFAULT_CODE_LENGTH })
@@ -131,6 +144,7 @@ function create() {
       Object.assign(minorDraft, {tipo_documento_id:'', documento:''})
       Object.assign(draft, { evento_id:'', inicio:'', fin:'', limite:'', codigo:'', longitud:DEFAULT_CODE_LENGTH })
       purpose.value = 'registro'
+      destination.value = 'registro'
       await loadMinorCodes()
       await showDetails({ id:created.id, codigo:created.codigo,
         evento:'Consulta de abonos de menor', minor:true })
@@ -142,6 +156,8 @@ function create() {
       evento_id: evento_id || null, codigo: codigo || randomCode(Number(longitud)),
     })
     Object.assign(draft, { evento_id: '', inicio: '', fin: '', limite: '', codigo: '', longitud: DEFAULT_CODE_LENGTH })
+    purpose.value = 'registro'
+    destination.value = 'registro'
     await load(true)
     await showDetails(items.value.find(item => item.id === created.id) || created)
     notice.value = 'saved'
@@ -210,16 +226,12 @@ onMounted(() => run(async () => {
           <div class="codes-subheading"><span>01</span><strong>{{ t('uiCodesPurpose') }}</strong></div>
           <div class="codes-fields-grid">
             <label>{{ t('codePurpose') }}
-              <select v-model="purpose" class="language-select" @change="draft.evento_id=''">
+              <select v-model="destination" class="language-select" @change="changeDestination">
                 <option value="registro">{{ t('selfRegistration') }}</option>
-                <option value="evento">Inscripción a evento</option>
-                <option value="menor">Consulta de abonos de menor</option>
-              </select>
-            </label>
-            <label v-if="purpose==='evento'">Evento
-              <select v-model="draft.evento_id" class="language-select" required>
-                <option value="">Selecciona evento</option>
-                <option v-for="event in events" :key="event.id" :value="event.id">{{ event.nombre }}</option>
+                <option value="menor">Autorización para consultar abonos de menores de edad</option>
+                <optgroup v-if="events.length" :label="t('eventsNav')">
+                  <option v-for="event in events" :key="event.id" :value="'evento:'+event.id">{{ event.nombre }}</option>
+                </optgroup>
               </select>
             </label>
             <label v-if="purpose!=='menor'">{{ t('codeLimit') }}
@@ -329,7 +341,7 @@ onMounted(() => run(async () => {
             <p class="codes-muted">Usos: {{ item.usos }} / 1</p>
             <button v-if="!item.revocado" type="button" class="button button-secondary codes-revoke-button"
               :disabled="busy" @click="revoke = item.id; revokeMinor=true; reason=''">Revocar código</button>
-            <form v-if="revoke === item.id && !revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
+            <form v-if="revoke === item.id && revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
               <label>Motivo de revocación <input v-model.trim="reason" maxlength="1000" required></label>
               <div class="codes-revoke-actions">
                 <button class="button button-primary" type="submit" :disabled="busy">Confirmar revocación</button>
@@ -366,7 +378,7 @@ onMounted(() => run(async () => {
             <button v-if="!item.revocado" type="button" class="button button-secondary codes-revoke-button"
               :disabled="busy" @click="revoke = item.id; revokeMinor=false; reason = ''">{{ t('revokeCode') }}</button>
           </div>
-          <form v-if="revoke === item.id && revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
+          <form v-if="revoke === item.id && !revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
             <label>{{ t('reason') }} <input v-model.trim="reason" maxlength="1000" required></label>
             <div class="codes-revoke-actions">
               <button class="button button-primary" type="submit" :disabled="busy">{{ t('revokeCode') }}</button>
