@@ -38,13 +38,18 @@ class MinorFinancialAccessContract(unittest.TestCase):
                 self.assertIn(expected, sql)
         self.assertTrue(sql.startswith("BEGIN;"))
         self.assertTrue(sql.strip().endswith("COMMIT;"))
+        expiry = (ROOT / "database/migrations/058-caducidad-codigo-menores-configurable.sql").read_text(encoding="utf-8")
+        self.assertIn("p_fin<=clock_timestamp()", expiry)
+        self.assertIn("p_inicio>=p_fin", expiry)
+        self.assertNotIn("interval '24 hours'", expiry)
+        self.assertIn("acceso.crear_codigo_consulta_menor_general", expiry)
 
     def test_shared_code_has_limits_and_minor_scope(self):
         sql = (ROOT / "database/migrations/057-codigo-consulta-menores-general.sql").read_text(encoding="utf-8")
         checks = (
             "CREATE OR REPLACE FUNCTION acceso.crear_codigo_consulta_menor_general",
             "ARRAY['pastoral']",
-            "interval '24 hours'",
+            "p_fin<=clock_timestamp()", 
             "p_limite NOT BETWEEN 1 AND 200",
             "c.usos<c.limite",
             "FOR UPDATE",
