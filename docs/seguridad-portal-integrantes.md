@@ -47,34 +47,37 @@ No se incorporaron contraseñas, MFA ni códigos que alteren las reglas aprobada
 
 ## Códigos de consulta financiera de menores — RF-048/RF-049
 
-La pestaña administrativa **Códigos** incluye la finalidad **Consulta de abonos de menor**.
-Solo Pastoral, con sesión administrativa vigente, puede crear o revocar el código.
-Para crearlo debe seleccionar el tipo de documento del menor, escribir su documento
-registrado y fijar inicio/fin de vigencia; se rechaza si supera siete días.
+La sección **Administración → Códigos** ofrece la finalidad
+**Consulta de abonos de menores (código general)**. Pastoral crea un único código
+aleatorio de 24 caracteres que puede utilizarse con distintos documentos de
+menores elegibles, en lugar de generar un código nuevo para cada menor.
+La consulta pública sigue requiriendo documento, código y CAPTCHA.
 
-Reglas de seguridad:
-- El menor debe tener integrante activo o retirado (no restringido), consentimiento
-  vigente y validación de representación/autorización **aprobada por Pastoral**.
-- Cada código es un secreto aleatorio de 24 caracteres, vinculado a **un menor**
-  y válido **para una sola apertura de sesión**. Se almacena el hash SHA-256;
-  el texto del código solo se muestra al crearlo y no puede recuperarse del listado.
-- En **Abonos y aportes**, el visitante indica tipo/número de documento del menor,
-  código pastoral y CAPTCHA Turnstile. Los adultos continúan sin código.
-- La sesión se guarda en cookie HttpOnly, Secure en HTTPS y SameSite Strict, dura
-  diez minutos de inactividad y queda ligada al código específico.
-- Al caducar o revocarse el código se invalida cualquier sesión derivada.
-  También se comprueba en cada consulta el consentimiento y la aprobación de
-  representación vigentes. No pueden consultarse identificadores de otros menores.
-- El listado de códigos muestra solo el menor de destino, fechas, uso y estado.
-  No se integra con los códigos de evento o autorregistro.
-- No es necesario poner `PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED=true`: esa bandera
-  antigua sigue **prohibiendo el acceso genérico por documento** y debe permanecer
-  en `false`. El acceso delegado utiliza únicamente la función SQL especializada.
-- Se mantiene el control global `PUBLIC_QUERY_ENABLED` y las aprobaciones
-  `PUBLIC_QUERY_PRIVACY_APPROVED` / `PUBLIC_QUERY_SECURITY_APPROVED` en
-  producción. El nuevo tipo de código **no elude** esos requisitos.
-
-Migración: `056-codigos-consulta-financiera-menores.sql`.
-Pruebas SQL: `tests/portal-integrante-financiero.sql` (transaccionales, ROLLBACK).
-Pruebas de navegador: `tests/browser/portal-integrante-financiero.spec.js`.
-Contrato estático: `tests/portal_minor_access_contract.py`.
+- Solo Pastoral puede emitir y revocar códigos. Se guarda exclusivamente el
+  hash SHA-256; el valor visible se devuelve una sola vez al crearlo.
+- Los códigos generales vencen en **máximo 24 horas** y tienen un máximo de
+  **200 aperturas de consulta**. Al alcanzar ese límite o al ser revocados,
+  no permiten abrir nuevas sesiones. La revocación invalida sesiones derivadas.
+- **Solo pueden consultarse menores con consentimiento vigente y la última
+  validación de representación/autorización aprobada por Pastoral**.
+- Cada sesión queda asociada al integrante consultado (no a todos los menores),
+  con cookies HttpOnly/SameSite Strict y un máximo de 10 minutos de inactividad.
+  Los cambios de consentimiento o revocación se comprueban en cada acceso.
+- Los códigos individuales anteriores siguen siendo válidos durante su
+  vigencia original; los nuevos códigos son generales y se emiten sin elegir
+  documento particular.
+- **Riesgo residual:** cualquier persona que obtenga el código general y
+  conozca el documento de un menor autorizado podría consultar información
+  financiera de ese menor. El código compartido no identifica a su portador
+  ni demuestra ser representante legal. Para datos reales recomendamos
+  sustituir este esquema por emisión específica por menor o una identidad
+  delegada verificada. No compartir los códigos de manera pública.
+- No habilitar `PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED`: continúa bloqueando
+  consultas genéricas por documento. Las banderas `PUBLIC_QUERY_ENABLED`,
+  `PUBLIC_QUERY_PRIVACY_APPROVED` y `PUBLIC_QUERY_SECURITY_APPROVED`
+  siguen condicionando la función completa.
+- Las migraciones `056` y `057` se ejecutan en orden. En Docker Compose
+  se reaplican en cada arranque; en Render se registran por checksum.
+- La página de Códigos carga eventos, códigos de inscripción y códigos de
+  menores **de forma independiente**, para que un fallo en una consulta no
+  oculte las otras opciones.
