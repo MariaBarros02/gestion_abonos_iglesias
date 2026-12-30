@@ -55,7 +55,7 @@ La consulta pública sigue requiriendo documento, código y CAPTCHA.
 
 - Solo Pastoral puede emitir y revocar códigos. Se guarda exclusivamente el
   hash SHA-256; el valor visible se devuelve una sola vez al crearlo.
-- Los códigos generales vencen en **máximo 24 horas** y tienen un máximo de
+- Los códigos generales vencen en la **fecha de finalización configurada por Pastoral** y tienen un máximo de
   **200 aperturas de consulta**. Al alcanzar ese límite o al ser revocados,
   no permiten abrir nuevas sesiones. La revocación invalida sesiones derivadas.
 - **Solo pueden consultarse menores con consentimiento vigente y la última
