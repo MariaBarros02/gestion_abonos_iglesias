@@ -3,7 +3,7 @@ SELECT pg_advisory_xact_lock(87102);
 
 -- Código de capacidad limitado a UN menor y UN uso. No se reciclan códigos
 -- generales de inscripción. Solo Pastoral crea y revoca.
-CREATE TABLE iglesia.codigo_consulta_menor (
+CREATE TABLE IF NOT EXISTS iglesia.codigo_consulta_menor (
  id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
  integrante_id bigint NOT NULL REFERENCES iglesia.integrante(id),
  hash_codigo text UNIQUE NOT NULL CHECK(hash_codigo ~ '^[0-9a-f]{64}$'),
@@ -15,13 +15,13 @@ CREATE TABLE iglesia.codigo_consulta_menor (
  creado timestamptz NOT NULL DEFAULT clock_timestamp(),
  CHECK(fin>inicio)
 );
-CREATE INDEX codigo_consulta_menor_integrante ON iglesia.codigo_consulta_menor(integrante_id);
+CREATE INDEX IF NOT EXISTS codigo_consulta_menor_integrante ON iglesia.codigo_consulta_menor(integrante_id);
 
-CREATE TABLE iglesia.sesion_codigo_menor (
+CREATE TABLE IF NOT EXISTS iglesia.sesion_codigo_menor (
  hash_sesion text PRIMARY KEY REFERENCES iglesia.sesion(hash_token),
  codigo_id bigint NOT NULL REFERENCES iglesia.codigo_consulta_menor(id)
 );
-CREATE INDEX sesion_codigo_menor_codigo ON iglesia.sesion_codigo_menor(codigo_id);
+CREATE INDEX IF NOT EXISTS sesion_codigo_menor_codigo ON iglesia.sesion_codigo_menor(codigo_id);
 
 CREATE OR REPLACE FUNCTION acceso.menor_elegible_consulta(p_integrante bigint,p_edad integer)
 RETURNS boolean LANGUAGE sql VOLATILE SECURITY DEFINER SET search_path=pg_catalog AS $$
