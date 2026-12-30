@@ -47,37 +47,37 @@ No se incorporaron contraseñas, MFA ni códigos que alteren las reglas aprobada
 
 ## Códigos de consulta financiera de menores — RF-048/RF-049
 
-La sección **Administración → Códigos** ofrece la finalidad
-**Consulta de abonos de menores (código general)**. Pastoral crea un único código
-aleatorio de 24 caracteres que puede utilizarse con distintos documentos de
-menores elegibles, en lugar de generar un código nuevo para cada menor.
-La consulta pública sigue requiriendo documento, código y CAPTCHA.
+En **Administración → Códigos**, el selector **Destino del código** incluye en
+el mismo control **Autorregistro de integrantes**, todos los eventos disponibles
+y **Consulta de abonos de menores**. La finalidad de menores reutiliza los
+campos estándar: código alfanumérico personalizado de 6 a 32 caracteres o
+generación aleatoria con longitud configurable, fecha inicial, fecha final,
+límite de usos opcional y revocación por Pastoral. No se establece una duración
+ni cantidad de usos fija diferente de las demás finalidades.
 
-- Solo Pastoral puede emitir y revocar códigos. Se guarda exclusivamente el
-  hash SHA-256; el valor visible se devuelve una sola vez al crearlo.
-- Los códigos generales vencen en la **fecha de finalización configurada por Pastoral** y tienen un máximo de
-  **200 aperturas de consulta**. Al alcanzar ese límite o al ser revocados,
-  no permiten abrir nuevas sesiones. La revocación invalida sesiones derivadas.
-- **Solo pueden consultarse menores con consentimiento vigente y la última
-  validación de representación/autorización aprobada por Pastoral**.
-- Cada sesión queda asociada al integrante consultado (no a todos los menores),
-  con cookies HttpOnly/SameSite Strict y un máximo de 10 minutos de inactividad.
-  Los cambios de consentimiento o revocación se comprueban en cada acceso.
-- Los códigos individuales anteriores siguen siendo válidos durante su
-  vigencia original; los nuevos códigos son generales y se emiten sin elegir
-  documento particular.
-- **Riesgo residual:** cualquier persona que obtenga el código general y
-  conozca el documento de un menor autorizado podría consultar información
-  financiera de ese menor. El código compartido no identifica a su portador
-  ni demuestra ser representante legal. Para datos reales recomendamos
-  sustituir este esquema por emisión específica por menor o una identidad
-  delegada verificada. No compartir los códigos de manera pública.
-- No habilitar `PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED`: continúa bloqueando
-  consultas genéricas por documento. Las banderas `PUBLIC_QUERY_ENABLED`,
-  `PUBLIC_QUERY_PRIVACY_APPROVED` y `PUBLIC_QUERY_SECURITY_APPROVED`
-  siguen condicionando la función completa.
-- Las migraciones `056` y `057` se ejecutan en orden. En Docker Compose
-  se reaplican en cada arranque; en Render se registran por checksum.
-- La página de Códigos carga eventos, códigos de inscripción y códigos de
-  menores **de forma independiente**, para que un fallo en una consulta no
-  oculte las otras opciones.
+Pastoral puede emitir un código general que sirve para consultar a diferentes
+menores elegibles. El código no reemplaza el documento ni el CAPTCHA del portal.
+Cada consulta se limita al integrante identificado y exige que ese menor tenga
+el consentimiento vigente y la última validación de autorización aprobada por
+Pastoral. Las sesiones usan cookies HttpOnly/SameSite Strict y duran como máximo
+10 minutos de inactividad. Se revalidan la revocación y la autorización cuando
+se consulta el historial.
+
+Los códigos generales se almacenan con hash y código visible, como los demás
+códigos del módulo: **solo Pastoral puede consultar el código desde la sección
+administrativa**. La tabla no es accesible directamente al rol de la aplicación.
+Los códigos individuales de versiones anteriores conservan sus reglas de uso.
+
+**Riesgo residual importante:** si un tercero conoce el código general y el
+documento de un menor con autorización validada, puede acceder a su historial
+financiero; ni el código ni el CAPTCHA acreditan que sea su representante. No
+usar esta modalidad con datos personales reales hasta contar con controles de
+acceso apropiados y aprobación de privacidad y seguridad. La bandera
+`PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED` permanece deshabilitada: no habilita
+la consulta por documento sin código. Se respetan las aprobaciones globales
+`PUBLIC_QUERY_ENABLED`, `PUBLIC_QUERY_PRIVACY_APPROVED` y
+`PUBLIC_QUERY_SECURITY_APPROVED`.
+
+Las migraciones `056` a `059` se aplican en orden, sin editar las antiguas.
+La carga de eventos, códigos generales y códigos de menores es independiente
+para no ocultar opciones cuando una API falle.
