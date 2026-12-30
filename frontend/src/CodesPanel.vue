@@ -237,7 +237,7 @@ onMounted(() => run(refreshLists))
         </div>
         <div v-if="purpose==='menor'" class="codes-fieldset">
           <div class="codes-subheading"><span>—</span><strong>Consulta de menores autorizados</strong></div>
-          <p class="codes-muted">Un solo código servirá para consultar a los menores que tengan autorización validada por Pastoral. Cada consulta exige el documento del menor y CAPTCHA. El código es aleatorio, tiene 24 caracteres, vence como máximo en 24 horas y permite hasta 200 aperturas de consulta. Guárdalo y compártelo únicamente con personas autorizadas.</p>
+          <p class="codes-muted">Un solo código servirá para consultar a los menores que tengan autorización validada por Pastoral. Cada consulta exige el documento del menor y CAPTCHA. El código es aleatorio, tiene 24 caracteres, vence en la fecha de finalización que configures y permite hasta 200 aperturas de consulta. Guárdalo y compártelo únicamente con personas autorizadas.</p>
         </div>
         <div class="codes-fieldset">
           <div class="codes-subheading"><span>02</span><strong>{{ t('uiCodesValidity') }}</strong></div>
