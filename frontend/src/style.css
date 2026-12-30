@@ -2493,3 +2493,19 @@ body, .workspace-shell { background: var(--page-bg); }
   .codes-minor-list .codes-card { min-width:0; }
   .codes-create-form .codes-fields-grid { min-width:0; }
 }
+
+
+/* Selector de consulta de menor: el código sólo ocupa espacio al activarlo. */
+.member-login-form .member-minor-query-choice {
+  display:flex; flex-direction:row; align-items:center; gap:.65rem;
+  font-weight:600; line-height:1.4; cursor:pointer; min-height:44px;
+}
+.member-login-form .member-minor-query-choice input[type="checkbox"] {
+  appearance:auto; -webkit-appearance:checkbox;
+  flex:none; width:18px; min-width:18px; height:18px; min-height:18px;
+  margin:0; padding:0; accent-color:var(--brand-primary);
+  border-radius:3px; cursor:pointer;
+}
+.member-login-form .member-minor-query-choice input[type="checkbox"]:focus-visible {
+  outline:3px solid var(--brand-secondary); outline-offset:3px;
+}
