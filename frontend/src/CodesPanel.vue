@@ -15,6 +15,19 @@ const minorCodes = ref([])
 const minorOffset = ref(0)
 const loadIssues = ref([])
 const purpose = ref('registro')
+const destination = ref('registro')
+function changeDestination() {
+  if (destination.value === 'menor') {
+    purpose.value = 'menor'
+    draft.evento_id = ''
+  } else if (destination.value === 'registro') {
+    purpose.value = 'registro'
+    draft.evento_id = ''
+  } else {
+    purpose.value = 'evento'
+    draft.evento_id = Number(destination.value.slice(7))
+  }
+}
 const items = ref([])
 const offset = ref(0)
 const draft = reactive({ evento_id: '', inicio: '', fin: '', limite: '', codigo: '', longitud: DEFAULT_CODE_LENGTH })
@@ -67,7 +80,7 @@ async function request(url, method = 'GET', data) {
 async function loadMinorCodes(reset=true) {
   const page = await request(endpoint + '/menores?offset=' + (reset ? 0 : minorOffset.value))
   const items = page.items.map(item => ({
-    ...item,minor:true,limite:item.integrante_id ? 1 : 200,
+    ...item,minor:true,
     evento:'Consulta de abonos de menores',
   }))
   minorCodes.value = reset ? items : [...minorCodes.value,...items]
@@ -125,10 +138,12 @@ function create() {
       const created = await request(endpoint + '/menores', 'POST', {
         inicio: new Date(inicio).toISOString(),
         fin: new Date(fin).toISOString(),
-        limite: 200,
+        limite: limite || null,
+        codigo: codigo || randomCode(Number(longitud)),
       })
       Object.assign(draft, { evento_id:'', inicio:'', fin:'', limite:'', codigo:'', longitud:DEFAULT_CODE_LENGTH })
       purpose.value = 'registro'
+      destination.value = 'registro'
       await loadMinorCodes()
       await showDetails({ id:created.id, codigo:created.codigo,
         evento:'Consulta de abonos de menores', minor:true })
@@ -140,6 +155,8 @@ function create() {
       evento_id: evento_id || null, codigo: codigo || randomCode(Number(longitud)),
     })
     Object.assign(draft, { evento_id: '', inicio: '', fin: '', limite: '', codigo: '', longitud: DEFAULT_CODE_LENGTH })
+    purpose.value = 'registro'
+    destination.value = 'registro'
     await load(true)
     await showDetails(items.value.find(item => item.id === created.id) || created)
     notice.value = 'saved'
@@ -218,26 +235,22 @@ onMounted(() => run(refreshLists))
           <div class="codes-subheading"><span>01</span><strong>{{ t('uiCodesPurpose') }}</strong></div>
           <div class="codes-fields-grid">
             <label>{{ t('codePurpose') }}
-              <select v-model="purpose" class="language-select" @change="draft.evento_id=''">
+              <select v-model="destination" class="language-select" @change="changeDestination">
                 <option value="registro">{{ t('selfRegistration') }}</option>
-                <option value="evento">Inscripción a evento</option>
-                <option value="menor">Consulta de abonos de menores (código general)</option>
+                <option value="menor">Consulta de abonos de menores</option>
+                <optgroup v-if="events.length" label="Eventos">
+                  <option v-for="event in events" :key="event.id" :value="'evento:'+event.id">{{ event.nombre }}</option>
+                </optgroup>
               </select>
             </label>
-            <label v-if="purpose==='evento'">Evento
-              <select v-model="draft.evento_id" class="language-select" required>
-                <option value="">Selecciona evento</option>
-                <option v-for="event in events" :key="event.id" :value="event.id">{{ event.nombre }}</option>
-              </select>
-            </label>
-            <label v-if="purpose!=='menor'">{{ t('codeLimit') }}
+            <label>{{ t('codeLimit') }}
               <input v-model="draft.limite" type="number" min="1" max="2147483647" :placeholder="t('uiCodesUnlimited')">
             </label>
           </div>
         </div>
         <div v-if="purpose==='menor'" class="codes-fieldset">
           <div class="codes-subheading"><span>—</span><strong>Consulta de menores autorizados</strong></div>
-          <p class="codes-muted">Un solo código servirá para consultar a los menores que tengan autorización validada por Pastoral. Cada consulta exige el documento del menor y CAPTCHA. El código es aleatorio, tiene 24 caracteres, vence en la fecha de finalización que configures y permite hasta 200 aperturas de consulta. Guárdalo y compártelo únicamente con personas autorizadas.</p>
+          <p class="codes-muted">El código utiliza las mismas opciones de vigencia, cantidad máxima de usos y generación que los códigos de autorregistro y eventos. Solo podrán consultarse menores con autorización validada por Pastoral. Cada consulta requiere su documento y CAPTCHA.</p>
         </div>
         <div class="codes-fieldset">
           <div class="codes-subheading"><span>02</span><strong>{{ t('uiCodesValidity') }}</strong></div>
@@ -250,7 +263,7 @@ onMounted(() => run(refreshLists))
             </label>
           </div>
         </div>
-        <div v-if="purpose!=='menor'" class="codes-fieldset">
+        <div class="codes-fieldset">
           <div class="codes-subheading"><span>03</span><strong>{{ t('uiCodesIdentifier') }}</strong></div>
           <div class="codes-fields-grid codes-fields-grid--code">
             <div class="code-field">
@@ -270,7 +283,7 @@ onMounted(() => run(refreshLists))
           </div>
         </div>
         <div class="codes-create-footer">
-          <p>{{ purpose==='menor' ? 'El código compartido se muestra una sola vez. Protégelo como una credencial de acceso financiero.' : t('uiCodesAutomatic') }}</p>
+          <p>{{ t('uiCodesAutomatic') }}</p>
           <button class="button button-primary" type="submit" :disabled="busy">＋ {{ t('createCode') }}</button>
         </div>
       </form>
@@ -295,7 +308,7 @@ onMounted(() => run(refreshLists))
               <button class="button button-secondary" type="button" @click="copyValue(generated.enlace)">{{ t('copy') }}</button></div>
             <a :href="generated.enlace" target="_blank" rel="noopener noreferrer">{{ generated.enlace }}</a>
           </div>
-          <p v-else class="codes-muted">{{ t('eventCodeHint') }}</p>
+          <p v-else-if="!generated.minor" class="codes-muted">{{ t('eventCodeHint') }}</p>
         </div>
         <div class="code-qr"><canvas ref="canvas" role="img" :aria-label="t('codeQr')"></canvas><span>{{ t('codeQr') }}</span></div>
       </div>
@@ -322,7 +335,11 @@ onMounted(() => run(refreshLists))
               <div><span>Inicio</span><strong>{{ shortDate(item.inicio) }}</strong></div>
               <div><span>Fin</span><strong>{{ shortDate(item.fin) }}</strong></div>
             </div>
-            <p class="codes-muted">Usos: {{ item.usos }} / {{ item.limite }}</p>
+            <div class="codes-usage">
+              <div><span>{{ t('codeUses') }}</span><strong>{{ item.usos }}{{ item.limite ? ' / ' + item.limite : ' · ∞' }}</strong></div>
+            </div>
+            <button type="button" class="button button-secondary" :disabled="busy"
+              @click="showDetails(item)">◉ {{ t('viewCodeDetails') }}</button>
             <button v-if="!item.revocado" type="button" class="button button-secondary codes-revoke-button"
               :disabled="busy" @click="revoke = item.id; revokeMinor=true; reason=''">Revocar código</button>
             <form v-if="revoke === item.id && revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
