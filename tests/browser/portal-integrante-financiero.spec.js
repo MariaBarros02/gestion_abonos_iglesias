@@ -153,6 +153,9 @@ test('Consulta de menor con código pastoral: transmite el código y conserva CA
   await page.goto('/?view=mis-aportes')
   await page.getByLabel('Tipo de documento').selectOption('1')
   await page.getByLabel('Número de documento').fill('00000123')
+  await expect(page.getByLabel('Código de consulta de menor')).toHaveCount(0)
+  await page.getByLabel('La consulta es para un menor de edad').check()
+  await expect(page.getByLabel('Código de consulta de menor')).toBeVisible()
   await page.getByLabel('Código de consulta de menor').fill('AB12CD34EF56GH78IJ90KL12')
   await page.getByRole('button',{name:'Consultar información'}).click()
   await expect(page.getByRole('heading',{name:'Persona Ejemplo'})).toBeVisible()
@@ -162,4 +165,27 @@ test('Consulta de menor con código pastoral: transmite el código y conserva CA
     captcha:'CAPTCHA-FAKE-ONLY-MOCK',
   })
   await expect(page.getByRole('button',{name:'Abonos y aportes'})).toBeVisible()
+})
+
+test('Campo de código: oculto para adultos y eliminado al cambiar a adulto', async ({page})=>{
+  await setup(page)
+  let payload
+  await page.route('**'+prefix+'/identificar',route=>{
+    payload=route.request().postDataJSON()
+    return route.fulfill({contentType:'application/json',body:'{"autorizado":true}'})
+  })
+  await page.goto('/?view=mis-aportes')
+  const minor = page.getByLabel('La consulta es para un menor de edad')
+  const code = page.getByLabel('Código de consulta de menor')
+  await expect(code).toHaveCount(0)
+  await minor.check()
+  await expect(code).toBeVisible()
+  await code.fill('AB12CD34EF56GH78IJ90KL12')
+  await minor.uncheck()
+  await expect(code).toHaveCount(0)
+  await page.getByLabel('Tipo de documento').selectOption('1')
+  await page.getByLabel('Número de documento').fill('00000123')
+  await page.getByRole('button',{name:'Consultar información'}).click()
+  await expect(page.getByRole('heading',{name:'Persona Ejemplo'})).toBeVisible()
+  expect(payload.codigo_menor).toBeNull()
 })
