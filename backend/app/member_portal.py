@@ -6,7 +6,7 @@ from datetime import date
 
 import psycopg
 from fastapi import APIRouter, HTTPException, Query, Request, Response
-from pydantic import BaseModel, Field, SecretStr
+from pydantic import BaseModel, Field, SecretStr, field_validator
 
 from app.auth import require_same_origin, secure_cookie
 from app.analytics import precise_json, response_json
@@ -22,8 +22,16 @@ class Identity(BaseModel):
     tipo_documento_id: int = Field(gt=0)
     documento: str = Field(min_length=1, max_length=80)
     captcha: SecretStr = Field(min_length=1, max_length=2048)
-    codigo_menor: SecretStr | None = Field(default=None, min_length=6, max_length=32,
-                                          pattern=r"^[A-Z0-9]{6,32}$")
+    codigo_menor: SecretStr | None = None
+
+    @field_validator("codigo_menor")
+    @classmethod
+    def validar_codigo_menor(cls, value: SecretStr | None) -> SecretStr | None:
+        # Los validadores de cadenas de Field(pattern=...) no son compatibles
+        # con SecretStr en Pydantic v2: validar su contenido sin exponerlo.
+        if value is not None and not re.fullmatch(r"[A-Z0-9]{6,32}", value.get_secret_value()):
+            raise ValueError("codigo_menor_invalido")
+        return value
 
 
 def enabled(request: Request):
