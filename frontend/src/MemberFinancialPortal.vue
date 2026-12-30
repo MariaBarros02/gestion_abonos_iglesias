@@ -9,6 +9,7 @@ const API = '/api/v1/public/mis-aportes'
 const page = ref('resumen')
 const config = ref(null)
 const fields = ref({ tipo_documento_id:'', documento:'', codigo_menor:'' })
+const queryingMinor = ref(false)
 const captcha = ref('')
 const captchaElement = ref(null)
 const busy = ref(false)
@@ -103,6 +104,7 @@ function clearSession(reason='') {
   ++requestSequence
   identified.value=false; data.value=null; movements.value={items:[],total:0}
   selection.value=null; detailTransactions.value={items:[],total:0}; fields.value={tipo_documento_id:'',documento:'',codigo_menor:''}
+  queryingMinor.value=false
   page.value='resumen'; captcha.value=''; message.value=reason
   expiryAt.value=0
   void nextTick(initCaptcha)
@@ -149,13 +151,18 @@ async function initial() {
 }
 async function identify() {
   if(busy.value || !captcha.value) return
+  if(queryingMinor.value && !/^[A-Z0-9]{24}$/.test(fields.value.codigo_menor.trim())) {
+    message.value='Ingresa el código de consulta de 24 caracteres entregado por Pastoral.'
+    return
+  }
   busy.value=true;message.value=''
   try {
     const response=await fetch(API+'/identificar',{
       method:'POST',headers:{'Content-Type':'application/json','X-Abonos-Request':'1'},
       credentials:'same-origin',cache:'no-store',
       body:JSON.stringify({...fields.value,tipo_documento_id:Number(fields.value.tipo_documento_id),
-        codigo_menor:fields.value.codigo_menor.trim() || null,captcha:captcha.value}),
+        codigo_menor:queryingMinor.value ? fields.value.codigo_menor.trim() : null,
+        captcha:captcha.value}),
     })
     if(!response.ok){
       message.value=response.status===401 ?
@@ -165,6 +172,7 @@ async function identify() {
     }
     identified.value=true
     fields.value={tipo_documento_id:'',documento:'',codigo_menor:''}
+    queryingMinor.value=false
     expiryAt.value=Date.now()+600000
     page.value='resumen'
     await loadSummary()
@@ -303,8 +311,13 @@ onUnmounted(()=>{
             <input v-model="fields.documento" type="text" required maxlength="80" autocomplete="off"
               placeholder="Escribe el número de documento">
           </label>
-          <label>Código de consulta de menor <span class="member-financial-muted">(solo para menores)</span>
-            <input v-model.trim="fields.codigo_menor" type="text" maxlength="24"
+          <label class="member-minor-query-choice">
+            <input v-model="queryingMinor" type="checkbox"
+              @change="fields.codigo_menor=''">
+            <span>La consulta es para un menor de edad</span>
+          </label>
+          <label v-if="queryingMinor">Código de consulta de menor
+            <input v-model.trim="fields.codigo_menor" type="text" maxlength="24" required
               pattern="[A-Z0-9]{24}" autocapitalize="characters" autocomplete="off"
               placeholder="Código entregado por Pastoral"
               @input="fields.codigo_menor=fields.codigo_menor.toUpperCase()">
@@ -314,7 +327,7 @@ onUnmounted(()=>{
             {{ busy ? 'Consultando…' : 'Consultar información' }}
           </button>
         </form>
-        <p class="member-financial-muted">Para consultar los abonos de un menor, ingresa el código temporal generado por Pastoral. Las consultas de adultos no requieren ese código.</p>
+        <p v-if="queryingMinor" class="member-financial-muted">Para consultar los abonos de un menor, utiliza el código temporal generado por Pastoral.</p>
         <a :href="privacyUrl">Política de privacidad</a>
         <p v-if="iglesia?.correo" class="member-financial-muted">Contacto: {{ iglesia.correo }}</p>
       </div>
