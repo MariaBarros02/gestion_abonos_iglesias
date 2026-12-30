@@ -121,6 +121,15 @@ def revoke_code(code_id: Annotated[int, Path(gt=0, le=2**63 - 1)], data: Revocat
             raise HTTPException(403 if result == "denegado" else 404, detail=result)
 
 
+@router.get("/menores/tipos-documento")
+def minor_financial_document_types(request: Request):
+    require_roles(request, "pastoral")
+    with psycopg.connect(**request.app.state.database, row_factory=dict_row) as conn:
+        return conn.execute(
+            "SELECT id,nombre FROM iglesia.tipo_documento WHERE activo ORDER BY nombre"
+        ).fetchall()
+
+
 @router.get("/menores", response_model=Pagina[MinorFinancialCode])
 def minor_financial_codes(request: Request, limite: Limite = 20, offset: Offset = 0):
     session = require_roles(request, "pastoral")
