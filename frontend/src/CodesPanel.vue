@@ -154,7 +154,10 @@ function revokeCode() {
     revokeMinor.value = false
     reason.value = ''
     await Promise.all([load(true),loadMinorCodes()])
-    if (selectedId === revokedId) await showDetails(items.value.find(item => item.id === selectedId) || generated.value)
+    if (selectedId === revokedId && Boolean(generated.value?.minor) === isMinor)
+      await showDetails(isMinor
+        ? { ...generated.value, revocado:new Date().toISOString() }
+        : items.value.find(item => item.id === selectedId) || generated.value)
     notice.value = 'saved'
   })
 }
