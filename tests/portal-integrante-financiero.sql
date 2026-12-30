@@ -4,8 +4,8 @@ BEGIN;
 DO $$
 DECLARE
   documento_tipo bigint; pastor_persona bigint; pastor_id bigint;
-  adulta bigint; tercero bigint; menor bigint; retirada bigint;
-  categoria bigint; medio bigint; fondo bigint; politica bigint;
+  adulta bigint; tercero bigint; menor bigint; menor_a bigint; menor_b bigint; retirada bigint;
+  categoria bigint; medio bigint; fondo bigint; politica bigint; consentimiento_a bigint; consentimiento_b bigint;
   cuenta bigint; cuenta_tercero bigint; cuenta_menor bigint; hash_a text:=repeat('a',64);
   hash_b text:=repeat('b',64); hash_m text:=repeat('m',64);
   hash_r text:=repeat('r',64); resumen jsonb; page jsonb;
@@ -98,6 +98,44 @@ BEGIN
     PERFORM acceso.integrante_de_consulta(repeat('d',64),false);
     RAISE EXCEPTION 'Sesión de menor siguió vigente con código revocado';
   EXCEPTION WHEN insufficient_privilege THEN NULL; END;
+  -- Código general: un mismo código permite dos menores distintos, manteniendo
+  -- el documento y la validación pastoral propia de cada integrante.
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(documento_tipo,'qa-menor-general-a','Menor','General A',hoy-interval '11 years','NR')
+    RETURNING id INTO menor_a;
+  INSERT INTO iglesia.persona(tipo_documento_id,documento,nombres,apellidos,nacimiento,genero)
+    VALUES(documento_tipo,'qa-menor-general-b','Menor','General B',hoy-interval '13 years','NR')
+    RETURNING id INTO menor_b;
+  INSERT INTO iglesia.integrante(id,estado) VALUES(menor_a,'activo'),(menor_b,'activo');
+  INSERT INTO iglesia.consentimiento(integrante_id,politica_id,estado,medio,
+      representante_nombre,representante_documento,representante_relacion)
+    VALUES(menor_a,politica,'aceptado','qa','Representante A','rep-a','madre')
+    RETURNING id INTO consentimiento_a;
+  INSERT INTO iglesia.consentimiento(integrante_id,politica_id,estado,medio,
+      representante_nombre,representante_documento,representante_relacion)
+    VALUES(menor_b,politica,'aceptado','qa','Representante B','rep-b','padre')
+    RETURNING id INTO consentimiento_b;
+  INSERT INTO iglesia.validacion_menor(consentimiento_id,responsable_id,resultado,evidencia,
+    comprobada_representacion,comprobada_autorizacion)
+    VALUES(consentimiento_a,pastor_id,'aprobado','Validación QA A',true,true),
+          (consentimiento_b,pastor_id,'aprobado','Validación QA B',true,true);
+  INSERT INTO iglesia.codigo_consulta_menor(
+      integrante_id,hash_codigo,codigo_visible,inicio,fin,creador_id,alcance,limite)
+    VALUES(NULL,repeat('4',64),'ABC123',
+      clock_timestamp()-interval '1 minute',clock_timestamp()+interval '2 days',
+      pastor_id,'general',2);
+  IF NOT acceso.abrir_consulta_menor(repeat('5',64),documento_tipo,
+    'qa-menor-general-a',repeat('4',64),18) THEN
+    RAISE EXCEPTION 'Código general no abrió consulta del primer menor'; END IF;
+  IF NOT acceso.abrir_consulta_menor(repeat('6',64),documento_tipo,
+    'qa-menor-general-b',repeat('4',64),18) THEN
+    RAISE EXCEPTION 'Código general no abrió consulta del segundo menor'; END IF;
+  IF acceso.integrante_de_consulta(repeat('5',64),false)<>menor_a
+     OR acceso.integrante_de_consulta(repeat('6',64),false)<>menor_b THEN
+    RAISE EXCEPTION 'Sesiones generales mezclan menores'; END IF;
+  IF acceso.abrir_consulta_menor(repeat('7',64),documento_tipo,
+    'qa-menor-general-b',repeat('4',64),18) THEN
+    RAISE EXCEPTION 'Se sobrepasó el límite del código general'; END IF;
   -- La consulta de adultos no necesita el código del menor.
   IF NOT acceso.abrir_consulta_integrante(hash_r,documento_tipo,'qa-portal-retirado',18) THEN
     RAISE EXCEPTION 'Integrante retirado no puede consultar su historial'; END IF;
