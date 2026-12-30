@@ -43,3 +43,38 @@ No se incorporaron contraseñas, MFA ni códigos que alteren las reglas aprobada
 - Anulaciones, devoluciones, correcciones y ambos lados de traslados conservan sus tipos de movimiento reales. El historial no alimenta los agregados financieros: estos siguen viniendo del resumen contable vigente y nunca se recalculan a partir de la página visible.
 - Se conservan las rutas anteriores para no romper integraciones existentes. La habilitación de producción continúa condicionada a las aprobaciones y evaluaciones de seguridad y privacidad.
 - Pruebas: `tests/portal-integrante-financiero.sql`, `tests/portal-integrante-activo-http.py` y `tests/browser/portal-integrante-financiero.spec.js`. Las comprobaciones estáticas no sustituyen una ejecución real de PostgreSQL, Docker y navegador.
+
+
+## Códigos de consulta financiera de menores — RF-048/RF-049
+
+La pestaña administrativa **Códigos** incluye la finalidad **Consulta de abonos de menor**.
+Solo Pastoral, con sesión administrativa vigente, puede crear o revocar el código.
+Para crearlo debe seleccionar el tipo de documento del menor, escribir su documento
+registrado y fijar inicio/fin de vigencia; se rechaza si supera siete días.
+
+Reglas de seguridad:
+- El menor debe tener integrante activo o retirado (no restringido), consentimiento
+  vigente y validación de representación/autorización **aprobada por Pastoral**.
+- Cada código es un secreto aleatorio de 24 caracteres, vinculado a **un menor**
+  y válido **para una sola apertura de sesión**. Se almacena el hash SHA-256;
+  el texto del código solo se muestra al crearlo y no puede recuperarse del listado.
+- En **Abonos y aportes**, el visitante indica tipo/número de documento del menor,
+  código pastoral y CAPTCHA Turnstile. Los adultos continúan sin código.
+- La sesión se guarda en cookie HttpOnly, Secure en HTTPS y SameSite Strict, dura
+  diez minutos de inactividad y queda ligada al código específico.
+- Al caducar o revocarse el código se invalida cualquier sesión derivada.
+  También se comprueba en cada consulta el consentimiento y la aprobación de
+  representación vigentes. No pueden consultarse identificadores de otros menores.
+- El listado de códigos muestra solo el menor de destino, fechas, uso y estado.
+  No se integra con los códigos de evento o autorregistro.
+- No es necesario poner `PUBLIC_MINOR_FINANCIAL_QUERY_ENABLED=true`: esa bandera
+  antigua sigue **prohibiendo el acceso genérico por documento** y debe permanecer
+  en `false`. El acceso delegado utiliza únicamente la función SQL especializada.
+- Se mantiene el control global `PUBLIC_QUERY_ENABLED` y las aprobaciones
+  `PUBLIC_QUERY_PRIVACY_APPROVED` / `PUBLIC_QUERY_SECURITY_APPROVED` en
+  producción. El nuevo tipo de código **no elude** esos requisitos.
+
+Migración: `056-codigos-consulta-financiera-menores.sql`.
+Pruebas SQL: `tests/portal-integrante-financiero.sql` (transaccionales, ROLLBACK).
+Pruebas de navegador: `tests/browser/portal-integrante-financiero.spec.js`.
+Contrato estático: `tests/portal_minor_access_contract.py`.
