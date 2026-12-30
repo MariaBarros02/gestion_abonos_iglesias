@@ -50,7 +50,11 @@ assert request(guest,'/sesion')[0]==401
 assert request(guest,'/resumen')[0]==401
 assert request(guest,'/movimientos?seccion=abonos')[0]==401
 assert request(guest,'/compromisos/1/movimientos')[0]==401
-assert login(minor,'00000789',doc_type)[0]==401,'Menor no debe acceder'
+assert login(minor,'00000789',doc_type)[0]==401,'Menor sin código no debe acceder'
+assert request(minor,'/identificar','POST',{
+    'tipo_documento_id':doc_type,'documento':'00000789',
+    'captcha':TEST_CAPTCHA,'codigo_menor':'A1B2C3D4E5F6G7H8I9J0K1L2',
+})[0]==401,'Código sin autorización emitida no debe permitir consulta'
 assert login(primary,'00000123',doc_type)[0]==200,'Adulto con ceros iniciales'
 assert login(second,'00000456',doc_type)[0]==200,'Segundo integrante'
 assert login(retired,'00000999',doc_type)[0]==200,'Retirado con consentimiento'
