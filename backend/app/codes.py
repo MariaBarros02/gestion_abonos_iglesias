@@ -43,7 +43,9 @@ class Code(NewCode):
 class MinorFinancialCodeRequest(BaseModel):
     inicio: AwareDatetime
     fin: AwareDatetime
-    limite: int = Field(default=200, ge=1, le=200)
+    limite: int | None = Field(default=None, gt=0, le=2**31 - 1)
+    codigo: str | None = Field(default=None, min_length=MIN_CODE_LENGTH, max_length=MAX_CODE_LENGTH,
+                               pattern=r"^[A-Z0-9]{6,32}$")
 
 
 class MinorFinancialCode(BaseModel):
@@ -54,6 +56,8 @@ class MinorFinancialCode(BaseModel):
     inicio: AwareDatetime
     fin: AwareDatetime
     usos: int
+    limite: int | None
+    codigo: str | None
     revocado: AwareDatetime | None
 
 
@@ -125,7 +129,7 @@ def minor_financial_codes(request: Request, limite: Limite = 20, offset: Offset 
     session = require_roles(request, "pastoral")
     with psycopg.connect(**request.app.state.database, row_factory=dict_row) as connection:
         rows = connection.execute(
-            "SELECT * FROM acceso.listar_codigos_consulta_menor(%s,%s,%s)",
+            "SELECT * FROM acceso.listar_codigos_consulta_menor_visibles(%s,%s,%s)",
             (session.huella, limite + 1, offset),
         ).fetchall()
     return paginate(rows, limite, offset)
@@ -135,20 +139,21 @@ def minor_financial_codes(request: Request, limite: Limite = 20, offset: Offset 
 def add_minor_financial_code(data: MinorFinancialCodeRequest, request: Request):
     require_same_origin(request)
     session = require_roles(request, "pastoral")
-    # Código general de 24 caracteres, limitado por usos y duración.
-    # Nunca reutilizar los códigos breves de inscripción/autorregistro.
-    token = "".join(secrets.choice(CODE_ALPHABET) for _ in range(24))
+    # Mismo formato configurable que los códigos existentes; otro destino.
+    token = data.codigo or "".join(secrets.choice(CODE_ALPHABET) for _ in range(DEFAULT_CODE_LENGTH))
     fingerprint = hashlib.sha256(token.encode()).hexdigest()
-    with psycopg.connect(**request.app.state.database) as connection:
-        code_id = connection.execute(
-            "SELECT acceso.crear_codigo_consulta_menor_general(%s,%s,%s,%s,%s)",
-            (session.huella, fingerprint, data.inicio, data.fin, data.limite),
-        ).fetchone()[0]
-        if code_id is None:
-            raise HTTPException(403, detail="rol_no_permitido")
-        if code_id == -1:
-            raise HTTPException(422, detail="codigo_o_fechas_invalidas")
-    # Mostrar el secreto solo en la respuesta inicial, no en listados posteriores.
+    try:
+        with psycopg.connect(**request.app.state.database) as connection:
+            code_id = connection.execute(
+                "SELECT acceso.crear_codigo_consulta_menor_general(%s,%s,%s,%s,%s,%s)",
+                (session.huella, fingerprint, token, data.inicio, data.fin, data.limite),
+            ).fetchone()[0]
+            if code_id is None:
+                raise HTTPException(403, detail="rol_no_permitido")
+            if code_id == -1:
+                raise HTTPException(422, detail="codigo_o_fechas_invalidas")
+    except psycopg.errors.UniqueViolation:
+        raise HTTPException(409, detail="codigo_duplicado") from None
     return {"id": code_id, "codigo": token}
 
 
