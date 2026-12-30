@@ -151,8 +151,8 @@ async function initial() {
 }
 async function identify() {
   if(busy.value || !captcha.value) return
-  if(queryingMinor.value && !/^[A-Z0-9]{24}$/.test(fields.value.codigo_menor.trim())) {
-    message.value='Ingresa el código de consulta de 24 caracteres entregado por Pastoral.'
+  if(queryingMinor.value && !/^[A-Z0-9]{6,32}$/.test(fields.value.codigo_menor.trim())) {
+    message.value='Ingresa el código de consulta entregado por Pastoral (de 6 a 32 caracteres).'
     return
   }
   busy.value=true;message.value=''
