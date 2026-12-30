@@ -6,7 +6,7 @@ DECLARE
   documento_tipo bigint; pastor_persona bigint; pastor_id bigint;
   adulta bigint; tercero bigint; menor bigint; retirada bigint;
   categoria bigint; medio bigint; fondo bigint; politica bigint;
-  cuenta bigint; cuenta_tercero bigint; hash_a text:=repeat('a',64);
+  cuenta bigint; cuenta_tercero bigint; cuenta_menor bigint; hash_a text:=repeat('a',64);
   hash_b text:=repeat('b',64); hash_m text:=repeat('m',64);
   hash_r text:=repeat('r',64); resumen jsonb; page jsonb;
   hoy date := current_date;
@@ -77,6 +77,21 @@ BEGIN
   IF acceso.abrir_consulta_menor(repeat('f',64),documento_tipo,
     'qa-portal-menor',repeat('e',64),18) THEN
     RAISE EXCEPTION 'Se reutilizó código de un solo uso'; END IF;
+  INSERT INTO iglesia.participante(recaudo_id,integrante_id,estado,compromiso)
+    VALUES(fondo,menor,'activo',120000) RETURNING id INTO cuenta_menor;
+  INSERT INTO iglesia.movimiento(recaudo_id,participante_id,beneficiario_id,pagador_id,
+      registrador_id,medio_id,tipo,monto,moneda,recepcion_original,efectivo,correlacion,origen)
+    VALUES(fondo,cuenta_menor,menor,menor,pastor_id,medio,'abono',15000,'COP',
+      clock_timestamp()-interval '1 hour',clock_timestamp()-interval '1 hour',
+      gen_random_uuid(),'manual');
+  SELECT acceso.resumen_consulta_integrante(repeat('d',64)) INTO resumen;
+  IF (resumen->'indicadores'->>'abonado')::numeric<>15000 OR
+     (resumen->'indicadores'->>'pendiente')::numeric<>105000 THEN
+    RAISE EXCEPTION 'Saldos del menor no se consultaron correctamente: %',resumen; END IF;
+  SELECT acceso.movimientos_unificados_integrante(repeat('d',64),
+      NULL,NULL,'','','',10,0) INTO page;
+  IF (page->>'total')::integer<>1 THEN
+    RAISE EXCEPTION 'Historial del menor no se consultó: %',page; END IF;
   UPDATE iglesia.codigo_consulta_menor SET revocado=clock_timestamp()
     WHERE hash_codigo=repeat('e',64);
   BEGIN
