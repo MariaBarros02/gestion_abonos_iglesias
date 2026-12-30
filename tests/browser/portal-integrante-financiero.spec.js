@@ -142,3 +142,24 @@ test('Historial unificado: paginación 10, filtro en servidor y adaptación móv
   await expect(page.locator('.member-mobile-movement')).toHaveCount(1)
   await expect(page.locator('.member-mobile-movement')).toContainText('Campaña de música')
 })
+
+test('Consulta de menor con código pastoral: transmite el código y conserva CAPTCHA', async ({page})=>{
+  await setup(page)
+  let received
+  await page.route('**'+prefix+'/identificar',route=>{
+    received=route.request().postDataJSON()
+    return route.fulfill({contentType:'application/json',body:'{"autorizado":true}'})
+  })
+  await page.goto('/?view=mis-aportes')
+  await page.getByLabel('Tipo de documento').selectOption('1')
+  await page.getByLabel('Número de documento').fill('00000123')
+  await page.getByLabel('Código de consulta de menor').fill('AB12CD34EF56GH78IJ90KL12')
+  await page.getByRole('button',{name:'Consultar información'}).click()
+  await expect(page.getByRole('heading',{name:'Persona Ejemplo'})).toBeVisible()
+  expect(received).toMatchObject({
+    tipo_documento_id:1,documento:'00000123',
+    codigo_menor:'AB12CD34EF56GH78IJ90KL12',
+    captcha:'CAPTCHA-FAKE-ONLY-MOCK',
+  })
+  await expect(page.getByRole('button',{name:'Abonos y aportes'})).toBeVisible()
+})
