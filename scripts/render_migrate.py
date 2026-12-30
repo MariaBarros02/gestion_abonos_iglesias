@@ -46,7 +46,7 @@ def known_legacy_checksums(name: str, raw: str) -> set[str]:
         return set()
     raw_bytes = raw.encode("utf-8")
     git_blob = hashlib.sha1(
-        b"blob " + str(len(raw_bytes)).encode("ascii") + b"\\0" + raw_bytes
+        b"blob " + str(len(raw_bytes)).encode("ascii") + b"\0" + raw_bytes
     ).hexdigest()
     if git_blob != "19e33e1db0966195bb16b50808e1313f49178ebe":
         return set()
