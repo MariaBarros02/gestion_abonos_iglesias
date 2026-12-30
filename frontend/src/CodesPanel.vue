@@ -13,8 +13,7 @@ const notice = ref('')
 const events = ref([])
 const minorCodes = ref([])
 const minorOffset = ref(0)
-const minorTypes = ref([])
-const minorDraft = reactive({ tipo_documento_id:'', documento:'' })
+const loadIssues = ref([])
 const purpose = ref('registro')
 const items = ref([])
 const offset = ref(0)
@@ -38,7 +37,7 @@ function codeState(item) {
   if (item.revocado) return 'revocado'
   if (new Date(item.fin).getTime() <= Date.now()) return 'vencido'
   if (new Date(item.inicio).getTime() > Date.now()) return 'programado'
-  if ((item.minor ? 1 : item.limite) && item.usos >= (item.minor ? 1 : item.limite)) return 'agotado'
+  if (item.limite && item.usos >= item.limite) return 'agotado'
   return 'activo'
 }
 const activeCount = computed(() => [...items.value,...minorCodes.value].filter(item => codeState(item) === 'activo').length)
@@ -68,7 +67,8 @@ async function request(url, method = 'GET', data) {
 async function loadMinorCodes(reset=true) {
   const page = await request(endpoint + '/menores?offset=' + (reset ? 0 : minorOffset.value))
   const items = page.items.map(item => ({
-    ...item,minor:true,limite:1,evento:'Consulta de abonos de menor',
+    ...item,minor:true,limite:item.integrante_id ? 1 : 200,
+    evento:'Consulta de abonos de menores',
   }))
   minorCodes.value = reset ? items : [...minorCodes.value,...items]
   minorOffset.value = page.siguiente_offset
@@ -123,17 +123,15 @@ function create() {
     const { inicio, fin, limite, evento_id, codigo, longitud } = draft
     if (purpose.value === 'menor') {
       const created = await request(endpoint + '/menores', 'POST', {
-        tipo_documento_id: Number(minorDraft.tipo_documento_id),
-        documento: minorDraft.documento.trim(),
         inicio: new Date(inicio).toISOString(),
         fin: new Date(fin).toISOString(),
+        limite: 200,
       })
-      Object.assign(minorDraft, {tipo_documento_id:'', documento:''})
       Object.assign(draft, { evento_id:'', inicio:'', fin:'', limite:'', codigo:'', longitud:DEFAULT_CODE_LENGTH })
       purpose.value = 'registro'
       await loadMinorCodes()
       await showDetails({ id:created.id, codigo:created.codigo,
-        evento:'Consulta de abonos de menor', minor:true })
+        evento:'Consulta de abonos de menores', minor:true })
       notice.value = 'saved'
       return
     }
@@ -167,15 +165,19 @@ function revokeCode() {
   })
 }
 
-onMounted(() => run(async () => {
-  const [choices, types] = await Promise.all([
-    request(endpoint + '/eventos'),
-    request(endpoint + '/menores/tipos-documento'),
-    load(true),loadMinorCodes(),
+async function refreshLists() {
+  const results = await Promise.allSettled([
+    request(endpoint + '/eventos'), load(true), loadMinorCodes(),
   ])
-  events.value = choices
-  minorTypes.value = types
-}))
+  if (results[0].status === 'fulfilled') events.value = results[0].value
+  loadIssues.value = results.flatMap((result, index) =>
+    result.status === 'rejected' ? [
+      index === 0 ? 'No se pudieron cargar los eventos.' :
+      index === 1 ? 'No se pudieron cargar los códigos registrados.' :
+      'No se pudieron cargar los códigos de consulta de menores.',
+    ] : [])
+}
+onMounted(() => run(refreshLists))
 </script>
 
 <template>
@@ -192,6 +194,12 @@ onMounted(() => run(async () => {
     <ActionNotice v-if="notice" :code="notice">{{ notice==='menor_sin_autorizacion_vigente'
       ? 'No se puede crear el código: el menor debe tener autorización y representación verificadas por Pastoral, con consentimiento vigente.'
       : t(notice) }}</ActionNotice>
+
+    <div v-if="loadIssues.length" class="member-financial-alert" role="alert">
+      <p>{{ loadIssues.join(' ') }} Puedes reintentar sin perder los datos del formulario.</p>
+      <button type="button" class="button button-secondary" :disabled="busy"
+        @click="run(refreshLists)">Reintentar carga</button>
+    </div>
 
     <div class="codes-stats" aria-label="Resumen de códigos cargados">
       <div class="codes-stat"><span>{{ t('uiCodesShown') }}</span><strong>{{ items.length + minorCodes.length }}</strong><small>{{ t('uiCodesCurrentList') }}</small></div>
@@ -213,7 +221,7 @@ onMounted(() => run(async () => {
               <select v-model="purpose" class="language-select" @change="draft.evento_id=''">
                 <option value="registro">{{ t('selfRegistration') }}</option>
                 <option value="evento">Inscripción a evento</option>
-                <option value="menor">Consulta de abonos de menor</option>
+                <option value="menor">Consulta de abonos de menores (código general)</option>
               </select>
             </label>
             <label v-if="purpose==='evento'">Evento
@@ -228,20 +236,8 @@ onMounted(() => run(async () => {
           </div>
         </div>
         <div v-if="purpose==='menor'" class="codes-fieldset">
-          <div class="codes-subheading"><span>—</span><strong>Menor autorizado</strong></div>
-          <p class="codes-muted">El código corresponde únicamente al menor indicado. Pastoral debe haber validado su autorización. Será de un solo uso, con 24 caracteres aleatorios y una vigencia máxima de 7 días.</p>
-          <div class="codes-fields-grid">
-            <label>Tipo de documento del menor
-              <select v-model="minorDraft.tipo_documento_id" class="language-select" required>
-                <option value="">Seleccionar tipo</option>
-                <option v-for="doc in minorTypes" :key="doc.id" :value="doc.id">{{ doc.nombre }}</option>
-              </select>
-            </label>
-            <label>Número de documento del menor
-              <input v-model.trim="minorDraft.documento" type="text" maxlength="80" required
-                autocomplete="off" placeholder="Documento registrado">
-            </label>
-          </div>
+          <div class="codes-subheading"><span>—</span><strong>Consulta de menores autorizados</strong></div>
+          <p class="codes-muted">Un solo código servirá para consultar a los menores que tengan autorización validada por Pastoral. Cada consulta exige el documento del menor y CAPTCHA. El código es aleatorio, tiene 24 caracteres, vence como máximo en 24 horas y permite hasta 200 aperturas de consulta. Guárdalo y compártelo únicamente con personas autorizadas.</p>
         </div>
         <div class="codes-fieldset">
           <div class="codes-subheading"><span>02</span><strong>{{ t('uiCodesValidity') }}</strong></div>
@@ -274,7 +270,7 @@ onMounted(() => run(async () => {
           </div>
         </div>
         <div class="codes-create-footer">
-          <p>{{ purpose==='menor' ? 'El código se muestra una sola vez al crearlo. Compártelo de manera privada.' : t('uiCodesAutomatic') }}</p>
+          <p>{{ purpose==='menor' ? 'El código compartido se muestra una sola vez. Protégelo como una credencial de acceso financiero.' : t('uiCodesAutomatic') }}</p>
           <button class="button button-primary" type="submit" :disabled="busy">＋ {{ t('createCode') }}</button>
         </div>
       </form>
@@ -326,10 +322,10 @@ onMounted(() => run(async () => {
               <div><span>Inicio</span><strong>{{ shortDate(item.inicio) }}</strong></div>
               <div><span>Fin</span><strong>{{ shortDate(item.fin) }}</strong></div>
             </div>
-            <p class="codes-muted">Usos: {{ item.usos }} / 1</p>
+            <p class="codes-muted">Usos: {{ item.usos }} / {{ item.limite }}</p>
             <button v-if="!item.revocado" type="button" class="button button-secondary codes-revoke-button"
               :disabled="busy" @click="revoke = item.id; revokeMinor=true; reason=''">Revocar código</button>
-            <form v-if="revoke === item.id && !revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
+            <form v-if="revoke === item.id && revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
               <label>Motivo de revocación <input v-model.trim="reason" maxlength="1000" required></label>
               <div class="codes-revoke-actions">
                 <button class="button button-primary" type="submit" :disabled="busy">Confirmar revocación</button>
@@ -366,7 +362,7 @@ onMounted(() => run(async () => {
             <button v-if="!item.revocado" type="button" class="button button-secondary codes-revoke-button"
               :disabled="busy" @click="revoke = item.id; revokeMinor=false; reason = ''">{{ t('revokeCode') }}</button>
           </div>
-          <form v-if="revoke === item.id && revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
+          <form v-if="revoke === item.id && !revokeMinor" class="codes-revoke-form" @submit.prevent="revokeCode">
             <label>{{ t('reason') }} <input v-model.trim="reason" maxlength="1000" required></label>
             <div class="codes-revoke-actions">
               <button class="button button-primary" type="submit" :disabled="busy">{{ t('revokeCode') }}</button>
