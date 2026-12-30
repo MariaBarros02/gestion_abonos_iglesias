@@ -22,8 +22,8 @@ class Identity(BaseModel):
     tipo_documento_id: int = Field(gt=0)
     documento: str = Field(min_length=1, max_length=80)
     captcha: SecretStr = Field(min_length=1, max_length=2048)
-    codigo_menor: SecretStr | None = Field(default=None, min_length=24, max_length=24,
-                                          pattern=r"^[A-Z0-9]{24}$")
+    codigo_menor: SecretStr | None = Field(default=None, min_length=6, max_length=32,
+                                          pattern=r"^[A-Z0-9]{6,32}$")
 
 
 def enabled(request: Request):
