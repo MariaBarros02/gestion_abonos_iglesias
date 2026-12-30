@@ -40,8 +40,8 @@ function codeState(item) {
   if ((item.minor ? 1 : item.limite) && item.usos >= (item.minor ? 1 : item.limite)) return 'agotado'
   return 'activo'
 }
-const activeCount = computed(() => items.value.filter(item => codeState(item) === 'activo').length)
-const revokedCount = computed(() => items.value.filter(item => item.revocado).length)
+const activeCount = computed(() => [...items.value,...minorCodes.value].filter(item => codeState(item) === 'activo').length)
+const revokedCount = computed(() => [...items.value,...minorCodes.value].filter(item => item.revocado).length)
 const stateLabels = computed(() => ({
   revocado: t('uiCodeStateRevoked'), vencido: t('uiCodeStateExpired'),
   programado: t('uiCodeStateScheduled'), agotado: t('uiCodeStateExhausted'),
@@ -55,7 +55,11 @@ async function request(url, method = 'GET', data) {
   if (response.status === 401 || response.status === 403) emit('session-ended')
   if (response.status === 204) return null
   if (response.status === 409) throw new Error('codeAlreadyExists')
-  if (response.status === 422) throw new Error('invalidTechnicalDates')
+  if (response.status === 422) {
+    const detail = await response.json().catch(()=>null)
+    throw new Error(detail?.detail === 'menor_sin_autorizacion_vigente'
+      ? 'menor_sin_autorizacion_vigente' : 'invalidTechnicalDates')
+  }
   if (!response.ok) throw new Error('sessionFailed')
   return response.json()
 }
@@ -76,7 +80,8 @@ async function run(operation) {
   try {
     await operation()
   } catch (error) {
-    notice.value = ['invalidTechnicalDates', 'codeAlreadyExists'].includes(error.message) ? error.message : 'sessionFailed'
+    notice.value = ['invalidTechnicalDates', 'codeAlreadyExists',
+      'menor_sin_autorizacion_vigente'].includes(error.message) ? error.message : 'sessionFailed'
   } finally {
     busy.value = false
   }
@@ -176,10 +181,12 @@ onMounted(() => run(async () => {
       <div class="codes-hero-mark" aria-hidden="true">#</div>
     </header>
 
-    <ActionNotice v-if="notice" :code="notice">{{ t(notice) }}</ActionNotice>
+    <ActionNotice v-if="notice" :code="notice">{{ notice==='menor_sin_autorizacion_vigente'
+      ? 'No se puede crear el código: el menor debe tener autorización y representación verificadas por Pastoral, con consentimiento vigente.'
+      : t(notice) }}</ActionNotice>
 
     <div class="codes-stats" aria-label="Resumen de códigos cargados">
-      <div class="codes-stat"><span>{{ t('uiCodesShown') }}</span><strong>{{ items.length }}</strong><small>{{ t('uiCodesCurrentList') }}</small></div>
+      <div class="codes-stat"><span>{{ t('uiCodesShown') }}</span><strong>{{ items.length + minorCodes.length }}</strong><small>{{ t('uiCodesCurrentList') }}</small></div>
       <div class="codes-stat codes-stat--active"><span>{{ t('uiCodesActive') }}</span><strong>{{ activeCount }}</strong><small>{{ t('uiCodesActiveLead') }}</small></div>
       <div class="codes-stat codes-stat--revoked"><span>{{ t('uiCodesRevoked') }}</span><strong>{{ revokedCount }}</strong><small>{{ t('uiCodesRevokedLead') }}</small></div>
     </div>
@@ -324,7 +331,7 @@ onMounted(() => run(async () => {
           </li>
         </ul>
       </div>
-      <p v-if="!busy && !items.length" class="codes-empty">{{ t('uiCodesEmpty') }}</p>
+      <p v-if="!busy && !items.length && !minorCodes.length" class="codes-empty">{{ t('uiCodesEmpty') }}</p>
       <ul v-if="items.length" class="codes-cards">
         <li v-for="item in items" :key="item.id" class="codes-card">
           <div class="codes-card-top">
