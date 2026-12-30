@@ -248,10 +248,6 @@ onMounted(() => run(refreshLists))
             </label>
           </div>
         </div>
-        <div v-if="purpose==='menor'" class="codes-fieldset">
-          <div class="codes-subheading"><span>—</span><strong>Consulta de menores autorizados</strong></div>
-          <p class="codes-muted">El código utiliza las mismas opciones de vigencia, cantidad máxima de usos y generación que los códigos de autorregistro y eventos. Solo podrán consultarse menores con autorización validada por Pastoral. Cada consulta requiere su documento y CAPTCHA.</p>
-        </div>
         <div class="codes-fieldset">
           <div class="codes-subheading"><span>02</span><strong>{{ t('uiCodesValidity') }}</strong></div>
           <div class="codes-fields-grid">
