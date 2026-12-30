@@ -39,6 +39,40 @@ class MinorFinancialAccessContract(unittest.TestCase):
         self.assertTrue(sql.startswith("BEGIN;"))
         self.assertTrue(sql.strip().endswith("COMMIT;"))
 
+    def test_shared_code_has_limits_and_minor_scope(self):
+        sql = (ROOT / "database/migrations/057-codigo-consulta-menores-general.sql").read_text(encoding="utf-8")
+        checks = (
+            "CREATE OR REPLACE FUNCTION acceso.crear_codigo_consulta_menor_general",
+            "ARRAY['pastoral']",
+            "interval '24 hours'",
+            "p_limite NOT BETWEEN 1 AND 200",
+            "c.usos<c.limite",
+            "FOR UPDATE",
+            "UPDATE iglesia.codigo_consulta_menor SET usos=usos+1",
+            "acceso.menor_elegible_consulta(menor_id,p_edad)",
+            "INSERT INTO iglesia.sesion(integrante_id,hash_token",
+            "cm.revocado IS NULL AND cm.fin>instante",
+            "acceso.menor_elegible_consulta(i.id,18)",
+            "integrante_id DROP NOT NULL",
+        )
+        for check in checks:
+            with self.subTest(check=check):
+                self.assertIn(check, sql)
+        self.assertEqual(sql.count("$"), 8)
+        self.assertTrue(sql.startswith("BEGIN;"))
+        self.assertTrue(sql.strip().endswith("COMMIT;"))
+
+    def test_events_loading_isolated_from_minor_codes(self):
+        frontend = (ROOT / "frontend/src/CodesPanel.vue").read_text(encoding="utf-8")
+        self.assertIn("Promise.allSettled", frontend)
+        self.assertIn("events.value = results[0].value", frontend)
+        self.assertNotIn("request(endpoint + '/menores/tipos-documento')", frontend)
+        self.assertIn("limite: 200", frontend)
+        self.assertIn("v-if=\"loadIssues.length\"", frontend)
+        server = (ROOT / "backend/app/codes.py").read_text(encoding="utf-8")
+        self.assertIn("acceso.crear_codigo_consulta_menor_general", server)
+        self.assertIn("integrante_id: int | None", server)
+
     def test_adult_access_and_public_approvals_unchanged(self):
         server = (ROOT / "backend/app/member_portal.py").read_text(encoding="utf-8")
         self.assertIn("acceso.abrir_consulta_integrante", server)
