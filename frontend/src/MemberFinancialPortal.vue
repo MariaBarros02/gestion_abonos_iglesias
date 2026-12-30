@@ -317,8 +317,8 @@ onUnmounted(()=>{
             <span>La consulta es para un menor de edad</span>
           </label>
           <label v-if="queryingMinor">Código de consulta de menor
-            <input v-model.trim="fields.codigo_menor" type="text" maxlength="24" required
-              pattern="[A-Z0-9]{24}" autocapitalize="characters" autocomplete="off"
+            <input v-model.trim="fields.codigo_menor" type="text" minlength="6" maxlength="32" required
+              pattern="[A-Z0-9]{6,32}" autocapitalize="characters" autocomplete="off"
               placeholder="Código entregado por Pastoral"
               @input="fields.codigo_menor=fields.codigo_menor.toUpperCase()">
           </label>
