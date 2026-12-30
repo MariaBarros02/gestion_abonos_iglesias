@@ -86,6 +86,27 @@ class MinorFinancialAccessContract(unittest.TestCase):
         self.assertIn("acceso.crear_codigo_consulta_menor_general", server)
         self.assertIn("integrante_id: int | None", server)
 
+    def test_general_minor_session_remains_enabled_after_migrations(self):
+        # Docker Compose reapplies 056 (individual-only) at each startup and
+        # skips 057 after 059 exists. The last migration must restore the
+        # generalized, per-member authorization before the backend starts.
+        root = ROOT / "database/migrations"
+        latest = (root / "060-sesiones-consulta-menores-general.sql").read_text(encoding="utf-8")
+        self.assertIn("CREATE OR REPLACE FUNCTION acceso.integrante_de_consulta(", latest)
+        self.assertIn("cm.alcance='general' AND cm.integrante_id IS NULL", latest)
+        self.assertIn("cm.integrante_id=i.id AND cm.alcance='individual'", latest)
+        self.assertIn("cm.revocado IS NULL AND cm.fin>instante", latest)
+        self.assertIn("acceso.menor_elegible_consulta(i.id,18)", latest)
+        self.assertIn("s.integrante_id INTO member_id", latest)
+        self.assertIn("s.hash_token=p_hash", latest)
+        self.assertIn("p_renovar", latest)
+        self.assertTrue(latest.startswith("BEGIN;"))
+        self.assertTrue(latest.strip().endswith("COMMIT;"))
+        self.assertEqual(latest.count("$"), 2)
+        migrator = (ROOT / "database/migrate.sh").read_text(encoding="utf-8")
+        self.assertIn('057-codigo-consulta-menores-general.sql', migrator)
+        self.assertFalse("060-sesiones-consulta-menores-general.sql" in migrator)
+
     def test_adult_access_and_public_approvals_unchanged(self):
         server = (ROOT / "backend/app/member_portal.py").read_text(encoding="utf-8")
         self.assertIn("acceso.abrir_consulta_integrante", server)
