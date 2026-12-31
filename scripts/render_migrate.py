@@ -34,7 +34,7 @@ def normalize(script: str, name: str) -> str:
 
 
 def known_legacy_checksums(name: str, raw: str) -> set[str]:
-    """Two historical, successfully deployable revisions of migration 056.
+    """Three historical, successfully deployable revisions of migration 056.
 
     A narrowly scoped compatibility path: verify the exact Git blob of the
     reviewed current SQL, reconstruct the prior *version-controlled* texts
@@ -69,6 +69,9 @@ def known_legacy_checksums(name: str, raw: str) -> set[str]:
         return set()
     historic = previous.replace(secured_approval, old_approval)
     return {
+        # 056's very first published, valid SQL (commit cc7fe7f7).
+        # Verified against its exact UTF-8 bytes, not guessed from DB state.
+        "911c9ba29b6934883b920841cbb719cde36ffeab97d834498a9ec85087db0374",
         hashlib.sha256(previous.encode("utf-8")).hexdigest(),
         hashlib.sha256(historic.encode("utf-8")).hexdigest(),
     }
@@ -107,6 +110,14 @@ def migrate():
                         if file.name in applied:
                             if applied[file.name] != digest:
                                 if applied[file.name] not in known_legacy_checksums(file.name, raw):
+                                    if file.name == "056-codigos-consulta-financiera-menores.sql":
+                                        print(
+                                            "Diagnóstico migración 056: checksum registrado="
+                                            f"{applied[file.name]}, checksum del archivo={digest}; "
+                                            "no se alteró el historial de PostgreSQL.",
+                                            file=sys.stderr,
+                                            flush=True,
+                                        )
                                     raise RuntimeError(f"Migración aplicada cambió: {file.name}")
                                 print(
                                     f"Migración histórica compatible: {file.name} "
