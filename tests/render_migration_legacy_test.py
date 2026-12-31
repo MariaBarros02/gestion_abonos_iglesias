@@ -32,7 +32,11 @@ class LegacyMigrationChecksumsTest(unittest.TestCase):
 
     def test_only_known_historical_056_versions_are_accepted(self):
         accepted = self.check(NAME, self.original)
-        self.assertEqual(len(accepted), 2)
+        self.assertEqual(len(accepted), 3)
+        self.assertIn(
+            "911c9ba29b6934883b920841cbb719cde36ffeab97d834498a9ec85087db0374",
+            accepted,
+        )
         self.assertTrue(all(len(sha) == 64 for sha in accepted))
         current = hashlib.sha256(self.original.encode("utf-8")).hexdigest()
         self.assertNotIn(current, accepted)
